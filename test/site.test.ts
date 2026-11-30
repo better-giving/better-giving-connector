@@ -830,6 +830,19 @@ test("the JSON 404 carries the site pages' non-page headers", async () => {
 	expect(res.headers.get("content-security-policy")).toBeNull();
 });
 
+test("the JSON 404 under /connect keeps connect's CSP", async () => {
+	const res = await call(
+		new Request(`${BASE}/connect/nothing`, { headers: { accept: "*/*" } }),
+	);
+	expect(res.status).toBe(404);
+	expect(await res.json()).toEqual({ error: "not_found" });
+	expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+	expect(res.headers.get("cache-control")).toBe("no-cache");
+	expect(res.headers.get("content-security-policy")).toBe(
+		"frame-ancestors 'none'",
+	);
+});
+
 // /connect has no 404 of its own: an unknown path under it gets the site's
 // page, and connect's CSP is replaced by the page's, not doubled.
 // A matched route's own c.notFound() (a refused font name) reaches the same

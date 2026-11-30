@@ -7,9 +7,10 @@ import type {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EDITOR } from "../../../test/widget-host/fixtures";
 import { CampaignEditorData } from "../model";
-import { applyStyles, sheetText, startHost } from "../test-dom";
+import { applyStyles, mount, sheetText, startHost } from "../test-dom";
 import { renderWidget } from "../ui/widget";
 import { CampaignEditor } from "./editor";
+import { Outline } from "./outline";
 
 type Call = { name: string; args: Record<string, unknown> };
 type Answer = Awaited<ReturnType<NonNullable<AppBridge["oncalltool"]>>>;
@@ -254,17 +255,27 @@ describe("campaign editor row buttons", () => {
 		).toMatch(/--ds-icon:/);
 	});
 
-	it("sizes the hit area by the registry's target, and by the touch height when the host reports touch", () => {
-		const editor = "campaign-editor/editor.css";
-		expect(rule(editor, "\\.outline-actions")).toMatch(
-			/--outline-hit:\s*var\(--ds-hit-target\);/,
-		);
-		expect(rule(editor, ":root\\[data-touch\\] \\.outline-actions")).toMatch(
-			/--outline-hit:\s*var\(--control-height\);/,
-		);
-		expect(rule("registry-ui.css", ":root\\[data-touch\\]")).toMatch(
-			/--control-height:\s*44px;/,
-		);
+	describe("the hit area", () => {
+		const hit = async (touch: boolean) => {
+			applyStyles("tokens.css", "ui/styles.css", "campaign-editor/editor.css");
+			const root = await show(EDITOR, () => answer(EDITOR), {
+				deviceCapabilities: { touch },
+			});
+			const group = root.querySelector(".outline-actions") as Element;
+			return {
+				marked: document.documentElement.hasAttribute("data-touch"),
+				size: getComputedStyle(group).getPropertyValue("--outline-hit").trim(),
+			};
+		};
+
+		it("grows to the touch height when the host reports touch", async () => {
+			const touch = await hit(true);
+			const plain = await hit(false);
+			expect(touch.marked).toBe(true);
+			expect(plain.marked).toBe(false);
+			expect(touch.size).toBe("44px");
+			expect(plain.size).not.toBe("44px");
+		});
 	});
 
 	const labels = (root: HTMLElement) =>
@@ -313,6 +324,25 @@ describe("campaign editor row buttons", () => {
 			expect(labels(root)).toEqual(names);
 			expect(document.activeElement).toBe(button);
 		}
+	});
+
+	it("calls onMove for a middle row's buttons and never for an end row's off button", () => {
+		const onMove = vi.fn();
+		const items = ["a", "b", "c"].map((key) => ({ key, label: key }));
+		const root = mount(
+			<Outline
+				items={items}
+				selected={0}
+				onSelect={() => {}}
+				onMove={onMove}
+			/>,
+		);
+		rowButton(root, "Move a up").click();
+		rowButton(root, "Move c down").click();
+		expect(onMove).not.toHaveBeenCalled();
+
+		rowButton(root, "Move b up").click();
+		expect(onMove).toHaveBeenCalledExactlyOnceWith(1, 0);
 	});
 
 	it("moves focus with the row, onto its off Move up at the top", async () => {

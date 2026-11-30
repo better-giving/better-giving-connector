@@ -472,6 +472,18 @@ describe("photo card", () => {
 			},
 		);
 
+		it("draws the person glyph for a listed nonprofit whose name is only whitespace", async () => {
+			const { root } = await show(PHOTO, HARBOR, [
+				row(1, { name: "Harbor Food Bank", current: true }),
+				row(2, { name: " \t " }),
+			]);
+			await vi.waitFor(() =>
+				expect(root.querySelectorAll(".account-row").length).toBe(3),
+			);
+			const listed = root.querySelectorAll(".account-row")[1] as HTMLElement;
+			expectPersonIcon(listed);
+		});
+
 		it("falls back to a generic name for an empty profile name", async () => {
 			const { root } = await show(PHOTO, { name: "" });
 			await vi.waitFor(() =>

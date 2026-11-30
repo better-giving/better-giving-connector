@@ -100,7 +100,7 @@ export function createApp(deps: AppDeps): Hono {
 				404,
 			);
 		// the JSON gets no frame-ancestors, which only a page needs; a /connect
-		// path keeps the one connect's middleware set before routing missed
+		// path keeps the CSP connect's middleware set before routing missed
 		siteHeaders(c);
 		return c.json({ error: "not_found" }, 404);
 	});

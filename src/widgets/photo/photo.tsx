@@ -50,7 +50,7 @@ function Avatar(props: {
 			aria-hidden="true"
 		>
 			{!showLogo &&
-				(name ? (
+				(name.trim() ? (
 					<span>{initials(name)}</span>
 				) : (
 					<svg
