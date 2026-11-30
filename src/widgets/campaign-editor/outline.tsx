@@ -1,6 +1,6 @@
 /** @jsxImportSource hono/jsx/dom */
 import type { Child } from "hono/jsx";
-import { useState } from "hono/jsx/dom";
+import { useEffect, useRef, useState } from "hono/jsx/dom";
 
 // lucide's arrow-up, arrow-down and x, which the registry's icon button draws at 20px
 function Glyph(props: { children: Child }) {
@@ -23,7 +23,9 @@ export type OutlineItem = { key: string; label: string; summary?: string };
 
 /**
  * The page's sections as a list. With `onMove` each row drags, and also has
- * Move up / Move down buttons, so reordering never needs a pointer.
+ * Move up / Move down buttons, so reordering never needs a pointer. Focus
+ * follows a row its button moved; at a list end that button is aria-disabled,
+ * not disabled, so it keeps the focus.
  */
 export function Outline(props: {
 	items: readonly OutlineItem[];
@@ -37,8 +39,26 @@ export function Outline(props: {
 	const [dragging, setDragging] = useState<number | null>(null);
 	const [over, setOver] = useState<number | null>(null);
 	const { onMove, items } = props;
+	const list = useRef<HTMLOListElement>(null);
+	// the caller may key rows by position, which remounts a moved row
+	const refocus = useRef<{ row: number; button: "up" | "down" } | null>(null);
+	useEffect(() => {
+		const target = refocus.current;
+		if (!target) return;
+		refocus.current = null;
+		list.current?.children[target.row]
+			?.querySelector<HTMLButtonElement>(`[data-move="${target.button}"]`)
+			?.focus();
+	}, [items]);
+	const move = (e: Event, from: number, button: "up" | "down") => {
+		const to = button === "up" ? from - 1 : from + 1;
+		if (!onMove || to < 0 || to >= items.length) return;
+		if (document.activeElement === e.currentTarget)
+			refocus.current = { row: to, button };
+		onMove(from, to);
+	};
 	return (
-		<ol class="outline" aria-label="Page sections">
+		<ol class="outline" aria-label="Page sections" ref={list}>
 			{items.map((item, i) => (
 				<li
 					key={item.key}
@@ -86,8 +106,9 @@ export function Outline(props: {
 										type="button"
 										class="ds-icon-bare"
 										aria-label={`Move ${item.label} up`}
-										disabled={i === 0}
-										onClick={() => onMove(i, i - 1)}
+										aria-disabled={i === 0 ? "true" : undefined}
+										data-move="up"
+										onClick={(e: Event) => move(e, i, "up")}
 									>
 										<Glyph>
 											<path d="m5 12 7-7 7 7" />
@@ -98,8 +119,9 @@ export function Outline(props: {
 										type="button"
 										class="ds-icon-bare"
 										aria-label={`Move ${item.label} down`}
-										disabled={i === items.length - 1}
-										onClick={() => onMove(i, i + 1)}
+										aria-disabled={i === items.length - 1 ? "true" : undefined}
+										data-move="down"
+										onClick={(e: Event) => move(e, i, "down")}
 									>
 										<Glyph>
 											<path d="M12 5v14" />

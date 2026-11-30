@@ -227,8 +227,13 @@ describe("campaign editor row buttons", () => {
 		}
 	});
 
-	// happy-dom resolves no var(), so the gap is read from the sheet
-	it("spaces the three buttons so their hit areas never meet", async () => {
+	// happy-dom resolves no var(), so the hit area's rules are read from the sheets
+	const rule = (sheet: string, selector: string) =>
+		new RegExp(`(?:^|\\n)${selector}\\s*\\{([^}]*)\\}`).exec(
+			sheetText(sheet),
+		)?.[1];
+
+	it("spaces the three buttons so their hit areas stay inside the group", async () => {
 		const root = await show(EDITOR, () => answer(EDITOR));
 		for (const row of root.querySelectorAll(".outline-item")) {
 			const group = row.querySelector(".outline-actions");
@@ -236,11 +241,29 @@ describe("campaign editor row buttons", () => {
 				group?.querySelectorAll(":scope > button.ds-icon-bare"),
 			).toHaveLength(3);
 		}
-		const rule = /\.outline-actions\s*\{([^}]*)\}/.exec(
-			sheetText("campaign-editor/editor.css"),
+		const editor = "campaign-editor/editor.css";
+		expect(rule(editor, "\\.outline-actions > \\.ds-icon-bare::after")).toMatch(
+			/inset:\s*calc\(\(100% - var\(--outline-hit\)\) \/ 2\);/,
 		);
-		expect(rule?.[1]).toMatch(
-			/gap:\s*calc\(var\(--ds-hit-target\) - 1\.25rem\);/,
+		expect(rule(editor, "\\.outline-actions > \\.ds-icon-bare")).toMatch(
+			/margin-inline:\s*calc\(\(var\(--outline-hit\) - var\(--ds-icon\)\) \/ 2\);/,
+		);
+		// the margin reads the glyph size where the registry declares it
+		expect(
+			rule("registry/styles/bare-icon-button-css.css", "\\.ds-icon-bare"),
+		).toMatch(/--ds-icon:/);
+	});
+
+	it("sizes the hit area by the registry's target, and by the touch height when the host reports touch", () => {
+		const editor = "campaign-editor/editor.css";
+		expect(rule(editor, "\\.outline-actions")).toMatch(
+			/--outline-hit:\s*var\(--ds-hit-target\);/,
+		);
+		expect(rule(editor, ":root\\[data-touch\\] \\.outline-actions")).toMatch(
+			/--outline-hit:\s*var\(--control-height\);/,
+		);
+		expect(rule("registry-ui.css", ":root\\[data-touch\\]")).toMatch(
+			/--control-height:\s*44px;/,
 		);
 	});
 
@@ -254,19 +277,48 @@ describe("campaign editor row buttons", () => {
 		return button;
 	};
 
-	it("disables the first row's Move up and the last row's Move down, and no other", async () => {
+	const isOff = (button: HTMLButtonElement) =>
+		button.getAttribute("aria-disabled") === "true";
+
+	it("marks only the first row's Move up and the last row's Move down as off, and keeps them focusable", async () => {
 		const root = await show(EDITOR, () => answer(EDITOR));
 		const names = labels(root);
 		const first = names[0];
 		const last = names.at(-1);
-		expect(rowButton(root, `Move ${first} up`).disabled).toBe(true);
-		expect(rowButton(root, `Move ${first} down`).disabled).toBe(false);
-		expect(rowButton(root, `Move ${last} down`).disabled).toBe(true);
-		expect(rowButton(root, `Move ${last} up`).disabled).toBe(false);
-		const enabled = [
+		expect(isOff(rowButton(root, `Move ${first} up`))).toBe(true);
+		expect(isOff(rowButton(root, `Move ${first} down`))).toBe(false);
+		expect(isOff(rowButton(root, `Move ${last} down`))).toBe(true);
+		expect(isOff(rowButton(root, `Move ${last} up`))).toBe(false);
+		const all = [
 			...root.querySelectorAll<HTMLButtonElement>(".outline-actions button"),
-		].filter((b) => !b.disabled);
-		expect(enabled).toHaveLength(names.length * 3 - 2);
+		];
+		expect(all.filter((b) => b.disabled)).toEqual([]);
+		expect(all.filter((b) => !isOff(b))).toHaveLength(names.length * 3 - 2);
+	});
+
+	it("ignores a press on an end row's off button and keeps focus on it", async () => {
+		const root = await show(EDITOR, () => answer(EDITOR));
+		const names = labels(root);
+		for (const name of [`Move ${names[0]} up`, `Move ${names.at(-1)} down`]) {
+			const button = rowButton(root, name);
+			button.focus();
+			button.click();
+			await new Promise((r) => setTimeout(r, 0));
+			expect(labels(root)).toEqual(names);
+			expect(document.activeElement).toBe(button);
+		}
+	});
+
+	it("moves focus with the row, onto its off Move up at the top", async () => {
+		const root = await show(EDITOR, () => answer(EDITOR));
+		const [a, b, ...rest] = labels(root);
+		const up = rowButton(root, `Move ${b} up`);
+		up.focus();
+		up.click();
+		await vi.waitFor(() => expect(labels(root)).toEqual([b, a, ...rest]));
+		const moved = rowButton(root, `Move ${b} up`);
+		expect(isOff(moved)).toBe(true);
+		await vi.waitFor(() => expect(document.activeElement).toBe(moved));
 	});
 
 	it("moves a row up, moves a row down and removes a row, and saves that order", async () => {

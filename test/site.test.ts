@@ -774,10 +774,25 @@ test.each([
 	["the mcp path", "/mcp/nothing", "GET", "text/html"],
 	["an api path", "/api/nothing", "GET", "text/html"],
 	["a well-known path", "/.well-known/nothing", "GET", "text/html"],
+	["the bare api path", "/api", "GET", "text/html"],
+	["the mcp path with a trailing slash", "/mcp/", "GET", "text/html"],
+	[
+		"a font name the font route refuses",
+		"/assets/fonts/nope.woff2",
+		"GET",
+		"*/*",
+	],
 	// the cron guard answers 401 before routing, so the bearer is needed to reach the 404
 	[
 		"the cron path",
 		"/cron/nothing",
+		"GET",
+		"text/html",
+		{ authorization: `Bearer ${env.CRON_SECRET}` },
+	],
+	[
+		"the bare cron path",
+		"/cron",
 		"GET",
 		"text/html",
 		{ authorization: `Bearer ${env.CRON_SECRET}` },
@@ -793,3 +808,63 @@ test.each([
 		expect(await res.json()).toEqual({ error: "not_found" });
 	},
 );
+
+// One URL answers HTML or JSON by Accept, so a cache keyed on the URL alone
+// would replay the wrong body.
+test.each([
+	["the page", "text/html"],
+	["the JSON", "*/*"],
+])("the 404 varies on Accept when it sends %s", async (_label, accept) => {
+	const res = await call(
+		new Request(`${BASE}/no/such/page`, { headers: { accept } }),
+	);
+	expect(res.headers.get("vary")).toBe("Accept");
+});
+
+test("the JSON 404 carries the site pages' non-page headers", async () => {
+	const res = await call(
+		new Request(`${BASE}/mcp/nothing`, { headers: { accept: "*/*" } }),
+	);
+	expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+	expect(res.headers.get("cache-control")).toBe("no-cache");
+	expect(res.headers.get("content-security-policy")).toBeNull();
+});
+
+// /connect has no 404 of its own: an unknown path under it gets the site's
+// page, and connect's CSP is replaced by the page's, not doubled.
+// A matched route's own c.notFound() (a refused font name) reaches the same
+// handler. The service paths match whole segments only, so a sibling is a page.
+test.each([
+	["an unknown connect path", "/connect/nothing", "text/html"],
+	[
+		"a font name the font route refuses",
+		"/assets/fonts/nope.woff2",
+		"text/html",
+	],
+	["a sibling of the mcp path", "/mcpfoo", "text/html"],
+	[
+		"an Accept that lists html after json",
+		"/no/such/page",
+		"application/json, text/html",
+	],
+])("answers the site's 404 page for %s", async (_label, path, accept) => {
+	const res = await call(
+		new Request(`${BASE}${path}`, { headers: { accept } }),
+	);
+	expect(res.status).toBe(404);
+	expect(res.headers.get("content-type")).toContain("text/html");
+	expect(res.headers.get("content-security-policy")).toBe(
+		"frame-ancestors 'none'",
+	);
+	expect(await res.text()).toContain(
+		'<h1 class="ds-page-state-title">Page not found</h1>',
+	);
+});
+
+test("the bare mcp path is the MCP endpoint, not a page, for a browser", async () => {
+	const res = await call(
+		new Request(`${BASE}/mcp`, { headers: { accept: "text/html" } }),
+	);
+	expect(res.status).toBe(401);
+	expect(res.headers.get("content-type")).toContain("application/json");
+});

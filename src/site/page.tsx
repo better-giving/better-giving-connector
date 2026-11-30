@@ -24,21 +24,23 @@ const LINKS = [
 	{ path: "/terms", label: "Terms" },
 ] as const;
 
-export function Page({
-	heading,
-	title = heading,
-	current,
-	state = false,
-	children,
-}: {
-	heading: string;
-	title?: string;
+type PageProps = {
 	/** The path of the page being shown, marked in the nav. */
 	current?: (typeof LINKS)[number]["path"];
-	/** The page is one `ds-page-state`: `children` hold the whole of it, heading included. */
-	state?: boolean;
 	children: Child;
-}) {
+} & (
+	| { heading: string; title?: string; state?: false }
+	| {
+			/** The page is one `ds-page-state`: `children` hold the whole of it, heading included. */
+			state: true;
+			title: string;
+			heading?: never;
+	  }
+);
+
+export function Page(props: PageProps) {
+	const { current, children } = props;
+	const title = props.state ? props.title : (props.title ?? props.heading);
 	return (
 		<>
 			{raw("<!doctype html>")}
@@ -130,11 +132,11 @@ export function Page({
 						</nav>
 					</header>
 					<main id="main" tabindex={-1}>
-						{state ? (
+						{props.state ? (
 							children
 						) : (
 							<div class="ds-prose">
-								<h1>{heading}</h1>
+								<h1>{props.heading}</h1>
 								{children}
 							</div>
 						)}

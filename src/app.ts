@@ -92,13 +92,17 @@ export function createApp(deps: AppDeps): Hono {
 			(c.req.method === "GET" || c.req.method === "HEAD") &&
 			(c.req.header("accept") ?? "").includes("text/html") &&
 			!SERVICE_PATHS.test(c.req.path);
-		return page
-			? sitePage(
-					c,
-					NotFoundPage({ home: new URL("/", deps.env.PUBLIC_URL).href }),
-					404,
-				)
-			: c.json({ error: "not_found" }, 404);
+		c.header("vary", "Accept");
+		if (page)
+			return sitePage(
+				c,
+				NotFoundPage({ home: new URL("/", deps.env.PUBLIC_URL).href }),
+				404,
+			);
+		// sitePage's headers minus its frame-ancestors, which only a page needs
+		c.header("x-content-type-options", "nosniff");
+		c.header("cache-control", "no-cache");
+		return c.json({ error: "not_found" }, 404);
 	});
 	// The error's name only: a message can carry a key, a tool argument or SQL.
 	app.onError((err, c) => {
