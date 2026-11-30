@@ -12,7 +12,7 @@ import { log } from "./log";
 import { logoRoutes } from "./logo";
 import { mcpRoute } from "./mcp";
 import { fontRoutes } from "./pages/fonts";
-import { siteRoutes } from "./site";
+import { sitePage, siteRoutes } from "./site";
 import { NotFoundPage } from "./site/not-found";
 
 export type AppDeps = {
@@ -88,11 +88,13 @@ export function createApp(deps: AppDeps): Hono {
 	const SERVICE_PATHS = /^\/(mcp|api|cron|\.well-known)(\/|$)/;
 	app.notFound((c) => {
 		const page =
+			// Hono routes a HEAD as GET but leaves c.req.method "HEAD"
 			(c.req.method === "GET" || c.req.method === "HEAD") &&
 			(c.req.header("accept") ?? "").includes("text/html") &&
 			!SERVICE_PATHS.test(c.req.path);
 		return page
-			? c.html(
+			? sitePage(
+					c,
 					NotFoundPage({ home: new URL("/", deps.env.PUBLIC_URL).href }),
 					404,
 				)

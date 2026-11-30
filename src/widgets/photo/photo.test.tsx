@@ -121,6 +121,13 @@ const button = (root: HTMLElement, text: string) => {
 	return found;
 };
 
+// with no name the avatar draws the person glyph, and no initials
+const expectPersonIcon = (root: HTMLElement) => {
+	const avatar = root.querySelector(".ds-avatar");
+	expect(avatar?.querySelector(":scope > svg")).not.toBeNull();
+	expect(avatar?.querySelector(":scope > span")).toBeNull();
+};
+
 describe("photo card", () => {
 	it("shows the connected account and sets the dropped photo as the cover", async () => {
 		const { root, called } = await show(PHOTO);
@@ -308,7 +315,9 @@ describe("photo card", () => {
 			const connected = [...root.querySelectorAll(".account-row")].find((r) =>
 				r.querySelector(".ds-badge-success"),
 			);
-			expect(connected?.querySelector(".ds-avatar")?.textContent).toBe("HB");
+			const avatar = connected?.querySelector(".ds-avatar");
+			expect(avatar?.classList).not.toContain("ds-avatar-logo");
+			expect(avatar?.textContent).toBe("HB");
 		});
 
 		it("draws the connected nonprofit's logo when it is the only one", async () => {
@@ -348,6 +357,7 @@ describe("photo card", () => {
 				expect(root.querySelectorAll(".account-row").length).toBe(4),
 			);
 			expect(root.querySelector("img.ds-avatar-img")).toBeNull();
+			expect(root.querySelector(".ds-avatar-logo")).toBeNull();
 			expect(
 				[...root.querySelectorAll("span.ds-avatar")].map((a) => a.textContent),
 			).toEqual(["HB", "BN", "CE"]);
@@ -441,7 +451,8 @@ describe("photo card", () => {
 		it.each([
 			["a lowercase two-word name", "harbor food", "HF"],
 			["a one-word name", "Harbor", "H"],
-			["a name of three or more words", "Friends of the Harbor", "FH"],
+			["a name of three words", "Harbor Food Bank", "HB"],
+			["a name of four words", "Friends Of The Harbor", "FH"],
 			["extra and surrounding whitespace", "  harbor \t  food   bank ", "HB"],
 			["a non-Latin name", "北海道 食料銀行", "北食"],
 			["a right-to-left name", "بنك الطعام", "با"],
@@ -462,7 +473,7 @@ describe("photo card", () => {
 					"Your nonprofit",
 				),
 			);
-			expect(root.querySelector(".ds-avatar")?.textContent).toBe("");
+			expectPersonIcon(root);
 		});
 
 		it("shows a placeholder until the profile arrives, with the buttons already working", async () => {
@@ -472,7 +483,7 @@ describe("photo card", () => {
 			});
 			const { root, asked } = await show(PHOTO, { pending });
 			expect(root.querySelector(".account-name")?.textContent).toBe("…");
-			expect(root.querySelector(".ds-avatar")?.textContent).toBe("");
+			expectPersonIcon(root);
 			button(root, "Switch nonprofit").click();
 			await vi.waitFor(() => expect(asked.length).toBe(1));
 			resolve("Harbor Food Bank");
@@ -496,7 +507,7 @@ describe("photo card", () => {
 					"Your nonprofit",
 				),
 			);
-			expect(root.querySelector(".ds-avatar")?.textContent).toBe("");
+			expectPersonIcon(root);
 			expect(root.querySelector('[role="alert"]')).toBeNull();
 		});
 	});

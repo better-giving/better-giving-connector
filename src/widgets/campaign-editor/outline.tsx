@@ -78,46 +78,50 @@ export function Outline(props: {
 							<span class="outline-summary">{item.summary}</span>
 						)}
 					</button>
-					{onMove && (
-						<span class="outline-moves">
-							<button
-								type="button"
-								class="ds-icon-bare"
-								aria-label={`Move ${item.label} up`}
-								disabled={i === 0}
-								onClick={() => onMove(i, i - 1)}
-							>
-								<Glyph>
-									<path d="m5 12 7-7 7 7" />
-									<path d="M12 19V5" />
-								</Glyph>
-							</button>
-							<button
-								type="button"
-								class="ds-icon-bare"
-								aria-label={`Move ${item.label} down`}
-								disabled={i === items.length - 1}
-								onClick={() => onMove(i, i + 1)}
-							>
-								<Glyph>
-									<path d="M12 5v14" />
-									<path d="m19 12-7 7-7-7" />
-								</Glyph>
-							</button>
+					{(onMove || props.onRemove) && (
+						<span class="outline-actions">
+							{onMove && (
+								<>
+									<button
+										type="button"
+										class="ds-icon-bare"
+										aria-label={`Move ${item.label} up`}
+										disabled={i === 0}
+										onClick={() => onMove(i, i - 1)}
+									>
+										<Glyph>
+											<path d="m5 12 7-7 7 7" />
+											<path d="M12 19V5" />
+										</Glyph>
+									</button>
+									<button
+										type="button"
+										class="ds-icon-bare"
+										aria-label={`Move ${item.label} down`}
+										disabled={i === items.length - 1}
+										onClick={() => onMove(i, i + 1)}
+									>
+										<Glyph>
+											<path d="M12 5v14" />
+											<path d="m19 12-7 7-7-7" />
+										</Glyph>
+									</button>
+								</>
+							)}
+							{props.onRemove && (
+								<button
+									type="button"
+									class="ds-icon-bare"
+									aria-label={`Remove ${item.label}`}
+									onClick={() => props.onRemove?.(i)}
+								>
+									<Glyph>
+										<path d="M18 6 6 18" />
+										<path d="m6 6 12 12" />
+									</Glyph>
+								</button>
+							)}
 						</span>
-					)}
-					{props.onRemove && (
-						<button
-							type="button"
-							class="ds-icon-bare"
-							aria-label={`Remove ${item.label}`}
-							onClick={() => props.onRemove?.(i)}
-						>
-							<Glyph>
-								<path d="M18 6 6 18" />
-								<path d="m6 6 12 12" />
-							</Glyph>
-						</button>
 					)}
 				</li>
 			))}

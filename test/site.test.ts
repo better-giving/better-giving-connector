@@ -739,13 +739,33 @@ test("an unmatched page request gets the site's 404 page", async () => {
 	expect(html).toContain('<h1 class="ds-page-state-title">Page not found</h1>');
 	expect(html).toContain(`href="${BASE}/"`);
 	expect(html).not.toContain("connect.better.giving/");
-	const head = await call(
+});
+
+test("the 404 page forbids framing and carries the site pages' headers", async () => {
+	const res = await call(
+		new Request(`${BASE}/no/such/page`, { headers: { accept: "text/html" } }),
+	);
+	expect(res.headers.get("content-security-policy")).toBe(
+		"frame-ancestors 'none'",
+	);
+	expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+	expect(res.headers.get("cache-control")).toBe("no-cache");
+});
+
+// Hono runs a HEAD as its GET and drops the body, but the handler still sees "HEAD".
+test("a HEAD for an unmatched page gets the 404 page's status and headers, no body", async () => {
+	const res = await call(
 		new Request(`${BASE}/no/such/page`, {
 			method: "HEAD",
 			headers: { accept: "text/html" },
 		}),
 	);
-	expect(head.status).toBe(404);
+	expect(res.status).toBe(404);
+	expect(res.headers.get("content-type")).toContain("text/html");
+	expect(res.headers.get("content-security-policy")).toBe(
+		"frame-ancestors 'none'",
+	);
+	expect(await res.text()).toBe("");
 });
 
 test.each([
@@ -754,11 +774,22 @@ test.each([
 	["the mcp path", "/mcp/nothing", "GET", "text/html"],
 	["an api path", "/api/nothing", "GET", "text/html"],
 	["a well-known path", "/.well-known/nothing", "GET", "text/html"],
-])("keeps the JSON 404 for %s", async (_label, path, method, accept) => {
-	const res = await call(
-		new Request(`${BASE}${path}`, { method, headers: { accept } }),
-	);
-	expect(res.status).toBe(404);
-	expect(res.headers.get("content-type")).toContain("application/json");
-	expect(await res.json()).toEqual({ error: "not_found" });
-});
+	// the cron guard answers 401 before routing, so the bearer is needed to reach the 404
+	[
+		"the cron path",
+		"/cron/nothing",
+		"GET",
+		"text/html",
+		{ authorization: `Bearer ${env.CRON_SECRET}` },
+	],
+])(
+	"answers a JSON 404 for %s",
+	async (_label, path, method, accept, extra?: Record<string, string>) => {
+		const res = await call(
+			new Request(`${BASE}${path}`, { method, headers: { accept, ...extra } }),
+		);
+		expect(res.status).toBe(404);
+		expect(res.headers.get("content-type")).toContain("application/json");
+		expect(await res.json()).toEqual({ error: "not_found" });
+	},
+);

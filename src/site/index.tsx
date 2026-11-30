@@ -18,10 +18,15 @@ const HTML_HEADERS = {
 	"cache-control": "no-cache",
 } as const;
 
-function html(c: Context, body: string | Promise<string>) {
+/** A site page with the headers every one carries; the app's 404 page too. */
+export function sitePage(
+	c: Context,
+	body: string | Promise<string>,
+	status: 200 | 404 = 200,
+) {
 	for (const [name, value] of Object.entries(HTML_HEADERS))
 		c.header(name, value);
-	return c.html(body);
+	return c.html(body, status);
 }
 
 const DEMO_CAPTIONS = `WEBVTT
@@ -133,10 +138,10 @@ function demoResponse(c: Context, bytes: Uint8Array<ArrayBuffer>) {
 export function siteRoutes(deps: SiteDeps): Hono {
 	const app = new Hono();
 	app.get("/", (c) => c.redirect("/docs", 302));
-	app.get("/privacy", (c) => html(c, <PrivacyPage />));
-	app.get("/terms", (c) => html(c, <TermsPage />));
-	app.get("/docs", (c) => html(c, <DocsPage />));
-	app.get("/support", (c) => html(c, <SupportPage />));
+	app.get("/privacy", (c) => sitePage(c, <PrivacyPage />));
+	app.get("/terms", (c) => sitePage(c, <TermsPage />));
+	app.get("/docs", (c) => sitePage(c, <DocsPage />));
+	app.get("/support", (c) => sitePage(c, <SupportPage />));
 	app.get("/icon.svg", (c) =>
 		c.body(ICON_SVG, 200, {
 			"content-type": "image/svg+xml; charset=utf-8",

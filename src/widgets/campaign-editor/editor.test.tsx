@@ -225,7 +225,71 @@ describe("campaign editor row buttons", () => {
 			expect(b.textContent).toBe("");
 			expect(b.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
 		}
-		expect(sheetText("campaign-editor/editor.css")).not.toContain(".icon-btn");
+	});
+
+	// happy-dom resolves no var(), so the gap is read from the sheet
+	it("spaces the three buttons so their hit areas never meet", async () => {
+		const root = await show(EDITOR, () => answer(EDITOR));
+		for (const row of root.querySelectorAll(".outline-item")) {
+			const group = row.querySelector(".outline-actions");
+			expect(
+				group?.querySelectorAll(":scope > button.ds-icon-bare"),
+			).toHaveLength(3);
+		}
+		const rule = /\.outline-actions\s*\{([^}]*)\}/.exec(
+			sheetText("campaign-editor/editor.css"),
+		);
+		expect(rule?.[1]).toMatch(
+			/gap:\s*calc\(var\(--ds-hit-target\) - 1\.25rem\);/,
+		);
+	});
+
+	const labels = (root: HTMLElement) =>
+		[...root.querySelectorAll(".outline-label")].map((l) => l.textContent);
+	const rowButton = (root: HTMLElement, name: string) => {
+		const button = root.querySelector<HTMLButtonElement>(
+			`button[aria-label="${name}"]`,
+		);
+		if (!button) throw new Error(`no button named ${name}`);
+		return button;
+	};
+
+	it("disables the first row's Move up and the last row's Move down, and no other", async () => {
+		const root = await show(EDITOR, () => answer(EDITOR));
+		const names = labels(root);
+		const first = names[0];
+		const last = names.at(-1);
+		expect(rowButton(root, `Move ${first} up`).disabled).toBe(true);
+		expect(rowButton(root, `Move ${first} down`).disabled).toBe(false);
+		expect(rowButton(root, `Move ${last} down`).disabled).toBe(true);
+		expect(rowButton(root, `Move ${last} up`).disabled).toBe(false);
+		const enabled = [
+			...root.querySelectorAll<HTMLButtonElement>(".outline-actions button"),
+		].filter((b) => !b.disabled);
+		expect(enabled).toHaveLength(names.length * 3 - 2);
+	});
+
+	it("moves a row up, moves a row down and removes a row, and saves that order", async () => {
+		const root = await show(EDITOR, () => answer(EDITOR));
+		const [a, b, c, ...rest] = labels(root);
+
+		rowButton(root, `Move ${b} up`).click();
+		await vi.waitFor(() => expect(labels(root)).toEqual([b, a, c, ...rest]));
+
+		rowButton(root, `Move ${b} down`).click();
+		await vi.waitFor(() => expect(labels(root)).toEqual([a, b, c, ...rest]));
+
+		rowButton(root, `Remove ${a}`).click();
+		await vi.waitFor(() => expect(labels(root)).toEqual([b, c, ...rest]));
+
+		await clickButton(root, "Save");
+		await vi.waitFor(() => expect(saves()).toHaveLength(1));
+		const page = saves()[0]?.args.page as { blocks: { type: string }[] };
+		expect(page.blocks.map((block) => block.type)).toEqual(
+			EDITOR.page.pageKind === "blocks"
+				? EDITOR.page.blocks.slice(1).map((block) => block.type)
+				: [],
+		);
 	});
 });
 

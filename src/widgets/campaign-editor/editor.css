@@ -102,9 +102,12 @@
 	cursor: pointer;
 }
 
-.outline-moves {
+/* the registry's bare icon button draws its glyph at 1.25rem inside a
+   --ds-hit-target square; a gap of the difference keeps neighbouring
+   squares from meeting, where the later one would take the tap */
+.outline-actions {
 	display: flex;
-	gap: 4px;
+	gap: calc(var(--ds-hit-target) - 1.25rem);
 }
 
 .device-toggle {
