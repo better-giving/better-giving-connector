@@ -102,21 +102,26 @@
 	cursor: pointer;
 }
 
-.outline-moves {
+/* the registry's hit area follows the pointer media query; here the host's
+   touch signal also grows it, to the touch height the widgets' buttons take */
+.outline-actions {
+	--outline-hit: var(--ds-hit-target);
 	display: flex;
-	gap: 4px;
 }
 
-.icon-btn {
-	min-width: 32px;
-	min-height: 32px;
-	padding: 0;
+:root[data-touch] .outline-actions {
+	--outline-hit: var(--control-height);
 }
 
-/* the touch .ds-btn rule lifts only the height past .icon-btn's 32px; the width follows here */
-:root[data-touch] .icon-btn {
-	min-width: 44px;
-	min-height: 44px;
+.outline-actions > .ds-icon-bare::after {
+	inset: calc((100% - var(--outline-hit)) / 2);
+}
+
+/* each hit square overhangs its --ds-icon glyph by half the difference; a
+   margin of that keeps the squares inside the group, so they neither meet
+   each other nor reach past the row's gap into .outline-pick */
+.outline-actions > .ds-icon-bare {
+	margin-inline: calc((var(--outline-hit) - var(--ds-icon)) / 2);
 }
 
 .device-toggle {

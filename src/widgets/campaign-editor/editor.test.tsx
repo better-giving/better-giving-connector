@@ -7,9 +7,10 @@ import type {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EDITOR } from "../../../test/widget-host/fixtures";
 import { CampaignEditorData } from "../model";
-import { applyStyles, startHost } from "../test-dom";
+import { applyStyles, mount, sheetText, startHost } from "../test-dom";
 import { renderWidget } from "../ui/widget";
 import { CampaignEditor } from "./editor";
+import { Outline } from "./outline";
 
 type Call = { name: string; args: Record<string, unknown> };
 type Answer = Awaited<ReturnType<NonNullable<AppBridge["oncalltool"]>>>;
@@ -210,38 +211,208 @@ describe("campaign editor preview", () => {
 });
 
 describe("campaign editor row buttons", () => {
-	const sizes = async (context: McpUiHostContext) => {
-		applyStyles("ui/styles.css", "campaign-editor/editor.css");
-		const root = await show(EDITOR, () => answer(EDITOR), context);
-		const found = [...root.querySelectorAll(".outline .icon-btn")];
+	it("draws the up, down and remove buttons as the registry's bare icon buttons", async () => {
+		const root = await show(EDITOR, () => answer(EDITOR));
 		const row = root.querySelector(".outline-item");
 		const name = row?.querySelector(".outline-label")?.textContent;
+		const buttons = [...(row?.querySelectorAll("button.ds-icon-bare") ?? [])];
+		expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual([
+			`Move ${name} up`,
+			`Move ${name} down`,
+			`Remove ${name}`,
+		]);
+		for (const b of buttons) {
+			expect(b.getAttribute("type")).toBe("button");
+			expect(b.textContent).toBe("");
+			expect(b.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+		}
+	});
+
+	// happy-dom resolves no var(), so the hit area's rules are read from the sheets
+	const rule = (sheet: string, selector: string) =>
+		new RegExp(`(?:^|\\n)${selector}\\s*\\{([^}]*)\\}`).exec(
+			sheetText(sheet),
+		)?.[1];
+
+	it("spaces the three buttons so their hit areas stay inside the group", async () => {
+		const root = await show(EDITOR, () => answer(EDITOR));
+		for (const row of root.querySelectorAll(".outline-item")) {
+			const group = row.querySelector(".outline-actions");
+			expect(
+				group?.querySelectorAll(":scope > button.ds-icon-bare"),
+			).toHaveLength(3);
+		}
+		const editor = "campaign-editor/editor.css";
+		expect(rule(editor, "\\.outline-actions > \\.ds-icon-bare::after")).toMatch(
+			/inset:\s*calc\(\(100% - var\(--outline-hit\)\) \/ 2\);/,
+		);
+		expect(rule(editor, "\\.outline-actions > \\.ds-icon-bare")).toMatch(
+			/margin-inline:\s*calc\(\(var\(--outline-hit\) - var\(--ds-icon\)\) \/ 2\);/,
+		);
+		// the margin reads the glyph size where the registry declares it
 		expect(
-			[...(row?.querySelectorAll(".icon-btn") ?? [])].map((b) =>
-				b.getAttribute("aria-label"),
-			),
-		).toEqual([`Move ${name} up`, `Move ${name} down`, `Remove ${name}`]);
-		await vi.waitFor(() =>
-			expect(document.documentElement.hasAttribute("data-touch")).toBe(
-				context.deviceCapabilities?.touch === true,
-			),
+			rule("registry/styles/bare-icon-button-css.css", "\\.ds-icon-bare"),
+		).toMatch(/--ds-icon:/);
+	});
+
+	describe("the hit area", () => {
+		const hit = async (touch: boolean) => {
+			applyStyles("tokens.css", "ui/styles.css", "campaign-editor/editor.css");
+			const root = await show(EDITOR, () => answer(EDITOR), {
+				deviceCapabilities: { touch },
+			});
+			const group = root.querySelector(".outline-actions") as Element;
+			return {
+				marked: document.documentElement.hasAttribute("data-touch"),
+				size: getComputedStyle(group).getPropertyValue("--outline-hit").trim(),
+			};
+		};
+
+		it("grows to the touch height when the host reports touch", async () => {
+			const touch = await hit(true);
+			const plain = await hit(false);
+			expect(touch.marked).toBe(true);
+			expect(plain.marked).toBe(false);
+			expect(touch.size).toBe("44px");
+			expect(plain.size).not.toBe("44px");
+		});
+	});
+
+	const labels = (root: HTMLElement) =>
+		[...root.querySelectorAll(".outline-label")].map((l) => l.textContent);
+	const rowButton = (root: HTMLElement, name: string) => {
+		const button = root.querySelector<HTMLButtonElement>(
+			`button[aria-label="${name}"]`,
 		);
-		return new Set(
-			found.flatMap((b) => {
-				const style = getComputedStyle(b);
-				return [style.minWidth, style.minHeight];
-			}),
-		);
+		if (!button) throw new Error(`no button named ${name}`);
+		return button;
 	};
 
-	it("squares the up, down and remove buttons at 44px on a touch host", async () => {
-		expect(await sizes({ deviceCapabilities: { touch: true } })).toEqual(
-			new Set(["44px"]),
+	const isOff = (button: HTMLButtonElement) =>
+		button.getAttribute("aria-disabled") === "true";
+
+	it("marks only the first row's Move up and the last row's Move down as off, and keeps them focusable", async () => {
+		const root = await show(EDITOR, () => answer(EDITOR));
+		const names = labels(root);
+		const first = names[0];
+		const last = names.at(-1);
+		expect(isOff(rowButton(root, `Move ${first} up`))).toBe(true);
+		expect(isOff(rowButton(root, `Move ${first} down`))).toBe(false);
+		expect(isOff(rowButton(root, `Move ${last} down`))).toBe(true);
+		expect(isOff(rowButton(root, `Move ${last} up`))).toBe(false);
+		const all = [
+			...root.querySelectorAll<HTMLButtonElement>(".outline-actions button"),
+		];
+		expect(all.filter((b) => b.disabled)).toEqual([]);
+		expect(all.filter((b) => !isOff(b))).toHaveLength(names.length * 3 - 2);
+	});
+
+	it("ignores a press on an end row's off button and keeps focus on it", async () => {
+		const names = labels(await show(EDITOR, () => answer(EDITOR)));
+		for (const name of [`Move ${names[0]} up`, `Move ${names.at(-1)} down`]) {
+			const root = await show(EDITOR, () => answer(EDITOR));
+			const button = rowButton(root, name);
+			button.focus();
+			button.click();
+			// selecting a row is a live state change; once its render lands, any
+			// render the off press queued has landed too
+			const pick = () => root.querySelectorAll(".outline-pick")[1];
+			(pick() as HTMLButtonElement).click();
+			await vi.waitFor(() =>
+				expect(pick()?.hasAttribute("aria-pressed")).toBe(true),
+			);
+			expect(labels(root)).toEqual(names);
+			expect(document.activeElement).toBe(button);
+		}
+	});
+
+	it("calls onMove for a middle row's buttons and never for an end row's off button", () => {
+		const onMove = vi.fn();
+		const items = ["a", "b", "c"].map((key) => ({ key, label: key }));
+		const root = mount(
+			<Outline
+				items={items}
+				selected={0}
+				onSelect={() => {}}
+				onMove={onMove}
+			/>,
+		);
+		rowButton(root, "Move a up").click();
+		rowButton(root, "Move c down").click();
+		expect(onMove).not.toHaveBeenCalled();
+
+		rowButton(root, "Move b up").click();
+		expect(onMove).toHaveBeenCalledExactlyOnceWith(1, 0);
+	});
+
+	it("moves focus with the row, onto its off Move up at the top", async () => {
+		const root = await show(EDITOR, () => answer(EDITOR));
+		const [a, b, ...rest] = labels(root);
+		const up = rowButton(root, `Move ${b} up`);
+		up.focus();
+		up.click();
+		await vi.waitFor(() => expect(labels(root)).toEqual([b, a, ...rest]));
+		const moved = rowButton(root, `Move ${b} up`);
+		expect(isOff(moved)).toBe(true);
+		await vi.waitFor(() => expect(document.activeElement).toBe(moved));
+	});
+
+	it("keeps focus on a Remove after a row goes: the next row's, else the previous row's, else Add block", async () => {
+		const root = await show(EDITOR, () => answer(EDITOR));
+		const removeFocused = async (name: string) => {
+			const before = labels(root).length;
+			const button = rowButton(root, `Remove ${name}`);
+			button.focus();
+			button.click();
+			await vi.waitFor(() => expect(labels(root)).toHaveLength(before - 1));
+		};
+		const names = labels(root);
+		expect(names.length).toBeGreaterThanOrEqual(3);
+
+		await removeFocused(names[0] as string);
+		await vi.waitFor(() =>
+			expect(document.activeElement).toBe(
+				rowButton(root, `Remove ${names[1]}`),
+			),
+		);
+
+		await removeFocused(names.at(-1) as string);
+		await vi.waitFor(() =>
+			expect(document.activeElement).toBe(
+				rowButton(root, `Remove ${names.at(-2)}`),
+			),
+		);
+
+		while (labels(root).length > 0)
+			await removeFocused(labels(root)[0] as string);
+		await vi.waitFor(() =>
+			expect(document.activeElement?.textContent).toBe("+ Add block"),
 		);
 	});
 
-	it("keeps them 32px square where the host is not touch", async () => {
-		expect(await sizes({})).toEqual(new Set(["32px"]));
+	it("moves rows up and down and removes one, and saves the resulting order", async () => {
+		const root = await show(EDITOR, () => answer(EDITOR));
+		const [a, b, c, ...rest] = labels(root);
+
+		rowButton(root, `Move ${b} up`).click();
+		await vi.waitFor(() => expect(labels(root)).toEqual([b, a, c, ...rest]));
+
+		rowButton(root, `Move ${a} down`).click();
+		await vi.waitFor(() => expect(labels(root)).toEqual([b, c, a, ...rest]));
+
+		rowButton(root, `Remove ${c}`).click();
+		await vi.waitFor(() => expect(labels(root)).toEqual([b, a, ...rest]));
+
+		await clickButton(root, "Save");
+		await vi.waitFor(() => expect(saves()).toHaveLength(1));
+		const page = saves()[0]?.args.page as { blocks: { type: string }[] };
+		// the fixture's blocks run hero, story, goal, donate, faq
+		expect(page.blocks.map((block) => block.type)).toEqual([
+			"story",
+			"hero",
+			"donate",
+			"faq",
+		]);
 	});
 });
 

@@ -148,7 +148,9 @@ async function expectPage(
 	const html = shown(await res.text());
 	expect(html).toMatch(/^<!doctype html>/i);
 	expect(html).toContain(`<title>${page.heading} · Better Giving</title>`);
-	expect(html).toContain(`<h1>${page.heading}</h1>`);
+	expect(html).toContain(
+		`<h1 class="ds-page-state-title">${page.heading}</h1>`,
+	);
 	expect(html).toContain(page.message);
 	expect(html).toContain(LOGO);
 	// what the operator reads, not the stylesheet or the form's action
@@ -497,7 +499,10 @@ test("the connect flow draws its focus ring with the registry's --ring, not --pr
 });
 
 test("the connect button is at least the registry's control height, a thumb's target", () => {
-	const rule = connectSource().match(/form \.ds-btn\s*\{([^}]*)\}/)?.[1] ?? "";
+	const rule =
+		connectSource().match(
+			/\.ds-page-state-actions \.ds-btn\s*\{([^}]*)\}/,
+		)?.[1] ?? "";
 
 	expect(rule).toMatch(/min-block-size:\s*var\(--control-height\)\s*;/);
 });
@@ -508,7 +513,7 @@ test("a connect page with a way back renders its action as a registry button", a
 	const html = shown(await page.text());
 
 	expect(html).toMatch(
-		/<button[^>]*class="ds-btn ds-btn-primary ds-btn-full"[^>]*>Back to your AI assistant<\/button>/,
+		/<button[^>]*class="ds-btn ds-btn-primary"[^>]*>Back to your AI assistant<\/button>/,
 	);
 });
 
@@ -520,7 +525,9 @@ test.each([
 	const html = shown(await (await open()).text());
 
 	expect(html).not.toMatch(/class="[^"]*\bds-card/);
-	expect(html).toMatch(/<main><img class="logo"[^>]*><h1>/);
+	expect(html).toMatch(
+		/<main class="ds-page-state"><img class="logo"[^>]*><h1 class="ds-page-state-title">/,
+	);
 	expect(connectSource()).not.toMatch(/\.card\b/);
 });
 

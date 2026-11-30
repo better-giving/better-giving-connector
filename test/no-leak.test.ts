@@ -444,7 +444,7 @@ describe.each(MCP_VERSIONS)("over MCP %s", (v) => {
 	// --- the connect walk ------------------------------------------------------
 
 	const heading = async (res: Response) =>
-		/<h1>(.*?)<\/h1>/.exec(shown(await res.text()))?.[1];
+		/<h1[^>]*>(.*?)<\/h1>/.exec(shown(await res.text()))?.[1];
 
 	const openLogin = async () =>
 		world.call(new Request((await world.flow.startSignIn()).login));
@@ -1500,6 +1500,24 @@ describe.each(MCP_VERSIONS)("over MCP %s", (v) => {
 		expect(accepted.status).toBe(200);
 		expect(await accepted.json()).toEqual({ connections: 0, drafts: 0 });
 		expect(broken.status).toBe(500);
+		expectCleanScenario();
+	});
+
+	test("an unmatched path and query echo neither into the 404 page, the JSON 404 nor a log line", async () => {
+		const probe = plant("unmatched-path", "leak-unmatched-path-6c3f", false);
+		const unmatched = (accept: string) =>
+			world.call(
+				new Request(`${BASE}/no/${probe}?q=${probe}`, {
+					headers: { accept },
+				}),
+			);
+
+		const page = await unmatched("text/html");
+		const json = await unmatched("*/*");
+
+		expect([page.status, json.status]).toEqual([404, 404]);
+		expect(page.headers.get("content-type")).toContain("text/html");
+		expect(json.headers.get("content-type")).toContain("application/json");
 		expectCleanScenario();
 	});
 });

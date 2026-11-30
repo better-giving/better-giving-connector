@@ -29,7 +29,7 @@ function Page({ heading, children }: { heading: string; children: Child }) {
 					<style dangerouslySetInnerHTML={{ __html: connectCss }} />
 				</head>
 				<body>
-					<main>
+					<main class="ds-page-state">
 						<img
 							class="logo"
 							src={LOGO_PATH}
@@ -37,7 +37,7 @@ function Page({ heading, children }: { heading: string; children: Child }) {
 							width="64"
 							height="64"
 						/>
-						<h1>{heading}</h1>
+						<h1 class="ds-page-state-title">{heading}</h1>
 						{children}
 					</main>
 				</body>
@@ -58,13 +58,15 @@ export function MessagePage(props: {
 }) {
 	return (
 		<Page heading={props.heading}>
-			<p>{props.message}</p>
+			<p class="ds-page-state-body">{props.message}</p>
 			{props.back !== undefined && (
-				<form method="post" action={props.back}>
-					<button type="submit" class="ds-btn ds-btn-primary ds-btn-full">
-						Back to your AI assistant
-					</button>
-				</form>
+				<div class="ds-page-state-actions">
+					<form method="post" action={props.back}>
+						<button type="submit" class="ds-btn ds-btn-primary">
+							Back to your AI assistant
+						</button>
+					</form>
+				</div>
 			)}
 		</Page>
 	);

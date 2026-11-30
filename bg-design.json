@@ -3,6 +3,13 @@
   "dir": "src/widgets/registry",
   "registryVersion": "5.1.0",
   "items": {
+    "avatar-css": {
+      "version": "1.2.0",
+      "files": {
+        "styles/avatar-css.css": "f42974a13226e7a17bcbcd973edea2ad3b72e96df541fb16f7c52fadd6a2770e",
+        "styles/avatar-css.usage.md": "a67f6e5aa62f720de4ca896a90930d2bf5b7539d29ac93938e35809090ac2a49"
+      }
+    },
     "badge-css": {
       "version": "1.2.1",
       "files": {
@@ -109,6 +116,13 @@
       "files": {
         "styles/image-css.css": "d881411eea8efc0646af878d632da0fa79822fb4c4bf613f25ce16cca4fabcc0",
         "styles/image-css.usage.md": "6c03d4df2544f1effd8cd5ab18b6bcdd82e754421bc12a708fc369bbdfb8d67f"
+      }
+    },
+    "page-state-css": {
+      "version": "1.2.0",
+      "files": {
+        "styles/page-state-css.css": "2737a1123f19f382bfc66160e46d95b76a33942b129a921c0a3d4a93051ddf9f",
+        "styles/page-state-css.usage.md": "50fe757f92686b968e8155276f4461308db791c870a092fe35053797d3cb6f8a"
       }
     },
     "progress-css": {

@@ -6,7 +6,6 @@
  * script in page.tsx; without it the page stays light.
  */
 @import "../widgets/registry-ui.css";
-@import "../widgets/registry/styles/bare-icon-button-css.css";
 @import "../widgets/registry/styles/site-nav-css.css";
 
 *,
@@ -26,6 +25,12 @@ main {
 	max-width: 40rem;
 	margin: 0 auto;
 	padding: 2.5rem 1rem 4rem;
+}
+
+/* a state page fills the view under the nav, so main gives up its column and padding */
+main:has(> .ds-page-state) {
+	max-width: none;
+	padding: 0;
 }
 
 .meta {

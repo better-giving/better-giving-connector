@@ -12,16 +12,21 @@ export type SiteDeps = {
 	challenge: string | undefined;
 };
 
-const HTML_HEADERS = {
-	"content-security-policy": "frame-ancestors 'none'",
-	"x-content-type-options": "nosniff",
-	"cache-control": "no-cache",
-} as const;
+/** The headers a site page shares with the app's JSON 404. */
+export function siteHeaders(c: Context) {
+	c.header("x-content-type-options", "nosniff");
+	c.header("cache-control", "no-cache");
+}
 
-function html(c: Context, body: string | Promise<string>) {
-	for (const [name, value] of Object.entries(HTML_HEADERS))
-		c.header(name, value);
-	return c.html(body);
+/** A site page with the headers every one carries; the app's 404 page too. */
+export function sitePage(
+	c: Context,
+	body: string | Promise<string>,
+	status: 200 | 404 = 200,
+) {
+	c.header("content-security-policy", "frame-ancestors 'none'");
+	siteHeaders(c);
+	return c.html(body, status);
 }
 
 const DEMO_CAPTIONS = `WEBVTT
@@ -133,10 +138,10 @@ function demoResponse(c: Context, bytes: Uint8Array<ArrayBuffer>) {
 export function siteRoutes(deps: SiteDeps): Hono {
 	const app = new Hono();
 	app.get("/", (c) => c.redirect("/docs", 302));
-	app.get("/privacy", (c) => html(c, <PrivacyPage />));
-	app.get("/terms", (c) => html(c, <TermsPage />));
-	app.get("/docs", (c) => html(c, <DocsPage />));
-	app.get("/support", (c) => html(c, <SupportPage />));
+	app.get("/privacy", (c) => sitePage(c, <PrivacyPage />));
+	app.get("/terms", (c) => sitePage(c, <TermsPage />));
+	app.get("/docs", (c) => sitePage(c, <DocsPage />));
+	app.get("/support", (c) => sitePage(c, <SupportPage />));
 	app.get("/icon.svg", (c) =>
 		c.body(ICON_SVG, 200, {
 			"content-type": "image/svg+xml; charset=utf-8",

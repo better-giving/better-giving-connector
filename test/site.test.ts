@@ -727,3 +727,157 @@ test("the OpenAI challenge returns the token as plain text and does not log it",
 	const logged = [...lines.mock.calls, ...errors.mock.calls].flat().join("\n");
 	expect(logged).not.toContain(token);
 });
+
+test("an unmatched page request gets the site's 404 page", async () => {
+	const res = await call(
+		new Request(`${BASE}/no/such/page`, { headers: { accept: "text/html" } }),
+	);
+	expect(res.status).toBe(404);
+	expect(res.headers.get("content-type")).toContain("text/html");
+	const html = await res.text();
+	expect(html).toContain('<p class="ds-page-state-code">404</p>');
+	expect(html).toContain('<h1 class="ds-page-state-title">Page not found</h1>');
+	expect(html).toContain(`href="${BASE}/"`);
+	expect(html).not.toContain("connect.better.giving/");
+});
+
+test("the 404 page forbids framing and carries the site pages' headers", async () => {
+	const res = await call(
+		new Request(`${BASE}/no/such/page`, { headers: { accept: "text/html" } }),
+	);
+	expect(res.headers.get("content-security-policy")).toBe(
+		"frame-ancestors 'none'",
+	);
+	expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+	expect(res.headers.get("cache-control")).toBe("no-cache");
+});
+
+// Hono runs a HEAD as its GET and drops the body, but the handler still sees "HEAD".
+test("a HEAD for an unmatched page gets the 404 page's status and headers, no body", async () => {
+	const res = await call(
+		new Request(`${BASE}/no/such/page`, {
+			method: "HEAD",
+			headers: { accept: "text/html" },
+		}),
+	);
+	expect(res.status).toBe(404);
+	expect(res.headers.get("content-type")).toContain("text/html");
+	expect(res.headers.get("content-security-policy")).toBe(
+		"frame-ancestors 'none'",
+	);
+	expect(await res.text()).toBe("");
+});
+
+test.each([
+	["a request that does not ask for html", "/no/such/page", "GET", "*/*"],
+	["a POST", "/no/such/page", "POST", "text/html"],
+	["the mcp path", "/mcp/nothing", "GET", "text/html"],
+	["an api path", "/api/nothing", "GET", "text/html"],
+	["a well-known path", "/.well-known/nothing", "GET", "text/html"],
+	["the bare api path", "/api", "GET", "text/html"],
+	["the mcp path with a trailing slash", "/mcp/", "GET", "text/html"],
+	[
+		"a font name the font route refuses",
+		"/assets/fonts/nope.woff2",
+		"GET",
+		"*/*",
+	],
+	// the cron guard answers 401 before routing, so the bearer is needed to reach the 404
+	[
+		"the cron path",
+		"/cron/nothing",
+		"GET",
+		"text/html",
+		{ authorization: `Bearer ${env.CRON_SECRET}` },
+	],
+	[
+		"the bare cron path",
+		"/cron",
+		"GET",
+		"text/html",
+		{ authorization: `Bearer ${env.CRON_SECRET}` },
+	],
+])(
+	"answers a JSON 404 for %s",
+	async (_label, path, method, accept, extra?: Record<string, string>) => {
+		const res = await call(
+			new Request(`${BASE}${path}`, { method, headers: { accept, ...extra } }),
+		);
+		expect(res.status).toBe(404);
+		expect(res.headers.get("content-type")).toContain("application/json");
+		expect(await res.json()).toEqual({ error: "not_found" });
+	},
+);
+
+// One URL answers HTML or JSON by Accept, so a cache keyed on the URL alone
+// would replay the wrong body.
+test.each([
+	["the page", "text/html"],
+	["the JSON", "*/*"],
+])("the 404 varies on Accept when it sends %s", async (_label, accept) => {
+	const res = await call(
+		new Request(`${BASE}/no/such/page`, { headers: { accept } }),
+	);
+	expect(res.headers.get("vary")).toBe("Accept");
+});
+
+test("the JSON 404 carries the site pages' non-page headers", async () => {
+	const res = await call(
+		new Request(`${BASE}/mcp/nothing`, { headers: { accept: "*/*" } }),
+	);
+	expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+	expect(res.headers.get("cache-control")).toBe("no-cache");
+	expect(res.headers.get("content-security-policy")).toBeNull();
+});
+
+test("the JSON 404 under /connect keeps connect's CSP", async () => {
+	const res = await call(
+		new Request(`${BASE}/connect/nothing`, { headers: { accept: "*/*" } }),
+	);
+	expect(res.status).toBe(404);
+	expect(await res.json()).toEqual({ error: "not_found" });
+	expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+	expect(res.headers.get("cache-control")).toBe("no-cache");
+	expect(res.headers.get("content-security-policy")).toBe(
+		"frame-ancestors 'none'",
+	);
+});
+
+// /connect has no 404 of its own: an unknown path under it gets the site's
+// page, and connect's CSP is replaced by the page's, not doubled.
+// A matched route's own c.notFound() (a refused font name) reaches the same
+// handler. The service paths match whole segments only, so a sibling is a page.
+test.each([
+	["an unknown connect path", "/connect/nothing", "text/html"],
+	[
+		"a font name the font route refuses",
+		"/assets/fonts/nope.woff2",
+		"text/html",
+	],
+	["a sibling of the mcp path", "/mcpfoo", "text/html"],
+	[
+		"an Accept that lists html after json",
+		"/no/such/page",
+		"application/json, text/html",
+	],
+])("answers the site's 404 page for %s", async (_label, path, accept) => {
+	const res = await call(
+		new Request(`${BASE}${path}`, { headers: { accept } }),
+	);
+	expect(res.status).toBe(404);
+	expect(res.headers.get("content-type")).toContain("text/html");
+	expect(res.headers.get("content-security-policy")).toBe(
+		"frame-ancestors 'none'",
+	);
+	expect(await res.text()).toContain(
+		'<h1 class="ds-page-state-title">Page not found</h1>',
+	);
+});
+
+test("the bare mcp path is the MCP endpoint, not a page, for a browser", async () => {
+	const res = await call(
+		new Request(`${BASE}/mcp`, { headers: { accept: "text/html" } }),
+	);
+	expect(res.status).toBe(401);
+	expect(res.headers.get("content-type")).toContain("application/json");
+});
