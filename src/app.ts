@@ -99,8 +99,8 @@ export function createApp(deps: AppDeps): Hono {
 				NotFoundPage({ home: new URL("/", deps.env.PUBLIC_URL).href }),
 				404,
 			);
-		// no frame-ancestors of its own, which only a page needs; a /connect path
-		// still carries the one connect's middleware set before routing missed
+		// the JSON gets no frame-ancestors, which only a page needs; a /connect
+		// path keeps the one connect's middleware set before routing missed
 		siteHeaders(c);
 		return c.json({ error: "not_found" }, 404);
 	});
