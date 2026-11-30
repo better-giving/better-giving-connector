@@ -49,22 +49,23 @@ function Avatar(props: {
 			class={`ds-avatar ds-avatar-lg ds-avatar-square${showLogo ? " ds-avatar-logo" : ""}`}
 			aria-hidden="true"
 		>
-			{name ? (
-				<span>{initials(name)}</span>
-			) : (
-				<svg
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					aria-hidden="true"
-				>
-					<circle cx="12" cy="8" r="5" />
-					<path d="M20 21a8 8 0 0 0-16 0" />
-				</svg>
-			)}
+			{!showLogo &&
+				(name ? (
+					<span>{initials(name)}</span>
+				) : (
+					<svg
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						aria-hidden="true"
+					>
+						<circle cx="12" cy="8" r="5" />
+						<path d="M20 21a8 8 0 0 0-16 0" />
+					</svg>
+				))}
 			{showLogo && (
 				<img
 					class="ds-avatar-img"

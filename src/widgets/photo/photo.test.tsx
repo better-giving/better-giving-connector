@@ -307,6 +307,8 @@ describe("photo card", () => {
 			await vi.waitFor(() =>
 				expect(root.querySelector("img.ds-avatar-img")).not.toBeNull(),
 			);
+			const tile = root.querySelector(".ds-avatar-logo");
+			expect(tile?.textContent).toBe("");
 			root
 				.querySelector("img.ds-avatar-img")
 				?.dispatchEvent(new Event("error"));
@@ -332,9 +334,12 @@ describe("photo card", () => {
 			expect(root.querySelector("img.ds-avatar-img")?.getAttribute("src")).toBe(
 				own,
 			);
-			expect(root.querySelector(".ds-avatar")?.classList).toContain(
-				"ds-avatar-logo",
-			);
+			const tile = root.querySelector(".ds-avatar");
+			expect(tile?.classList).toContain("ds-avatar-logo");
+			expect(tile?.querySelectorAll(".ds-avatar-img")).toHaveLength(1);
+			expect(tile?.children).toHaveLength(1);
+			expect(tile?.textContent).toBe("");
+			expect(tile?.getAttribute("aria-hidden")).toBe("true");
 			expect(root.querySelector('button[aria-label^="Switch to"]')).toBeNull();
 		});
 
