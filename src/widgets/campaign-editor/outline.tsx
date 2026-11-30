@@ -25,7 +25,8 @@ export type OutlineItem = { key: string; label: string; summary?: string };
  * The page's sections as a list. With `onMove` each row drags, and also has
  * Move up / Move down buttons, so reordering never needs a pointer. Focus
  * follows a row its button moved; at a list end that button is aria-disabled,
- * not disabled, so it keeps the focus.
+ * not disabled, so it keeps the focus. After Remove, focus goes to the Remove
+ * of the row now at that place, else of the new last row, else to the footer.
  */
 export function Outline(props: {
 	items: readonly OutlineItem[];
@@ -41,13 +42,23 @@ export function Outline(props: {
 	const { onMove, items } = props;
 	const list = useRef<HTMLOListElement>(null);
 	// the caller may key rows by position, which remounts a moved row
-	const refocus = useRef<{ row: number; button: "up" | "down" } | null>(null);
+	const refocus = useRef<{
+		row: number;
+		button: "up" | "down" | "remove";
+	} | null>(null);
 	useEffect(() => {
 		const target = refocus.current;
 		if (!target) return;
 		refocus.current = null;
-		list.current?.children[target.row]
-			?.querySelector<HTMLButtonElement>(`[data-move="${target.button}"]`)
+		if (items.length === 0) {
+			list.current
+				?.querySelector<HTMLButtonElement>(".outline-footer button")
+				?.focus();
+			return;
+		}
+		const row = Math.min(target.row, items.length - 1);
+		list.current?.children[row]
+			?.querySelector<HTMLButtonElement>(`[data-action="${target.button}"]`)
 			?.focus();
 	}, [items]);
 	const move = (e: Event, from: number, button: "up" | "down") => {
@@ -56,6 +67,12 @@ export function Outline(props: {
 		if (document.activeElement === e.currentTarget)
 			refocus.current = { row: to, button };
 		onMove(from, to);
+	};
+	const remove = (e: Event, row: number) => {
+		if (!props.onRemove) return;
+		if (document.activeElement === e.currentTarget)
+			refocus.current = { row, button: "remove" };
+		props.onRemove(row);
 	};
 	return (
 		<ol class="outline" aria-label="Page sections" ref={list}>
@@ -107,7 +124,7 @@ export function Outline(props: {
 										class="ds-icon-bare"
 										aria-label={`Move ${item.label} up`}
 										aria-disabled={i === 0 ? "true" : undefined}
-										data-move="up"
+										data-action="up"
 										onClick={(e: Event) => move(e, i, "up")}
 									>
 										<Glyph>
@@ -120,7 +137,7 @@ export function Outline(props: {
 										class="ds-icon-bare"
 										aria-label={`Move ${item.label} down`}
 										aria-disabled={i === items.length - 1 ? "true" : undefined}
-										data-move="down"
+										data-action="down"
 										onClick={(e: Event) => move(e, i, "down")}
 									>
 										<Glyph>
@@ -135,7 +152,8 @@ export function Outline(props: {
 									type="button"
 									class="ds-icon-bare"
 									aria-label={`Remove ${item.label}`}
-									onClick={() => props.onRemove?.(i)}
+									data-action="remove"
+									onClick={(e: Event) => remove(e, i)}
 								>
 									<Glyph>
 										<path d="M18 6 6 18" />

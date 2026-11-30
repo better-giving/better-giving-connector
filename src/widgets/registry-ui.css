@@ -1,8 +1,8 @@
 /*
  * The registry's plain-css components the widgets and the served pages share,
  * over its variables (tokens.css): button, badge, card, field, checkbox,
- * radio, radio-card, bare-icon-button, avatar, page-state, progress, select,
- * switch, spinner, state-card, prose, table, image and sparkline, all `ds-`
+ * radio, radio-card, progress, select, switch, spinner, state-card, prose,
+ * table, image, sparkline, bare-icon-button, avatar and page-state, all `ds-`
  * classes, copied by `bg-design` and never edited here.
  * What stays local is below: the type sizes the surfaces' own rules read and
  * the touch height.

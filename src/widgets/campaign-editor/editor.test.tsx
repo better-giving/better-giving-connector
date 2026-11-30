@@ -297,13 +297,19 @@ describe("campaign editor row buttons", () => {
 	});
 
 	it("ignores a press on an end row's off button and keeps focus on it", async () => {
-		const root = await show(EDITOR, () => answer(EDITOR));
-		const names = labels(root);
+		const names = labels(await show(EDITOR, () => answer(EDITOR)));
 		for (const name of [`Move ${names[0]} up`, `Move ${names.at(-1)} down`]) {
+			const root = await show(EDITOR, () => answer(EDITOR));
 			const button = rowButton(root, name);
 			button.focus();
 			button.click();
-			await new Promise((r) => setTimeout(r, 0));
+			// selecting a row is a live state change; once its render lands, any
+			// render the off press queued has landed too
+			const pick = () => root.querySelectorAll(".outline-pick")[1];
+			(pick() as HTMLButtonElement).click();
+			await vi.waitFor(() =>
+				expect(pick()?.hasAttribute("aria-pressed")).toBe(true),
+			);
 			expect(labels(root)).toEqual(names);
 			expect(document.activeElement).toBe(button);
 		}
@@ -321,27 +327,62 @@ describe("campaign editor row buttons", () => {
 		await vi.waitFor(() => expect(document.activeElement).toBe(moved));
 	});
 
-	it("moves a row up, moves a row down and removes a row, and saves that order", async () => {
+	it("keeps focus on a Remove after a row goes: the next row's, else the previous row's, else Add block", async () => {
+		const root = await show(EDITOR, () => answer(EDITOR));
+		const removeFocused = async (name: string) => {
+			const before = labels(root).length;
+			const button = rowButton(root, `Remove ${name}`);
+			button.focus();
+			button.click();
+			await vi.waitFor(() => expect(labels(root)).toHaveLength(before - 1));
+		};
+		const names = labels(root);
+		expect(names.length).toBeGreaterThanOrEqual(3);
+
+		await removeFocused(names[0] as string);
+		await vi.waitFor(() =>
+			expect(document.activeElement).toBe(
+				rowButton(root, `Remove ${names[1]}`),
+			),
+		);
+
+		await removeFocused(names.at(-1) as string);
+		await vi.waitFor(() =>
+			expect(document.activeElement).toBe(
+				rowButton(root, `Remove ${names.at(-2)}`),
+			),
+		);
+
+		while (labels(root).length > 0)
+			await removeFocused(labels(root)[0] as string);
+		await vi.waitFor(() =>
+			expect(document.activeElement?.textContent).toBe("+ Add block"),
+		);
+	});
+
+	it("moves rows up and down and removes one, and saves the resulting order", async () => {
 		const root = await show(EDITOR, () => answer(EDITOR));
 		const [a, b, c, ...rest] = labels(root);
 
 		rowButton(root, `Move ${b} up`).click();
 		await vi.waitFor(() => expect(labels(root)).toEqual([b, a, c, ...rest]));
 
-		rowButton(root, `Move ${b} down`).click();
-		await vi.waitFor(() => expect(labels(root)).toEqual([a, b, c, ...rest]));
+		rowButton(root, `Move ${a} down`).click();
+		await vi.waitFor(() => expect(labels(root)).toEqual([b, c, a, ...rest]));
 
-		rowButton(root, `Remove ${a}`).click();
-		await vi.waitFor(() => expect(labels(root)).toEqual([b, c, ...rest]));
+		rowButton(root, `Remove ${c}`).click();
+		await vi.waitFor(() => expect(labels(root)).toEqual([b, a, ...rest]));
 
 		await clickButton(root, "Save");
 		await vi.waitFor(() => expect(saves()).toHaveLength(1));
 		const page = saves()[0]?.args.page as { blocks: { type: string }[] };
-		expect(page.blocks.map((block) => block.type)).toEqual(
-			EDITOR.page.pageKind === "blocks"
-				? EDITOR.page.blocks.slice(1).map((block) => block.type)
-				: [],
-		);
+		// the fixture's blocks run hero, story, goal, donate, faq
+		expect(page.blocks.map((block) => block.type)).toEqual([
+			"story",
+			"hero",
+			"donate",
+			"faq",
+		]);
 	});
 });
 

@@ -12,7 +12,7 @@ import { log } from "./log";
 import { logoRoutes } from "./logo";
 import { mcpRoute } from "./mcp";
 import { fontRoutes } from "./pages/fonts";
-import { sitePage, siteRoutes } from "./site";
+import { siteHeaders, sitePage, siteRoutes } from "./site";
 import { NotFoundPage } from "./site/not-found";
 
 export type AppDeps = {
@@ -99,9 +99,9 @@ export function createApp(deps: AppDeps): Hono {
 				NotFoundPage({ home: new URL("/", deps.env.PUBLIC_URL).href }),
 				404,
 			);
-		// sitePage's headers minus its frame-ancestors, which only a page needs
-		c.header("x-content-type-options", "nosniff");
-		c.header("cache-control", "no-cache");
+		// no frame-ancestors of its own, which only a page needs; a /connect path
+		// still carries the one connect's middleware set before routing missed
+		siteHeaders(c);
 		return c.json({ error: "not_found" }, 404);
 	});
 	// The error's name only: a message can carry a key, a tool argument or SQL.

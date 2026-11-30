@@ -1502,6 +1502,24 @@ describe.each(MCP_VERSIONS)("over MCP %s", (v) => {
 		expect(broken.status).toBe(500);
 		expectCleanScenario();
 	});
+
+	test("an unmatched path and query echo neither into the 404 page, the JSON 404 nor a log line", async () => {
+		const probe = plant("unmatched-path", "leak-unmatched-path-6c3f", false);
+		const unmatched = (accept: string) =>
+			world.call(
+				new Request(`${BASE}/no/${probe}?q=${probe}`, {
+					headers: { accept },
+				}),
+			);
+
+		const page = await unmatched("text/html");
+		const json = await unmatched("*/*");
+
+		expect([page.status, json.status]).toEqual([404, 404]);
+		expect(page.headers.get("content-type")).toContain("text/html");
+		expect(json.headers.get("content-type")).toContain("application/json");
+		expectCleanScenario();
+	});
 });
 
 // --- the whole run ---------------------------------------------------------------

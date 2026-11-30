@@ -12,11 +12,11 @@ export type SiteDeps = {
 	challenge: string | undefined;
 };
 
-const HTML_HEADERS = {
-	"content-security-policy": "frame-ancestors 'none'",
-	"x-content-type-options": "nosniff",
-	"cache-control": "no-cache",
-} as const;
+/** The headers a site page shares with the app's JSON 404. */
+export function siteHeaders(c: Context) {
+	c.header("x-content-type-options", "nosniff");
+	c.header("cache-control", "no-cache");
+}
 
 /** A site page with the headers every one carries; the app's 404 page too. */
 export function sitePage(
@@ -24,8 +24,8 @@ export function sitePage(
 	body: string | Promise<string>,
 	status: 200 | 404 = 200,
 ) {
-	for (const [name, value] of Object.entries(HTML_HEADERS))
-		c.header(name, value);
+	c.header("content-security-policy", "frame-ancestors 'none'");
+	siteHeaders(c);
 	return c.html(body, status);
 }
 

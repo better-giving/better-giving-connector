@@ -124,8 +124,9 @@ const button = (root: HTMLElement, text: string) => {
 // with no name the avatar draws the person glyph, and no initials
 const expectPersonIcon = (root: HTMLElement) => {
 	const avatar = root.querySelector(".ds-avatar");
-	expect(avatar?.querySelector(":scope > svg")).not.toBeNull();
-	expect(avatar?.querySelector(":scope > span")).toBeNull();
+	if (!avatar) throw new Error("no .ds-avatar");
+	expect(avatar.querySelector(":scope > svg")).not.toBeNull();
+	expect(avatar.querySelector(":scope > span")).toBeNull();
 };
 
 describe("photo card", () => {
