@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "dir": "src/widgets/registry",
-  "registryVersion": "5.0.1",
+  "registryVersion": "5.1.0",
   "items": {
     "badge-css": {
       "version": "1.2.1",
