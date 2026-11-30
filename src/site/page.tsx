@@ -28,12 +28,15 @@ export function Page({
 	heading,
 	title = heading,
 	current,
+	state = false,
 	children,
 }: {
 	heading: string;
 	title?: string;
 	/** The path of the page being shown, marked in the nav. */
-	current: (typeof LINKS)[number]["path"];
+	current?: (typeof LINKS)[number]["path"];
+	/** The page is one `ds-page-state`: `children` hold the whole of it, heading included. */
+	state?: boolean;
 	children: Child;
 }) {
 	return (
@@ -127,10 +130,14 @@ export function Page({
 						</nav>
 					</header>
 					<main id="main" tabindex={-1}>
-						<div class="ds-prose">
-							<h1>{heading}</h1>
-							{children}
-						</div>
+						{state ? (
+							children
+						) : (
+							<div class="ds-prose">
+								<h1>{heading}</h1>
+								{children}
+							</div>
+						)}
 					</main>
 					<script dangerouslySetInnerHTML={{ __html: NAV }} />
 				</body>

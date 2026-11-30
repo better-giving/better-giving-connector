@@ -7,7 +7,7 @@ import type {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EDITOR } from "../../../test/widget-host/fixtures";
 import { CampaignEditorData } from "../model";
-import { applyStyles, startHost } from "../test-dom";
+import { applyStyles, sheetText, startHost } from "../test-dom";
 import { renderWidget } from "../ui/widget";
 import { CampaignEditor } from "./editor";
 
@@ -210,38 +210,22 @@ describe("campaign editor preview", () => {
 });
 
 describe("campaign editor row buttons", () => {
-	const sizes = async (context: McpUiHostContext) => {
-		applyStyles("ui/styles.css", "campaign-editor/editor.css");
-		const root = await show(EDITOR, () => answer(EDITOR), context);
-		const found = [...root.querySelectorAll(".outline .icon-btn")];
+	it("draws the up, down and remove buttons as the registry's bare icon buttons", async () => {
+		const root = await show(EDITOR, () => answer(EDITOR));
 		const row = root.querySelector(".outline-item");
 		const name = row?.querySelector(".outline-label")?.textContent;
-		expect(
-			[...(row?.querySelectorAll(".icon-btn") ?? [])].map((b) =>
-				b.getAttribute("aria-label"),
-			),
-		).toEqual([`Move ${name} up`, `Move ${name} down`, `Remove ${name}`]);
-		await vi.waitFor(() =>
-			expect(document.documentElement.hasAttribute("data-touch")).toBe(
-				context.deviceCapabilities?.touch === true,
-			),
-		);
-		return new Set(
-			found.flatMap((b) => {
-				const style = getComputedStyle(b);
-				return [style.minWidth, style.minHeight];
-			}),
-		);
-	};
-
-	it("squares the up, down and remove buttons at 44px on a touch host", async () => {
-		expect(await sizes({ deviceCapabilities: { touch: true } })).toEqual(
-			new Set(["44px"]),
-		);
-	});
-
-	it("keeps them 32px square where the host is not touch", async () => {
-		expect(await sizes({})).toEqual(new Set(["32px"]));
+		const buttons = [...(row?.querySelectorAll("button.ds-icon-bare") ?? [])];
+		expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual([
+			`Move ${name} up`,
+			`Move ${name} down`,
+			`Remove ${name}`,
+		]);
+		for (const b of buttons) {
+			expect(b.getAttribute("type")).toBe("button");
+			expect(b.textContent).toBe("");
+			expect(b.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+		}
+		expect(sheetText("campaign-editor/editor.css")).not.toContain(".icon-btn");
 	});
 });
 

@@ -13,13 +13,15 @@ const kilobytes = (bytes: number, locale: string) =>
 		? `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(bytes / 1_000_000)} MB`
 		: `${new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(bytes / 1000)} KB`;
 
-const initials = (name: string) =>
-	name
-		.split(/\s+/)
-		.filter(Boolean)
-		.slice(0, 2)
-		.map((w) => [...w][0]?.toUpperCase() ?? "")
+/** The first letter of the first and of the last word, uppercase. */
+const initials = (name: string) => {
+	const words = name.split(/\s+/).filter(Boolean);
+	const first = words[0];
+	const last = words.length > 1 ? words[words.length - 1] : undefined;
+	return [first, last]
+		.map((w) => (w === undefined ? "" : ([...w][0]?.toUpperCase() ?? "")))
 		.join("");
+};
 
 type Nonprofit = AppToolResult<"list_nonprofits">["data"][number];
 
@@ -40,18 +42,37 @@ function Avatar(props: {
 	origins: readonly string[];
 }) {
 	const [failed, setFailed] = useState(false);
-	const { logo } = props;
-	return logo && !failed && isAllowedImage(logo, props.origins) ? (
-		<img
-			class="avatar avatar-logo"
-			src={logo}
-			alt=""
+	const { logo, name } = props;
+	const showLogo = logo && !failed && isAllowedImage(logo, props.origins);
+	return (
+		<span
+			class={`ds-avatar ds-avatar-lg ds-avatar-square${showLogo ? " ds-avatar-logo" : ""}`}
 			aria-hidden="true"
-			onError={() => setFailed(true)}
-		/>
-	) : (
-		<span class="avatar" aria-hidden="true">
-			{initials(props.name)}
+		>
+			{name ? (
+				<span>{initials(name)}</span>
+			) : (
+				<svg
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<circle cx="12" cy="8" r="5" />
+					<path d="M20 21a8 8 0 0 0-16 0" />
+				</svg>
+			)}
+			{showLogo && (
+				<img
+					class="ds-avatar-img"
+					src={logo}
+					alt=""
+					onError={() => setFailed(true)}
+				/>
+			)}
 		</span>
 	);
 }

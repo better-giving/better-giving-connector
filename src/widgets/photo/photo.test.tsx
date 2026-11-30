@@ -3,7 +3,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { PHOTO } from "../../../test/widget-host/fixtures";
 import { PhotoData } from "../model";
-import { cardRules, nestedCards, separatorRules, startHost } from "../test-dom";
+import {
+	cardRules,
+	nestedCards,
+	separatorRules,
+	sheetText,
+	startHost,
+} from "../test-dom";
 import { renderWidget } from "../ui/widget";
 import { PhotoCard } from "./photo";
 
@@ -145,11 +151,15 @@ describe("photo card", () => {
 		]).toEqual([]);
 	});
 
+	it("draws the account avatar on the registry's classes, with no local avatar rule", async () => {
+		const { root } = await show(PHOTO);
+		const avatar = root.querySelector(".ds-avatar") as HTMLElement;
+		expect(avatar.className).toBe("ds-avatar ds-avatar-lg ds-avatar-square");
+		expect(avatar.getAttribute("aria-hidden")).toBe("true");
+		expect(sheetText("photo/photo.css")).not.toMatch(/\.avatar/);
+	});
+
 	it("reads the sheet's card look on a class that has one, and the hairlines that replace the cards", () => {
-		expect(cardRules("photo/photo.css", "avatar")).toEqual([
-			".avatar { background: var(--primary) }",
-			".avatar { border-radius: var(--radius-control) }",
-		]);
 		expect(separatorRules("photo/photo.css", "account")).toEqual([
 			".account { border-top: 1px solid var(--hairline) }",
 		]);
@@ -170,7 +180,7 @@ describe("photo card", () => {
 	describe("account panel", () => {
 		it("shows the connected nonprofit with its initials and a Connected pill", async () => {
 			const { root } = await show(PHOTO);
-			expect(root.querySelector(".avatar")?.textContent).toBe("HF");
+			expect(root.querySelector(".ds-avatar")?.textContent).toBe("HB");
 			expect(root.querySelector(".ds-badge-success")?.textContent).toBe(
 				"Connected",
 			);
@@ -209,14 +219,14 @@ describe("photo card", () => {
 				rows
 					.slice(1, 3)
 					.map((r) => [
-						r.querySelector(".avatar")?.textContent,
+						r.querySelector(".ds-avatar")?.textContent,
 						r.querySelector(".account-name")?.textContent,
 						r.querySelector(".account-label")?.textContent,
 						r.querySelector("button")?.textContent,
 					]),
 			).toEqual([
-				["BR", "Bayanihan Relief Network", "Admin", "Switch"],
-				["CD", "Casa de Esperanza", "Admin", "Switch"],
+				["BN", "Bayanihan Relief Network", "Admin", "Switch"],
+				["CE", "Casa de Esperanza", "Admin", "Switch"],
 			]);
 			expect(root.textContent).not.toContain("Switch nonprofit");
 			expect(root.textContent).toContain("How to disconnect");
@@ -273,7 +283,7 @@ describe("photo card", () => {
 			const rows = [...root.querySelectorAll(".account-row")].slice(0, 2);
 			expect(
 				rows.map((r) =>
-					r.querySelector("img.avatar-logo")?.getAttribute("src"),
+					r.querySelector("img.ds-avatar-img")?.getAttribute("src"),
 				),
 			).toEqual([harbor, bayanihan]);
 		});
@@ -287,16 +297,18 @@ describe("photo card", () => {
 				}),
 			]);
 			await vi.waitFor(() =>
-				expect(root.querySelector("img.avatar-logo")).not.toBeNull(),
+				expect(root.querySelector("img.ds-avatar-img")).not.toBeNull(),
 			);
-			root.querySelector("img.avatar-logo")?.dispatchEvent(new Event("error"));
+			root
+				.querySelector("img.ds-avatar-img")
+				?.dispatchEvent(new Event("error"));
 			await vi.waitFor(() =>
-				expect(root.querySelector("img.avatar-logo")).toBeNull(),
+				expect(root.querySelector("img.ds-avatar-img")).toBeNull(),
 			);
 			const connected = [...root.querySelectorAll(".account-row")].find((r) =>
 				r.querySelector(".ds-badge-success"),
 			);
-			expect(connected?.querySelector(".avatar")?.textContent).toBe("HF");
+			expect(connected?.querySelector(".ds-avatar")?.textContent).toBe("HB");
 		});
 
 		it("draws the connected nonprofit's logo when it is the only one", async () => {
@@ -305,10 +317,13 @@ describe("photo card", () => {
 				row(1, { name: "Harbor Food Bank", current: true, logo_url: own }),
 			]);
 			await vi.waitFor(() =>
-				expect(root.querySelector("img.avatar-logo")).not.toBeNull(),
+				expect(root.querySelector("img.ds-avatar-img")).not.toBeNull(),
 			);
-			expect(root.querySelector("img.avatar-logo")?.getAttribute("src")).toBe(
+			expect(root.querySelector("img.ds-avatar-img")?.getAttribute("src")).toBe(
 				own,
+			);
+			expect(root.querySelector(".ds-avatar")?.classList).toContain(
+				"ds-avatar-logo",
 			);
 			expect(root.querySelector('button[aria-label^="Switch to"]')).toBeNull();
 		});
@@ -332,10 +347,10 @@ describe("photo card", () => {
 			await vi.waitFor(() =>
 				expect(root.querySelectorAll(".account-row").length).toBe(4),
 			);
-			expect(root.querySelector("img.avatar-logo")).toBeNull();
+			expect(root.querySelector("img.ds-avatar-img")).toBeNull();
 			expect(
-				[...root.querySelectorAll("span.avatar")].map((a) => a.textContent),
-			).toEqual(["HF", "BR", "CD"]);
+				[...root.querySelectorAll("span.ds-avatar")].map((a) => a.textContent),
+			).toEqual(["HB", "BN", "CE"]);
 		});
 
 		it("labels a nonprofit the person can't manage View-only", async () => {
@@ -362,7 +377,7 @@ describe("photo card", () => {
 			await vi.waitFor(() =>
 				expect(root.querySelector(".account-more")).not.toBeNull(),
 			);
-			expect(root.querySelectorAll(".avatar").length).toBe(8);
+			expect(root.querySelectorAll(".ds-avatar").length).toBe(8);
 			expect(root.querySelector(".account-more")?.textContent).toBe(
 				"…and 2 more",
 			);
@@ -426,8 +441,8 @@ describe("photo card", () => {
 		it.each([
 			["a lowercase two-word name", "harbor food", "HF"],
 			["a one-word name", "Harbor", "H"],
-			["a name of three or more words", "Friends of the Harbor", "FO"],
-			["extra and surrounding whitespace", "  harbor \t  food   bank ", "HF"],
+			["a name of three or more words", "Friends of the Harbor", "FH"],
+			["extra and surrounding whitespace", "  harbor \t  food   bank ", "HB"],
 			["a non-Latin name", "北海道 食料銀行", "北食"],
 			["a right-to-left name", "بنك الطعام", "با"],
 			["a first character outside the BMP", "\u{1F600} Food", "\u{1F600}F"],
@@ -435,7 +450,7 @@ describe("photo card", () => {
 			"derives the avatar initials from %s",
 			async (_label, name, initials) => {
 				const { root } = await show(PHOTO, { name });
-				expect(root.querySelector(".avatar")?.textContent).toBe(initials);
+				expect(root.querySelector(".ds-avatar")?.textContent).toBe(initials);
 				expect(root.querySelector(".account-name")?.textContent).toBe(name);
 			},
 		);
@@ -447,7 +462,7 @@ describe("photo card", () => {
 					"Your nonprofit",
 				),
 			);
-			expect(root.querySelector(".avatar")?.textContent).toBe("");
+			expect(root.querySelector(".ds-avatar")?.textContent).toBe("");
 		});
 
 		it("shows a placeholder until the profile arrives, with the buttons already working", async () => {
@@ -457,7 +472,7 @@ describe("photo card", () => {
 			});
 			const { root, asked } = await show(PHOTO, { pending });
 			expect(root.querySelector(".account-name")?.textContent).toBe("…");
-			expect(root.querySelector(".avatar")?.textContent).toBe("");
+			expect(root.querySelector(".ds-avatar")?.textContent).toBe("");
 			button(root, "Switch nonprofit").click();
 			await vi.waitFor(() => expect(asked.length).toBe(1));
 			resolve("Harbor Food Bank");
@@ -466,7 +481,7 @@ describe("photo card", () => {
 					"Harbor Food Bank",
 				),
 			);
-			expect(root.querySelector(".avatar")?.textContent).toBe("HF");
+			expect(root.querySelector(".ds-avatar")?.textContent).toBe("HB");
 		});
 
 		it("falls back to a generic name and keeps working buttons when the profile call fails", async () => {
@@ -481,7 +496,7 @@ describe("photo card", () => {
 					"Your nonprofit",
 				),
 			);
-			expect(root.querySelector(".avatar")?.textContent).toBe("");
+			expect(root.querySelector(".ds-avatar")?.textContent).toBe("");
 			expect(root.querySelector('[role="alert"]')).toBeNull();
 		});
 	});

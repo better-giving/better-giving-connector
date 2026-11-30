@@ -57,6 +57,8 @@ const PAGES: { surface: "site" | "connect"; page: string; path: string }[] = [
 	// no login request: the page has no Back button
 	{ surface: "connect", page: "message", path: "/connect/" },
 	// a verifying login request: the page has the Back button
+	// asked as a browser asks for a page
+	{ surface: "site", page: "not-found", path: "/no-such-page" },
 	{
 		surface: "connect",
 		page: "message-back",
@@ -84,6 +86,7 @@ try {
 						const res = await app.request(
 							new Request(route.request().url(), {
 								method: route.request().method(),
+								headers: { accept: "text/html" },
 							}),
 						);
 						await route.fulfill({

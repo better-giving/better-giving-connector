@@ -13,6 +13,7 @@ import { logoRoutes } from "./logo";
 import { mcpRoute } from "./mcp";
 import { fontRoutes } from "./pages/fonts";
 import { siteRoutes } from "./site";
+import { NotFoundPage } from "./site/not-found";
 
 export type AppDeps = {
 	env: Env;
@@ -82,6 +83,21 @@ export function createApp(deps: AppDeps): Hono {
 			resource: new URL("/mcp", deps.env.PUBLIC_URL),
 		}),
 	);
+	// A browser asking for a page gets the site's 404; everything else, the
+	// service's own routes included, gets JSON.
+	const SERVICE_PATHS = /^\/(mcp|api|cron|\.well-known)(\/|$)/;
+	app.notFound((c) => {
+		const page =
+			(c.req.method === "GET" || c.req.method === "HEAD") &&
+			(c.req.header("accept") ?? "").includes("text/html") &&
+			!SERVICE_PATHS.test(c.req.path);
+		return page
+			? c.html(
+					NotFoundPage({ home: new URL("/", deps.env.PUBLIC_URL).href }),
+					404,
+				)
+			: c.json({ error: "not_found" }, 404);
+	});
 	// The error's name only: a message can carry a key, a tool argument or SQL.
 	app.onError((err, c) => {
 		if (err instanceof HTTPException) return err.getResponse();

@@ -23,16 +23,6 @@ body {
 	background: var(--background);
 }
 
-/* the page is one group alone on its page, so the registry draws it no card */
-main {
-	display: grid;
-	justify-items: center;
-	max-width: 28rem;
-	margin: 0 auto;
-	padding: 2.5rem 1rem;
-	text-align: center;
-}
-
 .logo {
 	display: block;
 	width: 4rem;
@@ -41,22 +31,7 @@ main {
 	background: var(--secondary);
 }
 
-h1 {
-	font: 700 1.5rem / 1.333 var(--font-display);
-	margin: 1.25rem 0 0;
-}
-
-p {
-	margin: 0.75rem 0 0;
-	line-height: 1.625;
-}
-
-form {
-	width: 100%;
-	margin-top: 1.5rem;
-}
-
-form .ds-btn {
+.ds-page-state-actions .ds-btn {
 	min-block-size: var(--control-height);
 }
 

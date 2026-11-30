@@ -3,6 +3,13 @@
   "dir": "src/widgets/registry",
   "registryVersion": "5.1.0",
   "items": {
+    "avatar-css": {
+      "version": "1.2.0",
+      "files": {
+        "styles/avatar-css.css": "f42974a13226e7a17bcbcd973edea2ad3b72e96df541fb16f7c52fadd6a2770e",
+        "styles/avatar-css.usage.md": "a67f6e5aa62f720de4ca896a90930d2bf5b7539d29ac93938e35809090ac2a49"
+      }
+    },
     "badge-css": {
       "version": "1.2.1",
       "files": {
@@ -111,6 +118,27 @@
         "styles/image-css.usage.md": "6c03d4df2544f1effd8cd5ab18b6bcdd82e754421bc12a708fc369bbdfb8d67f"
       }
     },
+    "lead-css": {
+      "version": "1.0.1",
+      "files": {
+        "styles/lead-css.css": "e6e6c9075507b39f1b66cc86cdc2c158139a805b4e900e5b68124d2dadc26e03",
+        "styles/lead-css.usage.md": "9a3d23137b4b3c1b9d71fc6efbcab88f216638c141768fc1b4fb812436c0c10d"
+      }
+    },
+    "menu-css": {
+      "version": "1.1.1",
+      "files": {
+        "styles/menu-css.css": "3143aedc955e431c9e778ffd5ee37cf83b965f977b4a4bfb73329e684b32385d",
+        "styles/menu-css.usage.md": "3ab64927f9f6d1fbd8ea841de01ead7bbaa29c65f99f70b13c1aff72e0ceeef6"
+      }
+    },
+    "page-state-css": {
+      "version": "1.2.0",
+      "files": {
+        "styles/page-state-css.css": "2737a1123f19f382bfc66160e46d95b76a33942b129a921c0a3d4a93051ddf9f",
+        "styles/page-state-css.usage.md": "50fe757f92686b968e8155276f4461308db791c870a092fe35053797d3cb6f8a"
+      }
+    },
     "progress-css": {
       "version": "1.2.0",
       "files": {
@@ -186,6 +214,13 @@
       "files": {
         "styles/table-css.css": "b3a365ea458bf238eaca9404ce4d90c287d99bf3760cd8675ccbf7a917ff5739",
         "styles/table-css.usage.md": "5ab69c88fb2a64c9a501f0ee1b4a29a1181536d72946489f85981623075dd5d4"
+      }
+    },
+    "top-bar-css": {
+      "version": "1.1.2",
+      "files": {
+        "styles/top-bar-css.css": "c1c35bb388cfc232aadcb84bdea0ffaebaff351564a3b293721d1751515a0d71",
+        "styles/top-bar-css.usage.md": "8d746bdf15f474e9bce4da30976c1b89d03515e7080e97b2e57abcbf5eb1a148"
       }
     },
     "variables": {

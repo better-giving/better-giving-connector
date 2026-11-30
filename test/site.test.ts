@@ -727,3 +727,38 @@ test("the OpenAI challenge returns the token as plain text and does not log it",
 	const logged = [...lines.mock.calls, ...errors.mock.calls].flat().join("\n");
 	expect(logged).not.toContain(token);
 });
+
+test("an unmatched page request gets the site's 404 page", async () => {
+	const res = await call(
+		new Request(`${BASE}/no/such/page`, { headers: { accept: "text/html" } }),
+	);
+	expect(res.status).toBe(404);
+	expect(res.headers.get("content-type")).toContain("text/html");
+	const html = await res.text();
+	expect(html).toContain('<p class="ds-page-state-code">404</p>');
+	expect(html).toContain('<h1 class="ds-page-state-title">Page not found</h1>');
+	expect(html).toContain(`href="${BASE}/"`);
+	expect(html).not.toContain("connect.better.giving/");
+	const head = await call(
+		new Request(`${BASE}/no/such/page`, {
+			method: "HEAD",
+			headers: { accept: "text/html" },
+		}),
+	);
+	expect(head.status).toBe(404);
+});
+
+test.each([
+	["a request that does not ask for html", "/no/such/page", "GET", "*/*"],
+	["a POST", "/no/such/page", "POST", "text/html"],
+	["the mcp path", "/mcp/nothing", "GET", "text/html"],
+	["an api path", "/api/nothing", "GET", "text/html"],
+	["a well-known path", "/.well-known/nothing", "GET", "text/html"],
+])("keeps the JSON 404 for %s", async (_label, path, method, accept) => {
+	const res = await call(
+		new Request(`${BASE}${path}`, { method, headers: { accept } }),
+	);
+	expect(res.status).toBe(404);
+	expect(res.headers.get("content-type")).toContain("application/json");
+	expect(await res.json()).toEqual({ error: "not_found" });
+});

@@ -444,7 +444,7 @@ describe.each(MCP_VERSIONS)("over MCP %s", (v) => {
 	// --- the connect walk ------------------------------------------------------
 
 	const heading = async (res: Response) =>
-		/<h1>(.*?)<\/h1>/.exec(shown(await res.text()))?.[1];
+		/<h1[^>]*>(.*?)<\/h1>/.exec(shown(await res.text()))?.[1];
 
 	const openLogin = async () =>
 		world.call(new Request((await world.flow.startSignIn()).login));
