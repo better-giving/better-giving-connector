@@ -38,6 +38,11 @@
 	color: var(--gray-12);
 }
 
+/* the registry's chip list has no margin and the description lines above it are plain blocks */
+.presets .ds-amount-chips {
+	margin-top: var(--ds-spacing);
+}
+
 /* a group inside the widget's one card: the registry's card rule gives it no card, so a hairline sets it off */
 .recs {
 	padding-top: 16px;

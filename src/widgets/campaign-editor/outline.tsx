@@ -107,7 +107,7 @@ export function Outline(props: {
 					<button
 						type="button"
 						class="outline-pick"
-						aria-pressed={props.selected === i}
+						aria-pressed={props.selected === i ? "true" : "false"}
 						onClick={() => props.onSelect(i)}
 					>
 						<span class="outline-label">{item.label}</span>
