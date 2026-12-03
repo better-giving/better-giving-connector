@@ -10,6 +10,7 @@ import { CampaignEditorData } from "../model";
 import { applyStyles, mount, sheetText, startHost } from "../test-dom";
 import { renderWidget } from "../ui/widget";
 import { CampaignEditor } from "./editor";
+import { ADDABLE_BLOCKS } from "./labels";
 import { Outline } from "./outline";
 
 type Call = { name: string; args: Record<string, unknown> };
@@ -644,25 +645,32 @@ describe("the editor's Add block menu", () => {
 		expect(toggle(root).getAttribute("aria-expanded")).toBe("false");
 	});
 
-	it("returns focus to Add block after a pick", async () => {
-		const root = await show(EDITOR);
-		toggle(root).click();
-		await vi.waitFor(() => expect(menu(root)).not.toBeNull());
-		const pick = [...(menu(root)?.querySelectorAll("button") ?? [])].find(
-			(b) => b.textContent === "FAQ",
-		) as HTMLButtonElement;
-		pick.focus();
-		pick.click();
-		await vi.waitFor(() => expect(menu(root)).toBeNull());
-		expect(document.activeElement).toBe(toggle(root));
-	});
+	it.each(["Hero photo", "Donation form", "FAQ"])(
+		"adds %s and returns focus to Add block after a pick",
+		async (label) => {
+			const root = await show(EDITOR);
+			const before = rows(root);
+			toggle(root).click();
+			await vi.waitFor(() => expect(menu(root)).not.toBeNull());
+			const pick = [...(menu(root)?.querySelectorAll("button") ?? [])].find(
+				(b) => b.textContent === label,
+			) as HTMLButtonElement;
+			pick.focus();
+			pick.click();
+			await vi.waitFor(() => expect(menu(root)).toBeNull());
+			expect(rows(root)).toHaveLength(before.length + 1);
+			expect(rows(root).slice(0, -1)).toEqual(before);
+			expect(rows(root).at(-1)).toBe(label);
+			expect(document.activeElement).toBe(toggle(root));
+		},
+	);
 
 	it("closes on Escape from inside the menu and returns focus to Add block", async () => {
 		const root = await show(EDITOR);
 		toggle(root).click();
 		await vi.waitFor(() => expect(menu(root)).not.toBeNull());
 		const count = menu(root)?.querySelectorAll("button").length ?? 0;
-		expect(count).toBe(5);
+		expect(count).toBe(ADDABLE_BLOCKS.length);
 		for (let i = 0; i < count; i++) {
 			if (!menu(root)) {
 				toggle(root).click();
@@ -685,11 +693,13 @@ describe("the editor's Add block menu", () => {
 		}
 	});
 
-	it("closes on Escape pressed on Add block itself and keeps focus there", async () => {
+	it("closes on Escape pressed on Add block and returns focus there", async () => {
 		const root = await show(EDITOR);
 		toggle(root).click();
 		await vi.waitFor(() => expect(menu(root)).not.toBeNull());
-		toggle(root).focus();
+		const first = menu(root)?.querySelector("button") as HTMLButtonElement;
+		first.focus();
+		expect(document.activeElement).not.toBe(toggle(root));
 		toggle(root).dispatchEvent(
 			new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
 		);

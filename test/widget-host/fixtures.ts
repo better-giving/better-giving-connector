@@ -278,7 +278,7 @@ export const EDITOR: CampaignEditorData = {
 				type: "hero",
 				imageUrl: blobImage("storm"),
 				// one unbroken word, the way a camera's file name reads: underscores
-				// give no line-break opportunity, and at 44 characters summaryOf shows it whole
+				// give no line-break opportunity, and it is short enough that summaryOf shows it whole
 				alt: "IMG_20241028_storm_damage_san_roque_hall.jpg",
 			},
 			{
