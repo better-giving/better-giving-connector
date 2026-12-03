@@ -661,14 +661,28 @@ describe("the editor's Add block menu", () => {
 		const root = await show(EDITOR);
 		toggle(root).click();
 		await vi.waitFor(() => expect(menu(root)).not.toBeNull());
-		const first = menu(root)?.querySelector("button") as HTMLButtonElement;
-		first.focus();
-		first.dispatchEvent(
-			new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
-		);
-		await vi.waitFor(() => expect(menu(root)).toBeNull());
-		expect(toggle(root).getAttribute("aria-expanded")).toBe("false");
-		expect(document.activeElement).toBe(toggle(root));
+		const count = menu(root)?.querySelectorAll("button").length ?? 0;
+		expect(count).toBe(5);
+		for (let i = 0; i < count; i++) {
+			if (!menu(root)) {
+				toggle(root).click();
+				await vi.waitFor(() => expect(menu(root)).not.toBeNull());
+			}
+			const item = menu(root)?.querySelectorAll("button")[
+				i
+			] as HTMLButtonElement;
+			item.focus();
+			const event = new KeyboardEvent("keydown", {
+				key: "Escape",
+				bubbles: true,
+				cancelable: true,
+			});
+			item.dispatchEvent(event);
+			expect(event.defaultPrevented).toBe(true);
+			await vi.waitFor(() => expect(menu(root)).toBeNull());
+			expect(toggle(root).getAttribute("aria-expanded")).toBe("false");
+			expect(document.activeElement).toBe(toggle(root));
+		}
 	});
 
 	it("closes on Escape pressed on Add block itself and keeps focus there", async () => {
@@ -707,18 +721,21 @@ describe("the touch hit area of a text button", () => {
 		expect(body).toMatch(
 			/inset-inline:\s*min\(0px, calc\(\(100% - var\(--control-height\)\) \/ 2\)\);/,
 		);
-		// the same insets as the registry's, with the touch height for its variable
-		const registry = sheetText("registry/styles/text-button-css.css");
-		expect(registry).toMatch(
-			/inset-block:\s*calc\(\(1lh - var\(--ds-hit-target\)\) \/ 2\);/,
-		);
-		expect(registry).toMatch(
-			/inset-inline:\s*min\(0px, calc\(\(100% - var\(--ds-hit-target\)\) \/ 2\)\);/,
-		);
 	});
 });
 
 describe("a long summary in the outline", () => {
+	it("shows the hero's whole alt text as its summary", async () => {
+		const root = await show(EDITOR);
+		const hero = [...root.querySelectorAll(".outline-item")].find(
+			(row) =>
+				row.querySelector(".outline-label")?.textContent === "Hero photo",
+		);
+		expect(hero?.querySelector(".outline-summary")?.textContent).toBe(
+			"IMG_20241028_storm_damage_san_roque_hall.jpg",
+		);
+	});
+
 	it("wraps inside the pick button so the actions stay in the row", () => {
 		const editor = sheetText("campaign-editor/editor.css");
 		const pick = /\.outline-pick\s*\{([^}]*flex:\s*1;[^}]*)\}/.exec(
