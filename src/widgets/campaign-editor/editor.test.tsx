@@ -327,6 +327,24 @@ describe("campaign editor row buttons", () => {
 		}
 	});
 
+	it("marks exactly the selected row with aria-current, never aria-pressed, and moves the mark on a pick", async () => {
+		const root = await show(EDITOR, () => answer(EDITOR));
+		const picks = () => [
+			...root.querySelectorAll<HTMLButtonElement>(".outline-pick"),
+		];
+		const current = () =>
+			picks().filter((p) => p.getAttribute("aria-current") === "true");
+		const [first, second] = picks();
+		expect(picks().length).toBeGreaterThan(1);
+		expect(current()).toEqual([first]);
+		expect(picks().filter((p) => p.hasAttribute("aria-pressed"))).toEqual([]);
+
+		second?.click();
+		await vi.waitFor(() => expect(current()).toEqual([second]));
+		expect(first?.hasAttribute("aria-current")).toBe(false);
+		expect(picks().filter((p) => p.hasAttribute("aria-pressed"))).toEqual([]);
+	});
+
 	it("calls onMove for a middle row's buttons and never for an end row's off button", () => {
 		const onMove = vi.fn();
 		const items = ["a", "b", "c"].map((key) => ({ key, label: key }));
@@ -646,6 +664,19 @@ describe("the editor's Add block menu", () => {
 		const first = menu(root)?.querySelector("button") as HTMLButtonElement;
 		first.focus();
 		first.dispatchEvent(
+			new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+		);
+		await vi.waitFor(() => expect(menu(root)).toBeNull());
+		expect(toggle(root).getAttribute("aria-expanded")).toBe("false");
+		expect(document.activeElement).toBe(toggle(root));
+	});
+
+	it("closes on Escape pressed on Add block itself and keeps focus there", async () => {
+		const root = await show(EDITOR);
+		toggle(root).click();
+		await vi.waitFor(() => expect(menu(root)).not.toBeNull());
+		toggle(root).focus();
+		toggle(root).dispatchEvent(
 			new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
 		);
 		await vi.waitFor(() => expect(menu(root)).toBeNull());
