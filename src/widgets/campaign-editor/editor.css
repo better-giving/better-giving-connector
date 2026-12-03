@@ -265,7 +265,7 @@
 }
 
 /* the button sits as far inside the dashed row as the menu under it */
-.add-row > .ds-btn {
+.add-row > .ds-text-btn {
 	margin: 10px;
 }
 

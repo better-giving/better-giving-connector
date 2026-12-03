@@ -45,7 +45,7 @@ function AddBlock(props: { onAdd: (type: string) => void }) {
 		<div class="add-row">
 			<button
 				type="button"
-				class="ds-btn ds-btn-secondary"
+				class="ds-text-btn"
 				aria-expanded={open ? "true" : "false"}
 				onClick={() => setOpen(!open)}
 			>
