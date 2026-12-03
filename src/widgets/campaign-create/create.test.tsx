@@ -90,7 +90,9 @@ describe("the create card's presets", () => {
 			expect(card.querySelector(".ds-radio-card-cover > svg")).not.toBeNull();
 			expect(card.querySelector(".ds-radio-card-badge > svg")).not.toBeNull();
 			expect(
-				card.querySelector(".ds-radio-card-body > .ds-radio-card-desc .pills"),
+				card.querySelector(
+					".ds-radio-card-body > .ds-radio-card-desc .ds-amount-chips",
+				),
 			).not.toBeNull();
 		}
 		expect(

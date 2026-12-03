@@ -51,15 +51,6 @@ h3 {
 	color: var(--gray-11);
 }
 
-.sr-only {
-	position: absolute;
-	width: 1px;
-	height: 1px;
-	overflow: hidden;
-	clip-path: inset(50%);
-	white-space: nowrap;
-}
-
 .card {
 	display: flex;
 	flex-direction: column;

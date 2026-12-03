@@ -1,0 +1,43 @@
+/* the registry's amount chips as plain css, no tailwind. reads only the
+   variables the `variables` item declares. amount-chips-css.test.tsx renders
+   the React `AmountChips` beside it and asserts the same computed look in light
+   and dark, for the default and example themes.
+
+   the spacing step, the type size and the weight live only in tailwind's
+   theme; they are declared here under ds- names with the same values, and the
+   test holds them equal. */
+.ds-amount-chips {
+  --ds-spacing: calc(0.25 * var(--ds-rem, 1rem));
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--ds-spacing) * 1.5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ds-amount-chip {
+  --ds-spacing: calc(0.25 * var(--ds-rem, 1rem));
+  --ds-text-xs: calc(0.75 * var(--ds-rem, 1rem));
+  --ds-text-xs-lh: calc(1 / 0.75);
+  --ds-font-weight-bold: 700;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: safe center;
+  padding: 1px calc(var(--ds-spacing) * 2.5);
+  border: 1px solid var(--gray-7);
+  border-radius: calc(infinity * 1px);
+  background-color: var(--surface);
+  color: var(--gray-12);
+  font-size: var(--ds-text-xs);
+  line-height: var(--ds-text-xs-lh);
+  font-weight: var(--ds-font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* "on" while the radio card holding the list is checked */
+.ds-radio-card:has(:checked) .ds-amount-chip {
+  border-color: var(--accent-8);
+  background-color: var(--secondary);
+  color: var(--accent-11);
+}

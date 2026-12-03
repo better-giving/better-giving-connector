@@ -20,7 +20,7 @@ export function Check(props: {
 			<span class="check-mark" aria-hidden="true">
 				{MARK[props.state]}
 			</span>
-			<span class="sr-only">{props.word ?? WORD[props.state]}: </span>
+			<span class="ds-sr-only">{props.word ?? WORD[props.state]}: </span>
 			<span>{props.children}</span>
 		</li>
 	);

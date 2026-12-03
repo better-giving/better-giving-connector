@@ -124,31 +124,6 @@
 	margin-inline: calc((var(--outline-hit) - var(--ds-icon)) / 2);
 }
 
-.device-toggle {
-	margin: 0;
-	padding: 0;
-	border: 0;
-	display: flex;
-	gap: 4px;
-}
-
-.device-btn {
-	padding: 6px 12px;
-	background: var(--surface);
-	border: 1px solid var(--gray-7);
-	border-radius: 999px;
-	color: inherit;
-	font: inherit;
-	font-size: var(--text-sm);
-	cursor: pointer;
-}
-
-.device-btn[aria-pressed="true"] {
-	background: var(--primary);
-	border-color: var(--primary);
-	color: var(--primary-fg);
-}
-
 /* The donor page: 4px corners, light whatever the host's theme; its Red Hat faces are inherited from the widget's own. */
 .preview-scroll {
 	flex: 1;
@@ -289,16 +264,9 @@
 	border-radius: var(--radius-card);
 }
 
-.add-btn {
-	width: 100%;
-	padding: 10px;
-	background: none;
-	border: 0;
-	color: var(--gray-11);
-	font: inherit;
-	font-weight: 600;
-	text-align: start;
-	cursor: pointer;
+/* the button sits as far inside the dashed row as the menu under it */
+.add-row > .ds-btn {
+	margin: 10px;
 }
 
 .add-menu {
@@ -308,15 +276,4 @@
 	margin: 0;
 	padding: 0 10px 10px;
 	list-style: none;
-}
-
-.add-choice {
-	padding: 4px 12px;
-	background: var(--surface);
-	border: 1px solid var(--gray-7);
-	border-radius: 9999px;
-	color: inherit;
-	font: inherit;
-	font-size: var(--text-sm);
-	cursor: pointer;
 }

@@ -50,7 +50,7 @@ const button = (root: HTMLElement, text: string) => {
 const press = (root: HTMLElement, text: string) => button(root, text).click();
 
 const note = (root: HTMLElement) =>
-	root.querySelector('[role="status"]:not(.sr-only)')?.textContent;
+	root.querySelector('[role="status"]:not(.ds-sr-only)')?.textContent;
 
 const alertLine = (root: HTMLElement) =>
 	root.querySelector('[role="alert"]')?.textContent;

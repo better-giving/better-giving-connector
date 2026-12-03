@@ -141,7 +141,7 @@ export function Export(props: {
 
 	return (
 		<section aria-label="Export">
-			<h3 class="eyebrow">Export</h3>
+			<h3 class="ds-eyebrow">Export</h3>
 			<div class="foot-actions">
 				<Button
 					variant="secondary"

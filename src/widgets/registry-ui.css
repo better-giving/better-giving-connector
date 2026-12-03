@@ -2,8 +2,9 @@
  * The registry's plain-css components the widgets and the served pages share,
  * over its variables (tokens.css): button, badge, card, field, checkbox,
  * radio, radio-card, progress, select, switch, spinner, state-card, prose,
- * table, image, sparkline, bare-icon-button, avatar and page-state, all `ds-`
- * classes, copied by `bg-design` and never edited here.
+ * table, image, sparkline, bare-icon-button, avatar, page-state, text-button,
+ * choice-chip, amount-chips, lead, notice-card, description-list and
+ * video-frame, all `ds-` classes, copied by `bg-design` and never edited here.
  * What stays local is below: the type sizes the surfaces' own rules read and
  * the touch height.
  */
@@ -27,6 +28,13 @@
 @import "./registry/styles/bare-icon-button-css.css";
 @import "./registry/styles/avatar-css.css";
 @import "./registry/styles/page-state-css.css";
+@import "./registry/styles/text-button-css.css";
+@import "./registry/styles/choice-chip-css.css";
+@import "./registry/styles/amount-chips-css.css";
+@import "./registry/styles/lead-css.css";
+@import "./registry/styles/notice-card-css.css";
+@import "./registry/styles/description-list-css.css";
+@import "./registry/styles/video-frame-css.css";
 
 :root {
 	/* the registry's items keep their type ladder on their own classes (--ds-*), so the surfaces' rules read these */
@@ -41,8 +49,9 @@
 	--control-height: 44px;
 }
 
-/* buttons and the inline select grow to a thumb's target on touch */
+/* buttons, choice chips and the inline select grow to a thumb's target on touch */
 :root[data-touch] .ds-btn,
+:root[data-touch] .ds-choice-chip,
 :root[data-touch] .ds-select-inline > select {
 	min-block-size: var(--control-height);
 }

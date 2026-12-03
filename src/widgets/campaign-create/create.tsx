@@ -45,12 +45,15 @@ function usePresetCard() {
 				<div>
 					Ends {date(preset.endDate, { month: "short", day: "numeric" })}
 				</div>
-				<span class="sr-only" id={`${amountsId}-${preset.theme}`}>
+				<span id={`${amountsId}-${preset.theme}`} hidden>
 					Gift amounts
 				</span>
-				<ul class="pills" aria-labelledby={`${amountsId}-${preset.theme}`}>
+				<ul
+					class="ds-amount-chips"
+					aria-labelledby={`${amountsId}-${preset.theme}`}
+				>
 					{preset.suggestedAmounts.map((a) => (
-						<li key={a.amount} class="pill-amount">
+						<li key={a.amount} class="ds-amount-chip">
 							{money(a)}
 						</li>
 					))}

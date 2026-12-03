@@ -517,3 +517,56 @@ describe("campaign editor tier amounts", () => {
 		});
 	});
 });
+
+describe("the editor's preview size", () => {
+	const chips = (root: HTMLElement) => [
+		...root.querySelectorAll<HTMLButtonElement>(
+			'.ds-choice-chips[role="radiogroup"] > .ds-choice-chip[role="radio"]',
+		),
+	];
+	const state = (root: HTMLElement) =>
+		chips(root).map((c) => [
+			c.textContent,
+			c.getAttribute("aria-checked"),
+			c.tabIndex,
+		]);
+	const press = (el: Element | undefined, key: string) =>
+		el?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+
+	it("is a named radiogroup of choice chips with one tab stop", async () => {
+		const root = await show(EDITOR);
+		expect(
+			root.querySelector('[role="radiogroup"]')?.getAttribute("aria-label"),
+		).toBe("Preview size");
+		expect(state(root)).toEqual([
+			["Desktop", "true", 0],
+			["Phone", "false", -1],
+		]);
+		expect(root.querySelector(".preview-desktop")).not.toBeNull();
+	});
+
+	it("moves and selects with the arrows, wrapping, and follows a press", async () => {
+		const root = await show(EDITOR);
+		chips(root)[0]?.focus();
+		press(chips(root)[0], "ArrowRight");
+		await vi.waitFor(() =>
+			expect(state(root)).toEqual([
+				["Desktop", "false", -1],
+				["Phone", "true", 0],
+			]),
+		);
+		expect(document.activeElement).toBe(chips(root)[1]);
+		expect(root.querySelector(".preview-phone")).not.toBeNull();
+
+		press(chips(root)[1], "ArrowDown");
+		await vi.waitFor(() => expect(state(root)[0]?.[1]).toBe("true"));
+		expect(document.activeElement).toBe(chips(root)[0]);
+
+		press(chips(root)[0], "ArrowLeft");
+		await vi.waitFor(() => expect(state(root)[1]?.[1]).toBe("true"));
+
+		chips(root)[0]?.click();
+		await vi.waitFor(() => expect(state(root)[0]?.[1]).toBe("true"));
+		expect(root.querySelector(".preview-desktop")).not.toBeNull();
+	});
+});

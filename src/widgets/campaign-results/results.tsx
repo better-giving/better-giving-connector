@@ -165,7 +165,7 @@ export function CampaignResults(props: { data: CampaignResultsData }) {
 		</p>
 	);
 	const statusLine = (
-		<p class="sr-only" role="status">
+		<p class="ds-sr-only" role="status">
 			{status}
 		</p>
 	);
@@ -246,7 +246,7 @@ export function CampaignResults(props: { data: CampaignResultsData }) {
 				<Header data={data} id={titleId} />
 				<Totals data={data} />
 				<section aria-label="Ready to publish">
-					<h3 class="eyebrow">
+					<h3 class="ds-eyebrow">
 						Ready to publish · {done} of {data.readiness.length}
 					</h3>
 					<ul class="checks">

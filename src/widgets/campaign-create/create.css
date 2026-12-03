@@ -38,31 +38,6 @@
 	color: var(--gray-12);
 }
 
-/* registry gap: the radio card's description has no chip list, and no chip look for the checked card */
-.pills {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
-	margin: 4px 0 0;
-	padding: 0;
-	list-style: none;
-}
-
-.pill-amount {
-	padding: 1px 10px;
-	background: var(--surface);
-	border: 1px solid var(--gray-7);
-	border-radius: 9999px;
-	font-size: var(--text-xs);
-	font-weight: 700;
-}
-
-.ds-radio-card:has(:checked) .pill-amount {
-	background: var(--secondary);
-	border-color: var(--accent-8);
-	color: var(--accent-11);
-}
-
 /* a group inside the widget's one card: the registry's card rule gives it no card, so a hairline sets it off */
 .recs {
 	padding-top: 16px;
