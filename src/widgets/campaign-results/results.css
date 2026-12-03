@@ -108,13 +108,10 @@
 	font-size: var(--text-sm);
 }
 
-.eyebrow {
+/* the registry's eyebrow leaves its colour and its space to the caller */
+.results .ds-eyebrow {
 	margin: 0 0 8px;
 	color: var(--gray-11);
-	font-size: var(--text-xs);
-	font-weight: 700;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
 }
 
 .totals {

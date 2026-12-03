@@ -67,7 +67,7 @@ export function RadioGroup<T extends string>(props: {
 			ref={group}
 			class={props.class ? `radio-group ${props.class}` : "radio-group"}
 		>
-			<legend class="sr-only">{props.label}</legend>
+			<legend class="ds-sr-only">{props.label}</legend>
 			<div class="ds-radio-cards">
 				{props.options.map((option, index) => {
 					const checked = option === props.value;

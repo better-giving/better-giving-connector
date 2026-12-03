@@ -42,3 +42,16 @@ describe("WIDGETS", () => {
 		});
 	});
 });
+
+describe("the widget stylesheet", () => {
+	it.each(Object.entries(WIDGETS))(
+		"%s still carries the screen-reader-only rule the widgets' visually hidden text uses",
+		(_name, { html }) => {
+			const style = html.slice(
+				html.indexOf("<style>"),
+				html.indexOf("</style>"),
+			);
+			expect(style).toMatch(/\.ds-sr-only\s*\{/);
+		},
+	);
+});

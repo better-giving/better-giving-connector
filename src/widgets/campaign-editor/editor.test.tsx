@@ -317,9 +317,10 @@ describe("campaign editor row buttons", () => {
 			// selecting a row is a live state change; once its render lands, any
 			// render the off press queued has landed too
 			const pick = () => root.querySelectorAll(".outline-pick")[1];
+			expect(pick()?.getAttribute("aria-pressed")).toBe("false");
 			(pick() as HTMLButtonElement).click();
 			await vi.waitFor(() =>
-				expect(pick()?.hasAttribute("aria-pressed")).toBe(true),
+				expect(pick()?.getAttribute("aria-pressed")).toBe("true"),
 			);
 			expect(labels(root)).toEqual(names);
 			expect(document.activeElement).toBe(button);
@@ -515,5 +516,113 @@ describe("campaign editor tier amounts", () => {
 				],
 			},
 		});
+	});
+});
+
+describe("the editor's preview size", () => {
+	const chips = (root: HTMLElement) => [
+		...root.querySelectorAll<HTMLButtonElement>(
+			'.ds-choice-chips[role="radiogroup"] > .ds-choice-chip[role="radio"]',
+		),
+	];
+	const state = (root: HTMLElement) =>
+		chips(root).map((c) => [
+			c.textContent,
+			c.getAttribute("aria-checked"),
+			c.tabIndex,
+		]);
+	const press = (el: Element | undefined, key: string) =>
+		el?.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+
+	it("is a named radiogroup of choice chips with one tab stop", async () => {
+		const root = await show(EDITOR);
+		expect(
+			root.querySelector('[role="radiogroup"]')?.getAttribute("aria-label"),
+		).toBe("Preview size");
+		expect(state(root)).toEqual([
+			["Desktop", "true", 0],
+			["Phone", "false", -1],
+		]);
+		expect(root.querySelector(".preview-desktop")).not.toBeNull();
+	});
+
+	it("moves and selects with the arrows, wrapping, and follows a press", async () => {
+		const root = await show(EDITOR);
+		chips(root)[0]?.focus();
+		press(chips(root)[0], "ArrowRight");
+		await vi.waitFor(() =>
+			expect(state(root)).toEqual([
+				["Desktop", "false", -1],
+				["Phone", "true", 0],
+			]),
+		);
+		expect(document.activeElement).toBe(chips(root)[1]);
+		expect(root.querySelector(".preview-phone")).not.toBeNull();
+
+		press(chips(root)[1], "ArrowDown");
+		await vi.waitFor(() => expect(state(root)[0]?.[1]).toBe("true"));
+		expect(document.activeElement).toBe(chips(root)[0]);
+
+		press(chips(root)[0], "ArrowLeft");
+		await vi.waitFor(() => expect(state(root)[1]?.[1]).toBe("true"));
+
+		chips(root)[0]?.click();
+		await vi.waitFor(() => expect(state(root)[0]?.[1]).toBe("true"));
+		expect(root.querySelector(".preview-desktop")).not.toBeNull();
+	});
+});
+
+describe("the editor's Add block menu", () => {
+	const toggle = (root: HTMLElement) => {
+		const button = [...root.querySelectorAll("button")].find(
+			(b) => b.textContent === "+ Add block",
+		);
+		if (!button) throw new Error("no Add block button");
+		return button;
+	};
+	const menu = (root: HTMLElement) =>
+		root.querySelector('ul[aria-label="Block types"]');
+	const rows = (root: HTMLElement) =>
+		[...root.querySelectorAll(".outline-label")].map((l) => l.textContent);
+
+	it("opens and closes its menu with aria-expanded following", async () => {
+		const root = await show(EDITOR);
+		expect(toggle(root).getAttribute("aria-expanded")).toBe("false");
+		expect(menu(root)).toBeNull();
+
+		toggle(root).click();
+		await vi.waitFor(() => expect(menu(root)).not.toBeNull());
+		expect(toggle(root).getAttribute("aria-expanded")).toBe("true");
+		expect(
+			[...(menu(root)?.querySelectorAll("li > button") ?? [])].map(
+				(b) => b.textContent,
+			),
+		).toEqual([
+			"Hero photo",
+			"Title & story",
+			"Goal bar",
+			"Donation form",
+			"FAQ",
+		]);
+
+		toggle(root).click();
+		await vi.waitFor(() => expect(menu(root)).toBeNull());
+		expect(toggle(root).getAttribute("aria-expanded")).toBe("false");
+	});
+
+	it("adds the picked block as a new last row and closes the menu", async () => {
+		const root = await show(EDITOR);
+		const before = rows(root);
+		toggle(root).click();
+		await vi.waitFor(() => expect(menu(root)).not.toBeNull());
+		const pick = [...(menu(root)?.querySelectorAll("button") ?? [])].find(
+			(b) => b.textContent === "Goal bar",
+		);
+		pick?.click();
+		await vi.waitFor(() => expect(rows(root)).toHaveLength(before.length + 1));
+		expect(rows(root).slice(0, -1)).toEqual(before);
+		expect(rows(root).at(-1)).toBe("Goal bar");
+		expect(menu(root)).toBeNull();
+		expect(toggle(root).getAttribute("aria-expanded")).toBe("false");
 	});
 });

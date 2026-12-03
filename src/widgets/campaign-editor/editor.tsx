@@ -45,8 +45,8 @@ function AddBlock(props: { onAdd: (type: string) => void }) {
 		<div class="add-row">
 			<button
 				type="button"
-				class="add-btn"
-				aria-expanded={open}
+				class="ds-text-btn"
+				aria-expanded={open ? "true" : "false"}
 				onClick={() => setOpen(!open)}
 			>
 				+ Add block
@@ -57,7 +57,7 @@ function AddBlock(props: { onAdd: (type: string) => void }) {
 						<li key={b.type}>
 							<button
 								type="button"
-								class="add-choice"
+								class="ds-btn ds-btn-secondary ds-btn-sm"
 								onClick={() => {
 									props.onAdd(b.type);
 									setOpen(false);
@@ -69,6 +69,64 @@ function AddBlock(props: { onAdd: (type: string) => void }) {
 					))}
 				</ul>
 			)}
+		</div>
+	);
+}
+
+const DEVICES: readonly { value: Device; label: string }[] = [
+	{ value: "desktop", label: "Desktop" },
+	{ value: "phone", label: "Phone" },
+];
+
+const ARROW_STEP: Record<string, number> = {
+	ArrowRight: 1,
+	ArrowDown: 1,
+	ArrowLeft: -1,
+	ArrowUp: -1,
+};
+
+/** The preview size as the registry's choice chips: a radiogroup with one tab stop, arrows move and select. */
+function DeviceChips(props: {
+	device: Device;
+	onChange: (device: Device) => void;
+}) {
+	const onKeyDown = (event: KeyboardEvent) => {
+		const step = ARROW_STEP[event.key];
+		if (step === undefined) return;
+		event.preventDefault();
+		const at = DEVICES.findIndex((d) => d.value === props.device);
+		const next = DEVICES[(at + step + DEVICES.length) % DEVICES.length];
+		if (!next) return;
+		props.onChange(next.value);
+		(event.currentTarget as HTMLElement)
+			.querySelector<HTMLElement>(`[data-device="${next.value}"]`)
+			?.focus();
+	};
+	return (
+		<div
+			class="ds-choice-chips"
+			role="radiogroup"
+			aria-label="Preview size"
+			onKeyDown={onKeyDown}
+		>
+			{DEVICES.map((d) => {
+				const checked = d.value === props.device;
+				return (
+					// biome-ignore lint/a11y/useSemanticElements: the registry's choice chip is a role="radio" button checked by aria-checked
+					<button
+						key={d.value}
+						type="button"
+						role="radio"
+						class="ds-choice-chip"
+						data-device={d.value}
+						aria-checked={checked ? "true" : "false"}
+						tabindex={checked ? 0 : -1}
+						onClick={() => props.onChange(d.value)}
+					>
+						{d.label}
+					</button>
+				);
+			})}
 		</div>
 	);
 }
@@ -241,7 +299,7 @@ export function CampaignEditor(props: { data: CampaignEditorData }) {
 					{error}
 				</p>
 			)}
-			<p class="sr-only" role="status">
+			<p class="ds-sr-only" role="status">
 				{status}
 			</p>
 			<div class="editor-body">
@@ -307,20 +365,7 @@ export function CampaignEditor(props: { data: CampaignEditorData }) {
 					</section>
 				</div>
 				<div class="editor-right">
-					<fieldset class="device-toggle">
-						<legend class="sr-only">Preview size</legend>
-						{(["desktop", "phone"] as const).map((d) => (
-							<button
-								key={d}
-								type="button"
-								class="device-btn"
-								aria-pressed={device === d}
-								onClick={() => setDevice(d)}
-							>
-								{d === "desktop" ? "Desktop" : "Phone"}
-							</button>
-						))}
-					</fieldset>
+					<DeviceChips device={device} onChange={setDevice} />
 					<PagePreview data={data} page={page} device={device} />
 				</div>
 			</div>

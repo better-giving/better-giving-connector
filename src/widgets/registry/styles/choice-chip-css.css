@@ -1,0 +1,88 @@
+/* the registry's choice chips as plain css, no tailwind. reads only the
+   variables the `variables` item declares. choice-chip-css.test.tsx renders
+   the React `ChoiceChips` beside it and asserts the same computed look in
+   light and dark, for the default and example themes.
+
+   the spacing step, the type size, the weight and the easing live only in
+   tailwind's theme; they are declared here under ds- names with the same
+   values, and the test holds them equal. the keyboard is the markup's, not
+   the stylesheet's: see the usage note. */
+.ds-choice-chips {
+  --ds-spacing: calc(0.25 * var(--ds-rem, 1rem));
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--ds-spacing) * 2);
+}
+
+.ds-choice-chip {
+  --ds-spacing: calc(0.25 * var(--ds-rem, 1rem));
+  --ds-text-sm: calc(0.875 * var(--ds-rem, 1rem));
+  --ds-text-sm-lh: calc(1.25 / 0.875);
+  --ds-font-weight-bold: 700;
+  --ds-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: safe center;
+  justify-content: safe center;
+  min-block-size: calc(var(--ds-spacing) * 9);
+  margin: 0;
+  padding: 0 calc(var(--ds-spacing) * 4);
+  border: 1px solid var(--gray-7);
+  border-radius: calc(infinity * 1px);
+  background-color: var(--surface);
+  color: var(--gray-12);
+  font-family: inherit;
+  font-size: var(--ds-text-sm);
+  line-height: var(--ds-text-sm-lh);
+  font-weight: var(--ds-font-weight-bold);
+  cursor: pointer;
+  outline-color: var(--ring);
+  transition-property: color, background-color, border-color;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--ds-ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ds-choice-chip:hover:not(:disabled, [aria-checked="true"]) {
+    border-color: var(--gray-8);
+    background-color: var(--gray-3);
+  }
+}
+.ds-choice-chip:active:not(:disabled, [aria-checked="true"]) {
+  border-color: var(--gray-8);
+  background-color: var(--gray-4);
+}
+.ds-choice-chip[aria-checked="true"] {
+  border-color: var(--primary);
+  background-color: var(--primary);
+  color: var(--primary-fg);
+}
+/* not under forced colors, so the opt-out below keeps the system highlight
+   under the pointer */
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  .ds-choice-chip[aria-checked="true"]:hover:not(:disabled) {
+    border-color: var(--primary-hover);
+    background-color: var(--primary-hover);
+  }
+}
+.ds-choice-chip:focus-visible {
+  outline-style: solid;
+  outline-width: 2px;
+  outline-offset: 2px;
+}
+/* checked or not, a disabled chip draws the one disabled look */
+.ds-choice-chip:disabled {
+  border-color: var(--hairline);
+  background-color: var(--gray-3);
+  color: var(--gray-11);
+  cursor: not-allowed;
+}
+/* forced colors flatten the checked fill to ButtonFace like any other chip:
+   the checked one opts out and takes the system highlight */
+@media (forced-colors: active) {
+  .ds-choice-chip[aria-checked="true"]:not(:disabled) {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background-color: Highlight;
+    color: HighlightText;
+  }
+}

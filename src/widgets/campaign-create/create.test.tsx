@@ -89,9 +89,28 @@ describe("the create card's presets", () => {
 		for (const card of cards) {
 			expect(card.querySelector(".ds-radio-card-cover > svg")).not.toBeNull();
 			expect(card.querySelector(".ds-radio-card-badge > svg")).not.toBeNull();
+		}
+		for (const [i, preset] of CREATE.presets.entries()) {
+			const list = cards[i]?.querySelector(
+				".ds-radio-card-body > .ds-radio-card-desc .ds-amount-chips",
+			);
 			expect(
-				card.querySelector(".ds-radio-card-body > .ds-radio-card-desc .pills"),
-			).not.toBeNull();
+				[...(list?.querySelectorAll(":scope > .ds-amount-chip") ?? [])].map(
+					(chip) => chip.textContent,
+				),
+			).toEqual(
+				preset.suggestedAmounts.map((a) =>
+					new Intl.NumberFormat("en-US", {
+						style: "currency",
+						currency: a.currency,
+						maximumFractionDigits: 0,
+					}).format(Number(a.amount)),
+				),
+			);
+			const labelId = list?.getAttribute("aria-labelledby") ?? "";
+			expect(root.ownerDocument.getElementById(labelId)?.textContent).toBe(
+				"Gift amounts",
+			);
 		}
 		expect(
 			cards.map((c) => c.querySelector(".ds-radio-card-title")?.textContent),

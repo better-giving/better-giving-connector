@@ -174,7 +174,7 @@ function Account(props: { origins: readonly string[] }) {
 				</span>
 				<button
 					type="button"
-					class="link-btn"
+					class="ds-text-btn ds-text-btn-primary"
 					onClick={() =>
 						ask(
 							"I want to disconnect Better Giving from this chat. Where do I do that?",
@@ -312,7 +312,7 @@ export function PhotoCard(props: { data: PhotoData }) {
 					{error}
 				</p>
 			)}
-			<p class="sr-only" role="status">
+			<p class="ds-sr-only" role="status">
 				{done ?? ""}
 			</p>
 			{done && <p class="done">{done}</p>}

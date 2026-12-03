@@ -40,13 +40,3 @@
 	color: var(--gray-11);
 	font-size: var(--text-xs);
 }
-
-.link-btn {
-	padding: 0;
-	background: none;
-	border: 0;
-	color: var(--accent-11);
-	font: inherit;
-	font-weight: 600;
-	cursor: pointer;
-}
