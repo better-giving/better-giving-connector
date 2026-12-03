@@ -90,8 +90,12 @@
 	cursor: grab;
 }
 
+/* min-width 0 lets a long unbroken summary wrap inside the pick button
+   instead of pushing .outline-actions past the row's edge */
 .outline-pick {
 	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
 	padding: 6px 0;
 	background: none;
 	border: 0;

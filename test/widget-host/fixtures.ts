@@ -277,7 +277,8 @@ export const EDITOR: CampaignEditorData = {
 			{
 				type: "hero",
 				imageUrl: blobImage("storm"),
-				alt: "A house after the flood",
+				// one unbroken word, the way a camera's file name reads
+				alt: "IMG_20241028_storm-damage-san-roque-hall.jpg",
 			},
 			{
 				type: "story",

@@ -317,10 +317,10 @@ describe("campaign editor row buttons", () => {
 			// selecting a row is a live state change; once its render lands, any
 			// render the off press queued has landed too
 			const pick = () => root.querySelectorAll(".outline-pick")[1];
-			expect(pick()?.getAttribute("aria-pressed")).toBe("false");
+			expect(pick()?.getAttribute("aria-current")).toBeNull();
 			(pick() as HTMLButtonElement).click();
 			await vi.waitFor(() =>
-				expect(pick()?.getAttribute("aria-pressed")).toBe("true"),
+				expect(pick()?.getAttribute("aria-current")).toBe("true"),
 			);
 			expect(labels(root)).toEqual(names);
 			expect(document.activeElement).toBe(button);
@@ -624,5 +624,76 @@ describe("the editor's Add block menu", () => {
 		expect(rows(root).at(-1)).toBe("Goal bar");
 		expect(menu(root)).toBeNull();
 		expect(toggle(root).getAttribute("aria-expanded")).toBe("false");
+	});
+
+	it("returns focus to Add block after a pick", async () => {
+		const root = await show(EDITOR);
+		toggle(root).click();
+		await vi.waitFor(() => expect(menu(root)).not.toBeNull());
+		const pick = [...(menu(root)?.querySelectorAll("button") ?? [])].find(
+			(b) => b.textContent === "FAQ",
+		) as HTMLButtonElement;
+		pick.focus();
+		pick.click();
+		await vi.waitFor(() => expect(menu(root)).toBeNull());
+		expect(document.activeElement).toBe(toggle(root));
+	});
+
+	it("closes on Escape from inside the menu and returns focus to Add block", async () => {
+		const root = await show(EDITOR);
+		toggle(root).click();
+		await vi.waitFor(() => expect(menu(root)).not.toBeNull());
+		const first = menu(root)?.querySelector("button") as HTMLButtonElement;
+		first.focus();
+		first.dispatchEvent(
+			new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+		);
+		await vi.waitFor(() => expect(menu(root)).toBeNull());
+		expect(toggle(root).getAttribute("aria-expanded")).toBe("false");
+		expect(document.activeElement).toBe(toggle(root));
+	});
+
+	it("leaves Escape alone while the menu is closed", async () => {
+		const root = await show(EDITOR);
+		const event = new KeyboardEvent("keydown", {
+			key: "Escape",
+			bubbles: true,
+			cancelable: true,
+		});
+		toggle(root).dispatchEvent(event);
+		expect(event.defaultPrevented).toBe(false);
+	});
+});
+
+describe("the touch hit area of a text button", () => {
+	it("grows the registry's overlay to the touch height in the one touch rule", () => {
+		const body = /:root\[data-touch\] \.ds-text-btn::after\s*\{([^}]*)\}/.exec(
+			sheetText("registry-ui.css"),
+		)?.[1];
+		expect(body).toMatch(
+			/inset-block:\s*calc\(\(1lh - var\(--control-height\)\) \/ 2\);/,
+		);
+		expect(body).toMatch(
+			/inset-inline:\s*min\(0px, calc\(\(100% - var\(--control-height\)\) \/ 2\)\);/,
+		);
+		// the same insets as the registry's, with the touch height for its variable
+		const registry = sheetText("registry/styles/text-button-css.css");
+		expect(registry).toMatch(
+			/inset-block:\s*calc\(\(1lh - var\(--ds-hit-target\)\) \/ 2\);/,
+		);
+		expect(registry).toMatch(
+			/inset-inline:\s*min\(0px, calc\(\(100% - var\(--ds-hit-target\)\) \/ 2\)\);/,
+		);
+	});
+});
+
+describe("a long summary in the outline", () => {
+	it("wraps inside the pick button so the actions stay in the row", () => {
+		const editor = sheetText("campaign-editor/editor.css");
+		const pick = /\.outline-pick\s*\{([^}]*flex:\s*1;[^}]*)\}/.exec(
+			editor,
+		)?.[1];
+		expect(pick).toMatch(/min-width:\s*0;/);
+		expect(pick).toMatch(/overflow-wrap:\s*anywhere;/);
 	});
 });

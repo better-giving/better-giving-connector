@@ -52,3 +52,11 @@
 :root[data-touch] .ds-select-inline > select {
 	min-block-size: var(--control-height);
 }
+
+/* the text button's hit area follows the pointer media query and --ds-hit-target,
+   which this file may not redeclare; the host's touch signal grows the same
+   overlay to the touch height instead, drawn box and text unmoved */
+:root[data-touch] .ds-text-btn::after {
+	inset-block: calc((1lh - var(--control-height)) / 2);
+	inset-inline: min(0px, calc((100% - var(--control-height)) / 2));
+}
