@@ -250,9 +250,9 @@ describe("campaign editor row buttons", () => {
 			/margin-inline:\s*calc\(\(var\(--outline-hit\) - var\(--ds-icon\)\) \/ 2\);/,
 		);
 		// the margin reads the glyph size where the registry declares it
-		expect(
-			rule("registry/styles/bare-icon-button-css.css", "\\.ds-icon-bare"),
-		).toMatch(/--ds-icon:/);
+		expect(sheetText("registry/styles/variables.css")).toMatch(
+			/^\s*--ds-icon:/m,
+		);
 	});
 
 	describe("the hit area", () => {
