@@ -1,5 +1,5 @@
 /** @jsxImportSource hono/jsx/dom */
-import { useEffect, useState } from "hono/jsx/dom";
+import { useEffect, useRef, useState } from "hono/jsx/dom";
 import type { Block, CampaignEditorData, Page } from "../model";
 import { StatusBadge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -39,15 +39,28 @@ function move<T>(list: readonly T[], from: number, to: number): T[] {
 	return next;
 }
 
+/** Picking a type or pressing Escape closes the menu and returns focus to the button that opened it, since the picked button leaves the page. */
 function AddBlock(props: { onAdd: (type: string) => void }) {
 	const [open, setOpen] = useState(false);
+	const toggle = useRef<HTMLButtonElement>(null);
+	const close = () => {
+		setOpen(false);
+		toggle.current?.focus();
+	};
+	const onEscape = (e: KeyboardEvent) => {
+		if (e.key !== "Escape" || !open) return;
+		e.preventDefault();
+		close();
+	};
 	return (
 		<div class="add-row">
 			<button
 				type="button"
 				class="ds-text-btn"
+				ref={toggle}
 				aria-expanded={open ? "true" : "false"}
 				onClick={() => setOpen(!open)}
+				onKeyDown={onEscape}
 			>
 				+ Add block
 			</button>
@@ -58,9 +71,10 @@ function AddBlock(props: { onAdd: (type: string) => void }) {
 							<button
 								type="button"
 								class="ds-btn ds-btn-secondary ds-btn-sm"
+								onKeyDown={onEscape}
 								onClick={() => {
 									props.onAdd(b.type);
-									setOpen(false);
+									close();
 								}}
 							>
 								{b.label}

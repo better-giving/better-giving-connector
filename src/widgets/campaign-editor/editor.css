@@ -90,8 +90,12 @@
 	cursor: grab;
 }
 
+/* min-width 0 lets the pick shrink in the row and overflow-wrap anywhere
+   lets an unbroken summary break, so .outline-actions stays inside */
 .outline-pick {
 	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
 	padding: 6px 0;
 	background: none;
 	border: 0;
