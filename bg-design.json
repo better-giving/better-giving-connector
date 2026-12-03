@@ -59,13 +59,6 @@
         "styles/choice-chip-css.usage.md": "3aa7e216272ffc8ef700d83d0f55c3c11636f18d21870d53baedbf7f51ec735a"
       }
     },
-    "description-list-css": {
-      "version": "1.0.0",
-      "files": {
-        "styles/description-list-css.css": "69d7b5e7f987266d92858c5a0cbdd7aa6c858e4469367f051c90c41d0e997771",
-        "styles/description-list-css.usage.md": "127c12087c5e3f28d96dca167e275607db1987d85f681a9fc29aba397afb7461"
-      }
-    },
     "field-css": {
       "version": "1.5.1",
       "files": {
@@ -144,13 +137,6 @@
       "files": {
         "styles/lead-css.css": "e6e6c9075507b39f1b66cc86cdc2c158139a805b4e900e5b68124d2dadc26e03",
         "styles/lead-css.usage.md": "9a3d23137b4b3c1b9d71fc6efbcab88f216638c141768fc1b4fb812436c0c10d"
-      }
-    },
-    "notice-card-css": {
-      "version": "1.2.0",
-      "files": {
-        "styles/notice-card-css.css": "1aab50acf85a8b237113c1dd585e1f8b19d88eb85b199bc9a001323dbd029844",
-        "styles/notice-card-css.usage.md": "c688d2c9b29ff134bfe0b973df0e678f25c2d9d639395f732027fa32aa92f4cf"
       }
     },
     "page-state-css": {
@@ -251,13 +237,6 @@
         "styles/themes/default.css": "a823dc572937a1a4112eb0943ec085a1a8c83a2fd420eee60278763e1e6f17a6",
         "styles/variables.css": "3c812202a7e4c660af9c1706a7638a6dd74b09555d737f3e61d639d0e68d6cc2",
         "styles/variables.usage.md": "0759a81f9e8a385bbeeb41f0d5f47ab5334c5b880d8d9e745c07be7545fa7475"
-      }
-    },
-    "video-frame-css": {
-      "version": "1.1.1",
-      "files": {
-        "styles/video-frame-css.css": "70fb6a879cf24738b8645c442dc15cf4cbf6ac124189c273e5a44b69537c0c15",
-        "styles/video-frame-css.usage.md": "1b07743d4a5ef01e6ae2ee816c003198a9a578781b5baf7405e3faf5aa3c2fdb"
       }
     }
   }
