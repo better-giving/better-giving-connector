@@ -14,7 +14,8 @@ Import `styles/variables.css` and `styles/bare-icon-button-css.css`. A bare icon
         aria-haspopup="menu" aria-expanded="false">…</button>
 ```
 
-- Sizes: bare `ds-icon-bare` draws the glyph at 20px; `ds-icon-bare-sm` at 16px; `ds-icon-bare-xs` at 12px, for a control inside a small part such as a removable chip's x. The hit area is the same at every size. The glyph fills the button whatever size it sets. No fill, edge or padding.
+- Sizes: the glyph size is the role `--ds-icon`, declared by `variables` on `:root` and every `[data-theme]` element: 20px, which bare `ds-icon-bare` reads. `ds-icon-bare-sm` sets `--ds-icon` to 16px and `ds-icon-bare-xs` to 12px on the button, for a control inside a small part such as a removable chip's x. The hit area is the same at every size. The glyph fills the button whatever size it sets. No fill, edge or padding.
+- A parent reads `--ds-icon` too: a row held at the hit target less the glyph takes `calc(var(--ds-hit-target) - var(--ds-icon))`, not a hard-coded `1.25rem`; that recipe holds beside a default-size button only, since the two modifiers set their own value on the button and a parent of such a button reads its own `--ds-icon`, 20px unless set. Set `--ds-icon` on a container to resize every `ds-icon-bare` inside it that has no `-sm` or `-xs`; the React `bare-icon-button` keeps its fixed sizes and ignores it. The value is `calc(N * var(--ds-rem, 1rem))` resolved where it is declared (the `variables` note's caveat for an embed applies).
 - Copy each glyph's paths from lucide (`ellipsis`, `x`, `copy`, `star`, `check`, `funnel`, `loader-circle`, `panel-left`); never draw one by hand.
 
 ## States
@@ -31,7 +32,7 @@ Import `styles/variables.css` and `styles/bare-icon-button-css.css`. A bare icon
 ## Accessibility
 
 - The name is `aria-label`; the glyph is `aria-hidden="true"`.
-- The name also shows as a tooltip on hover and on keyboard focus. This item ships none: draw it with the page's own tooltip on a `--popover` fill, a 1px `--hairline` edge, `--shadow-floating`, the `--radius-card` corner and a 16px inset, opened on `mouseenter` and `focus`, closed on `mouseleave`, `blur` and Escape. Render it at the end of `<body>` (or in the top layer, as a `popover`), so an ancestor's `overflow: hidden` does not clip it.
+- The name also shows as a tooltip on hover and on keyboard focus. This item ships none: use the `tooltip-css` item, which draws it on a `--popover` fill with a 1px `--hairline` edge, `--shadow-floating`, the `--radius-card` corner and a 16px inset, opened on `mouseenter` and keyboard focus, closed on `mouseleave`, `blur` and Escape, in the top layer so an ancestor's `overflow: hidden` does not clip it. This item does not bring `tooltip-css` in: add it, and load its `tooltip-css.js` on the page, or the tip never opens. Give the button `data-ds-tip="tip-id"` beside its `aria-label` and a `ds-tip` popover with the same words and `aria-hidden="true"` (its note carries the markup); not `aria-describedby`, which would read the name twice.
 - Hit area: a `::after` `--ds-hit-target` square (24px, 44px on a coarse pointer; declared by `variables`), centred on the glyph, without changing its drawn size or the layout. The button is `position: relative` for it. Where two neighbours' areas meet, the later one takes the tap.
 
 ## Theming
