@@ -43,6 +43,38 @@ afterEach(() => {
 
 const get = (path: string) => call(new Request(`${BASE}${path}`));
 
+type FactEntry = { term: string; terms: string; fields: Map<string, string> };
+
+const plain = (html: string) =>
+	html
+		.replace(/<[^>]+>/g, " ")
+		.replace(/\s+/g, " ")
+		.trim();
+
+// Each `<dl class="ds-facts">` of a page as its `<div><dt>…</dt><dd>…</dd></div>` entries:
+// the term as plain text, its raw markup, and each dd's key span mapped to its value.
+function factLists(html: string): FactEntry[][] {
+	return [...html.matchAll(/<dl class="ds-facts">(.*?)<\/dl>/gs)].map((list) =>
+		[
+			...(list[1] ?? "").matchAll(
+				/<div>\s*<dt>(.*?)<\/dt>((?:\s*<dd>.*?<\/dd>)+)\s*<\/div>/gs,
+			),
+		].map(([, dt = "", dds = ""]) => ({
+			term: plain(dt),
+			terms: dt,
+			fields: new Map(
+				[
+					...dds.matchAll(
+						/<dd>\s*<span\s[^>]*class="ds-facts-key"[^>]*>(.*?)<\/span>(.*?)<\/dd>/gs,
+					),
+				].map(
+					([, key = "", value = ""]) => [plain(key), plain(value)] as const,
+				),
+			),
+		})),
+	);
+}
+
 const NAV_PATHS = ["/docs", "/support", "/privacy", "/terms"];
 
 // The links of one nav container, in order, with whether each is marked current.
@@ -395,8 +427,30 @@ test("privacy and terms use the filled wording and the version", async () => {
 	expect(flat).toContain(
 		"Set by the Connector (better.giving) and your Better Giving account, when you connect",
 	);
-	expect(flat).toMatch(
-		/<td>Destination of your requests<\/td>\s*<td>better\.giving<\/td>/,
+	const [stored = [], recipients = []] = factLists(privacy);
+	const storedSources: Record<string, string> = {
+		"Operator account identifier": "Created when you connect a site",
+		"Connected site details":
+			"Set by the Connector (better.giving) and your Better Giving account, when you connect",
+		"Site connection key": "Your Better Giving site",
+		"OAuth client records": "Your AI assistant",
+		"Rate-limit counters": "The request",
+		"Sessions and tokens": "Generated when you connect",
+	};
+	expect(stored.map((e) => e.term)).toEqual(Object.keys(storedSources));
+	for (const entry of stored) {
+		expect(entry.fields.get("Source"), entry.term).toBe(
+			storedSources[entry.term],
+		);
+		expect(entry.fields.get("Examples")?.length, entry.term).toBeGreaterThan(0);
+	}
+	expect(
+		recipients.find((e) => e.term === "Your Better Giving account")?.fields,
+	).toEqual(
+		new Map([
+			["Role", "Destination of your requests"],
+			["Location", "better.giving"],
+		]),
 	);
 	expect(flat).not.toContain("Where that account runs");
 	expect(flat).toContain(
@@ -592,9 +646,16 @@ test("the logo is a square svg and a 512px png", async () => {
 
 test("the docs tool reference lists every tool once, and only reads as Read", async () => {
 	const docs = await (await get("/docs")).text();
-	const rows = [
-		...docs.matchAll(/<tr><td><code>(\w+)<\/code><\/td><td>([^<]+)<\/td>/g),
-	].map(([, tool, toolClass]) => ({ tool, toolClass }));
+	const rows = factLists(docs)
+		.flat()
+		.map((entry) => ({
+			tool: entry.terms.match(/<code>(\w+)<\/code>/)?.[1],
+			toolClass: entry.terms.match(
+				/<span\s[^>]*class="ds-badge ds-badge-quiet"[^>]*>([^<]+)<\/span>/,
+			)?.[1],
+			effects: entry.fields.get("Side effects"),
+			errors: entry.fields.get("Errors"),
+		}));
 
 	expect(docs).toContain("<h2>Tool reference</h2>");
 	expect(rows.map((row) => row.tool).sort()).toEqual(
@@ -606,6 +667,10 @@ test("the docs tool reference lists every tool once, and only reads as Read", as
 			spec.annotations.readOnlyHint === true,
 		);
 		expect(["Read", "Write", "Sensitive write"]).toContain(row?.toolClass);
+		expect(row?.effects?.length, `${spec.tool} side effects`).toBeGreaterThan(
+			0,
+		);
+		expect(row?.errors?.length, `${spec.tool} errors`).toBeGreaterThan(0);
 	}
 });
 

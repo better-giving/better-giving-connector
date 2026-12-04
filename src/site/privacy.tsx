@@ -60,77 +60,82 @@ export function PrivacyPage() {
 
 			<h2>2. Data we process</h2>
 			<h3>2.1 Data we store</h3>
-			<section class="ds-table-scroll" aria-label="Data we store" tabindex={0}>
-				<table class="ds-table">
-					<thead>
-						<tr>
-							<th scope="col">Category</th>
-							<th scope="col">Examples</th>
-							<th scope="col">Source</th>
-						</tr>
-					</thead>
-					<tbody>
-						<tr>
-							<td>Operator account identifier</td>
-							<td>
-								A random ID and a placeholder email address at
-								@connection.invalid. The stored account name is the constant
-								"Better Giving connection". No name or email address is
-								collected.
-							</td>
-							<td>Created when you connect a site</td>
-						</tr>
-						<tr>
-							<td>Connected site details</td>
-							<td>Site origin (URL) and organization name</td>
-							<td>
-								Set by the Connector (better.giving) and your Better Giving
-								account, when you connect
-							</td>
-						</tr>
-						<tr>
-							<td>Site connection key</td>
-							<td>
-								Credential that lets the Connector act on your site. Encrypted
-								at rest with AES-256-GCM, under a key held in our hosting
-								provider's production environment, separate from the database.
-							</td>
-							<td>Your Better Giving site</td>
-						</tr>
-						<tr>
-							<td>OAuth client records</td>
-							<td>
-								Client ID, name, redirect URLs, optional contacts, logo, policy
-								URLs, and metadata supplied by the app developer, and an
-								encrypted client secret. Contacts may include the developer's
-								email.
-							</td>
-							<td>Your AI assistant</td>
-						</tr>
-						<tr>
-							<td>Rate-limit counters</td>
-							<td>
-								A counter whose key is the client IP address and the endpoint.
-								An IPv6 address is stored as its /64. When a client IP address
-								is not available, that endpoint has one shared counter.
-							</td>
-							<td>The request</td>
-						</tr>
-						<tr>
-							<td>Sessions and tokens</td>
-							<td>
-								A session record for each connection. Access tokens and refresh
-								tokens are stored as one-way (SHA-256) hashes, not the tokens
-								themselves. To handle a retried refresh, the latest token
-								response is also kept encrypted. It can be used only for{" "}
-								{REFRESH_TOKEN_REUSE_INTERVAL} seconds, and the daily sweep
-								deletes it within a day after that.
-							</td>
-							<td>Generated when you connect</td>
-						</tr>
-					</tbody>
-				</table>
-			</section>
+			<dl class="ds-facts">
+				<div>
+					<dt>Operator account identifier</dt>
+					<dd>
+						<span class="ds-facts-key">Examples</span> A random ID and a
+						placeholder email address at @connection.invalid. The stored account
+						name is the constant "Better Giving connection". No name or email
+						address is collected.
+					</dd>
+					<dd>
+						<span class="ds-facts-key">Source</span> Created when you connect a
+						site
+					</dd>
+				</div>
+				<div>
+					<dt>Connected site details</dt>
+					<dd>
+						<span class="ds-facts-key">Examples</span> Site origin (URL) and
+						organization name
+					</dd>
+					<dd>
+						<span class="ds-facts-key">Source</span> Set by the Connector
+						(better.giving) and your Better Giving account, when you connect
+					</dd>
+				</div>
+				<div>
+					<dt>Site connection key</dt>
+					<dd>
+						<span class="ds-facts-key">Examples</span> Credential that lets the
+						Connector act on your site. Encrypted at rest with AES-256-GCM,
+						under a key held in our hosting provider's production environment,
+						separate from the database.
+					</dd>
+					<dd>
+						<span class="ds-facts-key">Source</span> Your Better Giving site
+					</dd>
+				</div>
+				<div>
+					<dt>OAuth client records</dt>
+					<dd>
+						<span class="ds-facts-key">Examples</span> Client ID, name, redirect
+						URLs, optional contacts, logo, policy URLs, and metadata supplied by
+						the app developer, and an encrypted client secret. Contacts may
+						include the developer's email.
+					</dd>
+					<dd>
+						<span class="ds-facts-key">Source</span> Your AI assistant
+					</dd>
+				</div>
+				<div>
+					<dt>Rate-limit counters</dt>
+					<dd>
+						<span class="ds-facts-key">Examples</span> A counter whose key is
+						the client IP address and the endpoint. An IPv6 address is stored as
+						its /64. When a client IP address is not available, that endpoint
+						has one shared counter.
+					</dd>
+					<dd>
+						<span class="ds-facts-key">Source</span> The request
+					</dd>
+				</div>
+				<div>
+					<dt>Sessions and tokens</dt>
+					<dd>
+						<span class="ds-facts-key">Examples</span> A session record for each
+						connection. Access tokens and refresh tokens are stored as one-way
+						(SHA-256) hashes, not the tokens themselves. To handle a retried
+						refresh, the latest token response is also kept encrypted. It can be
+						used only for {REFRESH_TOKEN_REUSE_INTERVAL} seconds, and the daily
+						sweep deletes it within a day after that.
+					</dd>
+					<dd>
+						<span class="ds-facts-key">Source</span> Generated when you connect
+					</dd>
+				</div>
+			</dl>
 
 			<h3>2.2 Data relayed to your site</h3>
 			<p>
@@ -198,44 +203,57 @@ export function PrivacyPage() {
 			</p>
 
 			<h2>4. Who receives it (recipients)</h2>
-			<section class="ds-table-scroll" aria-label="Recipients" tabindex={0}>
-				<table class="ds-table">
-					<thead>
-						<tr>
-							<th scope="col">Recipient</th>
-							<th scope="col">Role</th>
-							<th scope="col">Location</th>
-						</tr>
-					</thead>
-					<tbody>
-						<tr>
-							<td>Vercel Inc.</td>
-							<td>Hosting and request logs</td>
-							<td>United States (iad1)</td>
-						</tr>
-						<tr>
-							<td>Turso / ChiselStrike</td>
-							<td>Database</td>
-							<td>AWS us-east-1, United States</td>
-						</tr>
-						<tr>
-							<td>Cloudflare</td>
-							<td>DNS only (no access to Connector data)</td>
-							<td>No Connector data</td>
-						</tr>
-						<tr>
-							<td>Your Better Giving account</td>
-							<td>Destination of your requests</td>
-							<td>better.giving</td>
-						</tr>
-						<tr>
-							<td>Your AI assistant</td>
-							<td>The assistant you chose to connect</td>
-							<td>Governed by its provider's privacy policy</td>
-						</tr>
-					</tbody>
-				</table>
-			</section>
+			<dl class="ds-facts">
+				<div>
+					<dt>Vercel Inc.</dt>
+					<dd>
+						<span class="ds-facts-key">Role</span> Hosting and request logs
+					</dd>
+					<dd>
+						<span class="ds-facts-key">Location</span> United States (iad1)
+					</dd>
+				</div>
+				<div>
+					<dt>Turso / ChiselStrike</dt>
+					<dd>
+						<span class="ds-facts-key">Role</span> Database
+					</dd>
+					<dd>
+						<span class="ds-facts-key">Location</span> AWS us-east-1, United
+						States
+					</dd>
+				</div>
+				<div>
+					<dt>Cloudflare</dt>
+					<dd>
+						<span class="ds-facts-key">Role</span> DNS only (no access to
+						Connector data)
+					</dd>
+					<dd>
+						<span class="ds-facts-key">Location</span> No Connector data
+					</dd>
+				</div>
+				<div>
+					<dt>Your Better Giving account</dt>
+					<dd>
+						<span class="ds-facts-key">Role</span> Destination of your requests
+					</dd>
+					<dd>
+						<span class="ds-facts-key">Location</span> better.giving
+					</dd>
+				</div>
+				<div>
+					<dt>Your AI assistant</dt>
+					<dd>
+						<span class="ds-facts-key">Role</span> The assistant you chose to
+						connect
+					</dd>
+					<dd>
+						<span class="ds-facts-key">Location</span> Governed by its
+						provider's privacy policy
+					</dd>
+				</div>
+			</dl>
 			<p>
 				Your Better Giving site receives the connection key with each request.
 				It also receives tool requests, and disconnect and revoke calls.

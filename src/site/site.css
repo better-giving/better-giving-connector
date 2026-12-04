@@ -1,7 +1,6 @@
 /*
  * The public site over the Better Giving design registry (widgets/tokens.css):
- * Red Hat Round, its colors and its dark. One column, a 375 px phone. Legal
- * pages are a little wider so a table can sit in the column. Dark is the
+ * Red Hat Round, its colors and its dark. One column, a 375 px phone. Dark is the
  * registry's `dark` class on <html>, set from the browser's scheme by the
  * script in page.tsx; without it the page stays light.
  */
@@ -38,9 +37,39 @@ main:has(> .ds-page-state) {
 	font-size: 0.95rem;
 }
 
-/* a cell's lines start at the row's top edge, beside a neighbour's list */
-.ds-table :is(th, td) {
-	vertical-align: top;
+/* label/value facts: an entry per <div> of one <dt> and its <dd>s, each value
+   under its key, a hairline between entries. the spacing step and the small
+   type are .ds-prose's, which holds every page's content */
+.ds-facts {
+	overflow-wrap: break-word;
+}
+.ds-facts > div {
+	padding-block: calc(var(--ds-spacing) * 4);
+}
+.ds-facts > div:first-child {
+	padding-block-start: 0;
+}
+.ds-facts > div:last-child {
+	padding-block-end: 0;
+}
+.ds-facts > div + div {
+	border-block-start: 1px solid var(--hairline);
+}
+.ds-facts dt {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: calc(var(--ds-spacing) * 2);
+	font-weight: 600;
+}
+.ds-facts dd {
+	margin-block-start: calc(var(--ds-spacing) * 2);
+}
+.ds-facts-key {
+	display: block;
+	font-size: var(--ds-text-sm);
+	line-height: var(--ds-text-sm-lh);
+	color: var(--gray-11);
 }
 
 img.mark {
