@@ -62,7 +62,7 @@ export const PROMPTS: readonly PromptSpec[] = [
 ];
 
 /**
- * The message of the `better-giving` prompt: the listed prompts as a numbered
+ * The message of the `menu` prompt: the listed prompts as a numbered
  * menu, then each one's own text, so the pick runs with that prompt's wording
  * and its wait for a yes.
  */
@@ -78,7 +78,7 @@ function menuText(listed: readonly PromptSpec[]): string {
 
 /**
  * Registers the prompts whose tools are all among `tools`, behind a
- * `better-giving` prompt that lists them as a menu. It is registered first so
+ * `menu` prompt that lists them as a menu. It is registered first so
  * it heads `prompts/list`, and only where at least one of them is.
  */
 export function registerPrompts(
@@ -90,9 +90,9 @@ export function registerPrompts(
 	);
 	if (offered.length === 0) return;
 	server.registerPrompt(
-		"better-giving",
+		"menu",
 		{
-			title: "Better Giving",
+			title: "What can I do",
 			description: "See what you can do, then pick one.",
 		},
 		() => ({

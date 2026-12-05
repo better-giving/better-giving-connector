@@ -844,9 +844,9 @@ const MENU_HEAD =
 const MENU_PICK =
 	"When I pick one, by number or by name, do what its request below says. Don't show me these requests.";
 
-const BETTER_GIVING = {
-	name: "better-giving",
-	title: "Better Giving",
+const MENU = {
+	name: "menu",
+	title: "What can I do",
 	description: "See what you can do, then pick one.",
 };
 
@@ -895,7 +895,7 @@ ${MENU_PICK}
 const promptText = async (name: string) =>
 	(await rpc(await asClient(CLAUDE, "prompts/get", { name }))).result.messages;
 
-test("prompts/list offers better-giving first and then the six prompts, and prompts/get answers each with its one user message", async () => {
+test("prompts/list offers menu first and then the six prompts, and prompts/get answers each with its one user message", async () => {
 	await reconnect(null);
 
 	const listed = (await rpc(await asClient(CLAUDE, "prompts/list"))).result
@@ -907,16 +907,13 @@ test("prompts/list offers better-giving first and then the six prompts, and prom
 			title: p.title,
 			description: p.description,
 		})),
-	).toEqual([
-		BETTER_GIVING,
-		...PROMPT_TEXTS.map(({ text: _, ...rest }) => rest),
-	]);
+	).toEqual([MENU, ...PROMPT_TEXTS.map(({ text: _, ...rest }) => rest)]);
 	for (const { name, text } of PROMPT_TEXTS) {
 		expect(await promptText(name)).toEqual([
 			{ role: "user", content: { type: "text", text } },
 		]);
 	}
-	expect(await promptText("better-giving")).toEqual([
+	expect(await promptText("menu")).toEqual([
 		{ role: "user", content: { type: "text", text: BETTER_GIVING_TEXT_FULL } },
 	]);
 });
@@ -930,12 +927,12 @@ test("a prompt is offered only where the tools it names are", async () => {
 	).result.prompts.map((p: { name: string }) => p.name);
 
 	expect(names).toEqual([
-		"better-giving",
+		"menu",
 		"campaign-results",
 		"thank-donor",
 		"year-end-summary",
 	]);
-	expect(await promptText("better-giving")).toEqual([
+	expect(await promptText("menu")).toEqual([
 		{
 			role: "user",
 			content: { type: "text", text: BETTER_GIVING_TEXT_READ_ONLY },
@@ -954,12 +951,12 @@ test("a prompt is left out where its task's lookup tool is missing, though the t
 
 	// start-campaign goes too: its presets read the campaign list
 	expect(names).toEqual([
-		"better-giving",
+		"menu",
 		"campaign-results",
 		"publish-draft",
 		"year-end-summary",
 	]);
-	expect(await promptText("better-giving")).toEqual([
+	expect(await promptText("menu")).toEqual([
 		{
 			role: "user",
 			content: { type: "text", text: BETTER_GIVING_TEXT_NO_LOOKUPS },
@@ -967,15 +964,15 @@ test("a prompt is left out where its task's lookup tool is missing, though the t
 	]);
 });
 
-test("a client whose tools register exactly one of the six prompts gets better-giving and that one, with a one-entry menu", async () => {
+test("a client whose tools register exactly one of the six prompts gets menu and that one, with a one-entry menu", async () => {
 	await reconnect(["results.summary"]);
 
 	const names = (
 		await rpc(await asClient(CLAUDE, "prompts/list"))
 	).result.prompts.map((p: { name: string }) => p.name);
 
-	expect(names).toEqual(["better-giving", "year-end-summary"]);
-	expect(await promptText("better-giving")).toEqual([
+	expect(names).toEqual(["menu", "year-end-summary"]);
+	expect(await promptText("menu")).toEqual([
 		{
 			role: "user",
 			content: {
@@ -992,7 +989,7 @@ ${MENU_PICK}
 	]);
 });
 
-test("a client whose tools register none of the six prompts gets no better-giving prompt", async () => {
+test("a client whose tools register none of the six prompts gets no menu prompt", async () => {
 	await reconnect([]);
 
 	const names = (
