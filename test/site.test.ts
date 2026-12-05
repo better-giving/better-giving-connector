@@ -443,16 +443,47 @@ test("privacy and terms use the filled wording and the version", async () => {
 		expect(entry.fields.get("Source"), entry.term).toBe(
 			storedSources[entry.term],
 		);
-		expect(entry.fields.get("Examples")?.length, entry.term).toBeGreaterThan(0);
 	}
-	expect(
-		recipients.find((e) => e.term === "Your Better Giving account")?.fields,
-	).toEqual(
-		new Map([
-			["Role", "Destination of your requests"],
-			["Location", "better.giving"],
-		]),
-	);
+	const unescaped = (fields: Map<string, string>) =>
+		Object.fromEntries([...fields].map(([k, v]) => [k, unescapeHtml(v)]));
+	expect(stored.map((e) => unescaped(e.fields).Examples)).toEqual([
+		'A random ID and a placeholder email address at @connection.invalid. The stored account name is the constant "Better Giving connection". No name or email address is collected.',
+		"Site origin (URL) and organization name",
+		"Credential that lets the Connector act on your site. Encrypted at rest with AES-256-GCM, under a key held in our hosting provider's production environment, separate from the database.",
+		"Client ID, name, redirect URLs, optional contacts, logo, policy URLs, and metadata supplied by the app developer, and an encrypted client secret. Contacts may include the developer's email.",
+		"A counter whose key is the client IP address and the endpoint. An IPv6 address is stored as its /64. When a client IP address is not available, that endpoint has one shared counter.",
+		expect.stringMatching(
+			/^A session record for each connection\..*one-way \(SHA-256\) hashes.*for \d+ seconds, and the daily sweep deletes it within a day after that\.$/,
+		),
+	]);
+	expect(recipients.map((e) => [e.term, unescaped(e.fields)])).toEqual([
+		[
+			"Vercel Inc.",
+			{ Role: "Hosting and request logs", Location: "United States (iad1)" },
+		],
+		[
+			"Turso / ChiselStrike",
+			{ Role: "Database", Location: "AWS us-east-1, United States" },
+		],
+		[
+			"Cloudflare",
+			{
+				Role: "DNS only (no access to Connector data)",
+				Location: "No Connector data",
+			},
+		],
+		[
+			"Your Better Giving account",
+			{ Role: "Destination of your requests", Location: "better.giving" },
+		],
+		[
+			"Your AI assistant",
+			{
+				Role: "The assistant you chose to connect",
+				Location: "Governed by its provider's privacy policy",
+			},
+		],
+	]);
 	expect(flat).not.toContain("Where that account runs");
 	expect(flat).toContain(
 		"stored as one-way (SHA-256) hashes, not the tokens themselves.",
@@ -657,7 +688,10 @@ const NO_OWN_ERRORS = "Only the errors any tool can return, below.";
 
 test("the docs tool reference lists every tool once, and only reads as Read", async () => {
 	const docs = await (await get("/docs")).text();
-	const reference = docs.split("<h2>Tool reference</h2>")[1]?.split("<h3>")[0];
+	const reference = docs.match(
+		/<h2>Tool reference<\/h2>.*?(<dl class="ds-facts">.*?<\/dl>)/s,
+	)?.[1];
+	expect(reference).toBeDefined();
 	const rows = factLists(reference ?? "")
 		.flat()
 		.map((entry) => ({
@@ -678,8 +712,8 @@ test("the docs tool reference lists every tool once, and only reads as Read", as
 		expect(row?.toolClass === "Read", spec.tool).toBe(
 			spec.annotations.readOnlyHint === true,
 		);
-		expect(["Read", "Write", "Sensitive write"]).toContain(row?.toolClass);
 		const doc = TOOL_ROWS.find((r) => r.tool === spec.tool);
+		expect(row?.toolClass, `${spec.tool} class`).toBe(doc?.class);
 		expect(row?.effects, `${spec.tool} side effects`).toBe(doc?.effects);
 		expect(row?.errors, `${spec.tool} errors`).toBe(
 			doc?.errors?.join(" ") ?? NO_OWN_ERRORS,
@@ -688,7 +722,18 @@ test("the docs tool reference lists every tool once, and only reads as Read", as
 	// Literal pins: the checks above read TOOL_ROWS, so swapped data would pass.
 	const effectsOf = (tool: string) =>
 		rows.find((r) => r.tool === tool)?.effects;
+	const rowOf = (tool: string) => rows.find((r) => r.tool === tool);
 	expect(effectsOf("list_campaigns")).toBe("None.");
+	expect(rowOf("end_campaign")?.toolClass).toBe("Sensitive write");
+	expect(rowOf("end_campaign")?.errors).toBe(NO_OWN_ERRORS);
+	expect(rowOf("update_campaign_blocks")?.errors).toBe(
+		[
+			"Nothing is saved if the campaign changed since it was read. Read it again and retry.",
+			"Nothing is saved if the campaign has ended. An ended campaign stays ended.",
+			"Nothing is saved if the cover photo was not uploaded for this campaign. Make an upload link first.",
+			"Not offered on this account any more. Use update_campaign_content instead.",
+		].join(" "),
+	);
 	expect(effectsOf("end_campaign")).toBe(
 		"Ends a campaign for good. It stops taking gifts.",
 	);
