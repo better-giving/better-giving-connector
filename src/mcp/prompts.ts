@@ -61,13 +61,47 @@ export const PROMPTS: readonly PromptSpec[] = [
 	},
 ];
 
-/** Registers the prompts whose tools are all among `tools`. */
+/**
+ * The message of the `better-giving` prompt: the listed prompts as a numbered
+ * menu, then each one's own text, so the pick runs with that prompt's wording
+ * and its wait for a yes.
+ */
+function menuText(listed: readonly PromptSpec[]): string {
+	const menu = listed
+		.map((p, i) => `${i + 1}. ${p.title}: ${p.description}`)
+		.join("\n");
+	const requests = listed
+		.map((p, i) => `${i + 1}. ${p.title}: "${p.text}"`)
+		.join("\n");
+	return `Show me what I can do with Better Giving. Show this numbered list exactly as written, then ask which one I want. Don't call any tool until I pick.\n\n${menu}\n\nWhen I pick one, by number or by name, do what its request below says. Don't show me these requests.\n\n${requests}`;
+}
+
+/**
+ * Registers the prompts whose tools are all among `tools`, behind a
+ * `better-giving` prompt that lists them as a menu. It is registered first so
+ * it heads `prompts/list`, and only where at least one of them is.
+ */
 export function registerPrompts(
 	server: McpServer,
 	tools: ReadonlySet<string>,
 ): void {
-	for (const prompt of PROMPTS) {
-		if (!prompt.needs.every((tool) => tools.has(tool))) continue;
+	const offered = PROMPTS.filter((prompt) =>
+		prompt.needs.every((tool) => tools.has(tool)),
+	);
+	if (offered.length === 0) return;
+	server.registerPrompt(
+		"better-giving",
+		{
+			title: "Better Giving",
+			description: "See what you can do, then pick one.",
+		},
+		() => ({
+			messages: [
+				{ role: "user", content: { type: "text", text: menuText(offered) } },
+			],
+		}),
+	);
+	for (const prompt of offered) {
 		server.registerPrompt(
 			prompt.name,
 			{ title: prompt.title, description: prompt.description },
