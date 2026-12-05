@@ -180,7 +180,7 @@ const LOCAL_DOCS: Record<LocalToolName, ToolDoc> = {
 	},
 };
 
-const TOOL_ROWS = TOOL_CLASSES.flatMap((toolClass) => [
+export const TOOL_ROWS = TOOL_CLASSES.flatMap((toolClass) => [
 	...ACTIONS.filter((spec) => TOOL_DOCS[spec.tool].class === toolClass).map(
 		(spec) => ({ tool: spec.tool, ...TOOL_DOCS[spec.tool] }),
 	),
@@ -360,40 +360,31 @@ export function DocsPage() {
 					Pressing Publish, or confirming End campaign, on a card is your yes.
 				</li>
 			</ul>
-			<section class="ds-table-scroll" aria-label="Tool reference" tabindex={0}>
-				<table class="ds-table">
-					<thead>
-						<tr>
-							<th scope="col">Tool</th>
-							<th scope="col">Class</th>
-							<th scope="col">Side effects</th>
-							<th scope="col">Errors</th>
-						</tr>
-					</thead>
-					<tbody>
-						{TOOL_ROWS.map((row) => (
-							<tr>
-								<td>
-									<code>{row.tool}</code>
-								</td>
-								<td>{row.class}</td>
-								<td>{row.effects}</td>
-								<td>
-									{row.errors ? (
-										<ul>
-											{row.errors.map((error) => (
-												<li>{error}</li>
-											))}
-										</ul>
-									) : (
-										"Only the errors any tool can return, below."
-									)}
-								</td>
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</section>
+			<dl class="ds-facts">
+				{TOOL_ROWS.map((row) => (
+					<div>
+						<dt>
+							<code>{row.tool}</code>{" "}
+							<span class="ds-badge ds-badge-quiet">{row.class}</span>
+						</dt>
+						<dd>
+							<span class="ds-facts-key">Side effects</span> {row.effects}
+						</dd>
+						<dd>
+							<span class="ds-facts-key">Errors</span>{" "}
+							{row.errors ? (
+								<ul>
+									{row.errors.map((error) => (
+										<li>{error}</li>
+									))}
+								</ul>
+							) : (
+								"Only the errors any tool can return, below."
+							)}
+						</dd>
+					</div>
+				))}
+			</dl>
 
 			<h3>Cards in the chat</h3>
 			<p>

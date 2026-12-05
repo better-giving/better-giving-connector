@@ -13,6 +13,7 @@ import { PLATFORM_ORIGIN } from "../src/deployment/origin";
 import { ACTIONS } from "../src/mcp/actions";
 import { LOCAL_TOOLS } from "../src/mcp/local";
 import { SITE_PRELOAD } from "../src/pages/fonts";
+import { TOOL_ROWS } from "../src/site/docs";
 import { fakeDeployment } from "./fake-deployment";
 import { BASE, env, warmUp } from "./harness";
 import type { Call } from "./oauth";
@@ -42,6 +43,38 @@ afterEach(() => {
 });
 
 const get = (path: string) => call(new Request(`${BASE}${path}`));
+
+type FactEntry = { term: string; terms: string; fields: Map<string, string> };
+
+const plain = (html: string) =>
+	html
+		.replace(/<[^>]+>/g, " ")
+		.replace(/\s+/g, " ")
+		.trim();
+
+// Each `<dl class="ds-facts">` of a page as its `<div><dt>…</dt><dd>…</dd></div>` entries:
+// the term as plain text, its raw markup, and each dd's key span mapped to its value.
+function factLists(html: string): FactEntry[][] {
+	return [...html.matchAll(/<dl class="ds-facts">(.*?)<\/dl>/gs)].map((list) =>
+		[
+			...(list[1] ?? "").matchAll(
+				/<div>\s*<dt>(.*?)<\/dt>((?:\s*<dd>.*?<\/dd>)+)\s*<\/div>/gs,
+			),
+		].map(([, dt = "", dds = ""]) => ({
+			term: plain(dt),
+			terms: dt,
+			fields: new Map(
+				[
+					...dds.matchAll(
+						/<dd>\s*<span\s[^>]*class="ds-facts-key"[^>]*>(.*?)<\/span>(.*?)<\/dd>/gs,
+					),
+				].map(
+					([, key = "", value = ""]) => [plain(key), plain(value)] as const,
+				),
+			),
+		})),
+	);
+}
 
 const NAV_PATHS = ["/docs", "/support", "/privacy", "/terms"];
 
@@ -395,9 +428,62 @@ test("privacy and terms use the filled wording and the version", async () => {
 	expect(flat).toContain(
 		"Set by the Connector (better.giving) and your Better Giving account, when you connect",
 	);
-	expect(flat).toMatch(
-		/<td>Destination of your requests<\/td>\s*<td>better\.giving<\/td>/,
-	);
+	const [stored = [], recipients = []] = factLists(privacy);
+	const storedSources: Record<string, string> = {
+		"Operator account identifier": "Created when you connect a site",
+		"Connected site details":
+			"Set by the Connector (better.giving) and your Better Giving account, when you connect",
+		"Site connection key": "Your Better Giving site",
+		"OAuth client records": "Your AI assistant",
+		"Rate-limit counters": "The request",
+		"Sessions and tokens": "Generated when you connect",
+	};
+	expect(stored.map((e) => e.term)).toEqual(Object.keys(storedSources));
+	for (const entry of stored) {
+		expect(entry.fields.get("Source"), entry.term).toBe(
+			storedSources[entry.term],
+		);
+	}
+	const unescaped = (fields: Map<string, string>) =>
+		Object.fromEntries([...fields].map(([k, v]) => [k, unescapeHtml(v)]));
+	expect(stored.map((e) => unescaped(e.fields).Examples)).toEqual([
+		'A random ID and a placeholder email address at @connection.invalid. The stored account name is the constant "Better Giving connection". No name or email address is collected.',
+		"Site origin (URL) and organization name",
+		"Credential that lets the Connector act on your site. Encrypted at rest with AES-256-GCM, under a key held in our hosting provider's production environment, separate from the database.",
+		"Client ID, name, redirect URLs, optional contacts, logo, policy URLs, and metadata supplied by the app developer, and an encrypted client secret. Contacts may include the developer's email.",
+		"A counter whose key is the client IP address and the endpoint. An IPv6 address is stored as its /64. When a client IP address is not available, that endpoint has one shared counter.",
+		expect.stringMatching(
+			/^A session record for each connection\..*one-way \(SHA-256\) hashes.*for \d+ seconds, and the daily sweep deletes it within a day after that\.$/,
+		),
+	]);
+	expect(recipients.map((e) => [e.term, unescaped(e.fields)])).toEqual([
+		[
+			"Vercel Inc.",
+			{ Role: "Hosting and request logs", Location: "United States (iad1)" },
+		],
+		[
+			"Turso / ChiselStrike",
+			{ Role: "Database", Location: "AWS us-east-1, United States" },
+		],
+		[
+			"Cloudflare",
+			{
+				Role: "DNS only (no access to Connector data)",
+				Location: "No Connector data",
+			},
+		],
+		[
+			"Your Better Giving account",
+			{ Role: "Destination of your requests", Location: "better.giving" },
+		],
+		[
+			"Your AI assistant",
+			{
+				Role: "The assistant you chose to connect",
+				Location: "Governed by its provider's privacy policy",
+			},
+		],
+	]);
 	expect(flat).not.toContain("Where that account runs");
 	expect(flat).toContain(
 		"stored as one-way (SHA-256) hashes, not the tokens themselves.",
@@ -590,11 +676,32 @@ test("the logo is a square svg and a 512px png", async () => {
 	expect(bytes.readUInt32BE(20)).toBe(512);
 });
 
+const unescapeHtml = (text?: string) =>
+	text
+		?.replace(/&#39;/g, "'")
+		.replace(/&quot;/g, '"')
+		.replace(/&lt;/g, "<")
+		.replace(/&gt;/g, ">")
+		.replace(/&amp;/g, "&");
+
+const NO_OWN_ERRORS = "Only the errors any tool can return, below.";
+
 test("the docs tool reference lists every tool once, and only reads as Read", async () => {
 	const docs = await (await get("/docs")).text();
-	const rows = [
-		...docs.matchAll(/<tr><td><code>(\w+)<\/code><\/td><td>([^<]+)<\/td>/g),
-	].map(([, tool, toolClass]) => ({ tool, toolClass }));
+	const reference = docs.match(
+		/<h2>Tool reference<\/h2>.*?(<dl class="ds-facts">.*?<\/dl>)/s,
+	)?.[1];
+	expect(reference).toBeDefined();
+	const rows = factLists(reference ?? "")
+		.flat()
+		.map((entry) => ({
+			tool: entry.terms.match(/<code>(\w+)<\/code>/)?.[1],
+			toolClass: entry.terms.match(
+				/<span\s[^>]*class="ds-badge ds-badge-quiet"[^>]*>([^<]+)<\/span>/,
+			)?.[1],
+			effects: unescapeHtml(entry.fields.get("Side effects")),
+			errors: unescapeHtml(entry.fields.get("Errors")),
+		}));
 
 	expect(docs).toContain("<h2>Tool reference</h2>");
 	expect(rows.map((row) => row.tool).sort()).toEqual(
@@ -605,8 +712,31 @@ test("the docs tool reference lists every tool once, and only reads as Read", as
 		expect(row?.toolClass === "Read", spec.tool).toBe(
 			spec.annotations.readOnlyHint === true,
 		);
-		expect(["Read", "Write", "Sensitive write"]).toContain(row?.toolClass);
+		const doc = TOOL_ROWS.find((r) => r.tool === spec.tool);
+		expect(row?.toolClass, `${spec.tool} class`).toBe(doc?.class);
+		expect(row?.effects, `${spec.tool} side effects`).toBe(doc?.effects);
+		expect(row?.errors, `${spec.tool} errors`).toBe(
+			doc?.errors?.join(" ") ?? NO_OWN_ERRORS,
+		);
 	}
+	// Literal pins: the checks above read TOOL_ROWS, so swapped data would pass.
+	const effectsOf = (tool: string) =>
+		rows.find((r) => r.tool === tool)?.effects;
+	const rowOf = (tool: string) => rows.find((r) => r.tool === tool);
+	expect(effectsOf("list_campaigns")).toBe("None.");
+	expect(rowOf("end_campaign")?.toolClass).toBe("Sensitive write");
+	expect(rowOf("end_campaign")?.errors).toBe(NO_OWN_ERRORS);
+	expect(rowOf("update_campaign_blocks")?.errors).toBe(
+		[
+			"Nothing is saved if the campaign changed since it was read. Read it again and retry.",
+			"Nothing is saved if the campaign has ended. An ended campaign stays ended.",
+			"Nothing is saved if the cover photo was not uploaded for this campaign. Make an upload link first.",
+			"Not offered on this account any more. Use update_campaign_content instead.",
+		].join(" "),
+	);
+	expect(effectsOf("end_campaign")).toBe(
+		"Ends a campaign for good. It stops taking gifts.",
+	);
 });
 
 test("the docs state the approximate per-connection rate limit", async () => {
