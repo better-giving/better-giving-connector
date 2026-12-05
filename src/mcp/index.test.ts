@@ -839,7 +839,63 @@ const PROMPT_TEXTS = [
 	},
 ];
 
-test("prompts/list offers the six prompts, and prompts/get answers each with its one user message", async () => {
+const MENU_HEAD =
+	"Show me what I can do with Better Giving as a numbered list, exactly as written here, then ask which one I want. Don't call any tool until I pick.";
+const MENU_PICK =
+	"When I pick one, by number or by name, do what its request says:";
+
+const BETTER_GIVING = {
+	name: "better-giving",
+	title: "Better Giving",
+	description: "See what you can do, then pick one.",
+};
+
+const BETTER_GIVING_TEXT_FULL = `${MENU_HEAD}
+
+1. Start a campaign: Set up a new campaign from recommended settings.
+2. How is my campaign doing: Show a campaign's status, progress and results.
+3. Publish my draft: Send a campaign's draft changes live.
+4. Thank a donor: Draft a thank-you note for a donor or a recent gift.
+5. Year-end summary: Summarize this year's giving and each campaign's totals.
+6. End my campaign: End a campaign, after you say yes.
+
+${MENU_PICK}
+
+1. Start a campaign: "Start a new campaign for our nonprofit, with its goal, suggested amounts, run length and theme recommended from our past campaigns."
+2. How is my campaign doing: "How is my campaign doing? Show me its status, its progress toward the goal and its results."
+3. Publish my draft: "Publish my campaign draft. Say what will change and wait for my explicit yes in this chat before calling publish_campaign."
+4. Thank a donor: "Draft a thank-you note to one of our donors. If I haven't said which donor or gift, ask me, or suggest from our most recent gifts. Look up their giving, then write a short, warm note that names their gift. Only read from our account; don't record or change anything."
+5. Year-end summary: "Write our year-end summary for this calendar year: the total raised, the number of gifts and donors, and how each campaign did. Say if anything looks incomplete."
+6. End my campaign: "End my campaign. If I haven't said which one, ask me. Tell me what ending it does, that it stops taking gifts for good, and wait for my explicit yes in this chat before calling end_campaign."`;
+
+const BETTER_GIVING_TEXT_READ_ONLY = `${MENU_HEAD}
+
+1. How is my campaign doing: Show a campaign's status, progress and results.
+2. Thank a donor: Draft a thank-you note for a donor or a recent gift.
+3. Year-end summary: Summarize this year's giving and each campaign's totals.
+
+${MENU_PICK}
+
+1. How is my campaign doing: "How is my campaign doing? Show me its status, its progress toward the goal and its results."
+2. Thank a donor: "Draft a thank-you note to one of our donors. If I haven't said which donor or gift, ask me, or suggest from our most recent gifts. Look up their giving, then write a short, warm note that names their gift. Only read from our account; don't record or change anything."
+3. Year-end summary: "Write our year-end summary for this calendar year: the total raised, the number of gifts and donors, and how each campaign did. Say if anything looks incomplete."`;
+
+const BETTER_GIVING_TEXT_NO_LOOKUPS = `${MENU_HEAD}
+
+1. How is my campaign doing: Show a campaign's status, progress and results.
+2. Publish my draft: Send a campaign's draft changes live.
+3. Year-end summary: Summarize this year's giving and each campaign's totals.
+
+${MENU_PICK}
+
+1. How is my campaign doing: "How is my campaign doing? Show me its status, its progress toward the goal and its results."
+2. Publish my draft: "Publish my campaign draft. Say what will change and wait for my explicit yes in this chat before calling publish_campaign."
+3. Year-end summary: "Write our year-end summary for this calendar year: the total raised, the number of gifts and donors, and how each campaign did. Say if anything looks incomplete."`;
+
+const promptText = async (name: string) =>
+	(await rpc(await asClient(CLAUDE, "prompts/get", { name }))).result.messages;
+
+test("prompts/list offers better-giving first and then the six prompts, and prompts/get answers each with its one user message", async () => {
 	await reconnect(null);
 
 	const listed = (await rpc(await asClient(CLAUDE, "prompts/list"))).result
@@ -851,12 +907,18 @@ test("prompts/list offers the six prompts, and prompts/get answers each with its
 			title: p.title,
 			description: p.description,
 		})),
-	).toEqual(PROMPT_TEXTS.map(({ text: _, ...rest }) => rest));
+	).toEqual([
+		BETTER_GIVING,
+		...PROMPT_TEXTS.map(({ text: _, ...rest }) => rest),
+	]);
 	for (const { name, text } of PROMPT_TEXTS) {
-		const got = (await rpc(await asClient(CLAUDE, "prompts/get", { name })))
-			.result.messages;
-		expect(got).toEqual([{ role: "user", content: { type: "text", text } }]);
+		expect(await promptText(name)).toEqual([
+			{ role: "user", content: { type: "text", text } },
+		]);
 	}
+	expect(await promptText("better-giving")).toEqual([
+		{ role: "user", content: { type: "text", text: BETTER_GIVING_TEXT_FULL } },
+	]);
 });
 
 test("a prompt is offered only where the tools it names are", async () => {
@@ -868,9 +930,16 @@ test("a prompt is offered only where the tools it names are", async () => {
 	).result.prompts.map((p: { name: string }) => p.name);
 
 	expect(names).toEqual([
+		"better-giving",
 		"campaign-results",
 		"thank-donor",
 		"year-end-summary",
+	]);
+	expect(await promptText("better-giving")).toEqual([
+		{
+			role: "user",
+			content: { type: "text", text: BETTER_GIVING_TEXT_READ_ONLY },
+		},
 	]);
 });
 
@@ -885,10 +954,27 @@ test("a prompt is left out where its task's lookup tool is missing, though the t
 
 	// start-campaign goes too: its presets read the campaign list
 	expect(names).toEqual([
+		"better-giving",
 		"campaign-results",
 		"publish-draft",
 		"year-end-summary",
 	]);
+	expect(await promptText("better-giving")).toEqual([
+		{
+			role: "user",
+			content: { type: "text", text: BETTER_GIVING_TEXT_NO_LOOKUPS },
+		},
+	]);
+});
+
+test("a client whose tools register none of the six prompts gets no better-giving prompt", async () => {
+	await reconnect([]);
+
+	const names = (
+		await rpc(await asClient(CLAUDE, "prompts/list"))
+	).result.prompts.map((p: { name: string }) => p.name);
+
+	expect(names).toEqual([]);
 });
 
 test("only Claude's editor and results resources ask for the side panel, and no other widget does", async () => {
