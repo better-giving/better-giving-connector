@@ -6,8 +6,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
  * would ask, and `needs` the tools its task takes: a prompt is registered only
  * where every one of them is. The text names a tool only where the task
  * depends on it, so the server's instructions still choose between a card
- * and its tools. A seventh prompt, `better-giving`, lists the registered ones
- * as a menu and carries each one's text for the operator's pick.
+ * and its tools.
  */
 export type PromptSpec = {
 	name: string;
