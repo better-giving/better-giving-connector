@@ -840,9 +840,9 @@ const PROMPT_TEXTS = [
 ];
 
 const MENU_HEAD =
-	"Show me what I can do with Better Giving as a numbered list, exactly as written here, then ask which one I want. Don't call any tool until I pick.";
+	"Show me what I can do with Better Giving. Show this numbered list exactly as written, then ask which one I want. Don't call any tool until I pick.";
 const MENU_PICK =
-	"When I pick one, by number or by name, do what its request says:";
+	"When I pick one, by number or by name, do what its request below says. Don't show me these requests.";
 
 const BETTER_GIVING = {
 	name: "better-giving",
@@ -963,6 +963,31 @@ test("a prompt is left out where its task's lookup tool is missing, though the t
 		{
 			role: "user",
 			content: { type: "text", text: BETTER_GIVING_TEXT_NO_LOOKUPS },
+		},
+	]);
+});
+
+test("a client whose tools register exactly one of the six prompts gets better-giving and that one, with a one-entry menu", async () => {
+	await reconnect(["results.summary"]);
+
+	const names = (
+		await rpc(await asClient(CLAUDE, "prompts/list"))
+	).result.prompts.map((p: { name: string }) => p.name);
+
+	expect(names).toEqual(["better-giving", "year-end-summary"]);
+	expect(await promptText("better-giving")).toEqual([
+		{
+			role: "user",
+			content: {
+				type: "text",
+				text: `${MENU_HEAD}
+
+1. Year-end summary: Summarize this year's giving and each campaign's totals.
+
+${MENU_PICK}
+
+1. Year-end summary: "Write our year-end summary for this calendar year: the total raised, the number of gifts and donors, and how each campaign did. Say if anything looks incomplete."`,
+			},
 		},
 	]);
 });

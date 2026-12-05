@@ -73,7 +73,7 @@ function menuText(listed: readonly PromptSpec[]): string {
 	const requests = listed
 		.map((p, i) => `${i + 1}. ${p.title}: "${p.text}"`)
 		.join("\n");
-	return `Show me what I can do with Better Giving as a numbered list, exactly as written here, then ask which one I want. Don't call any tool until I pick.\n\n${menu}\n\nWhen I pick one, by number or by name, do what its request says:\n\n${requests}`;
+	return `Show me what I can do with Better Giving. Show this numbered list exactly as written, then ask which one I want. Don't call any tool until I pick.\n\n${menu}\n\nWhen I pick one, by number or by name, do what its request below says. Don't show me these requests.\n\n${requests}`;
 }
 
 /**
