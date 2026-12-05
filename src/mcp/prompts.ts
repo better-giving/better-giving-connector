@@ -79,7 +79,7 @@ function menuText(listed: readonly PromptSpec[]): string {
 /**
  * Registers the prompts whose tools are all among `tools`, behind a
  * `better-giving` prompt that lists them as a menu. It is registered first so
- * it heads the client's list, and only where at least one of them is.
+ * it heads `prompts/list`, and only where at least one of them is.
  */
 export function registerPrompts(
 	server: McpServer,
