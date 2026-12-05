@@ -180,7 +180,7 @@ const LOCAL_DOCS: Record<LocalToolName, ToolDoc> = {
 	},
 };
 
-const TOOL_ROWS = TOOL_CLASSES.flatMap((toolClass) => [
+export const TOOL_ROWS = TOOL_CLASSES.flatMap((toolClass) => [
 	...ACTIONS.filter((spec) => TOOL_DOCS[spec.tool].class === toolClass).map(
 		(spec) => ({ tool: spec.tool, ...TOOL_DOCS[spec.tool] }),
 	),

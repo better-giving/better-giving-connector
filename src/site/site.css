@@ -62,6 +62,10 @@ main:has(> .ds-page-state) {
 	gap: calc(var(--ds-spacing) * 2);
 	font-weight: 600;
 }
+/* fonts-core ships Red Hat Round Mono at 400 only; 600 here would be synthesized bold */
+.ds-facts dt code {
+	font-weight: normal;
+}
 .ds-facts dd {
 	margin-block-start: calc(var(--ds-spacing) * 2);
 }

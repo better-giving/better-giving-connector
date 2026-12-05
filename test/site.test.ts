@@ -13,6 +13,7 @@ import { PLATFORM_ORIGIN } from "../src/deployment/origin";
 import { ACTIONS } from "../src/mcp/actions";
 import { LOCAL_TOOLS } from "../src/mcp/local";
 import { SITE_PRELOAD } from "../src/pages/fonts";
+import { TOOL_ROWS } from "../src/site/docs";
 import { fakeDeployment } from "./fake-deployment";
 import { BASE, env, warmUp } from "./harness";
 import type { Call } from "./oauth";
@@ -644,17 +645,28 @@ test("the logo is a square svg and a 512px png", async () => {
 	expect(bytes.readUInt32BE(20)).toBe(512);
 });
 
+const unescapeHtml = (text?: string) =>
+	text
+		?.replace(/&#39;/g, "'")
+		.replace(/&quot;/g, '"')
+		.replace(/&lt;/g, "<")
+		.replace(/&gt;/g, ">")
+		.replace(/&amp;/g, "&");
+
+const NO_OWN_ERRORS = "Only the errors any tool can return, below.";
+
 test("the docs tool reference lists every tool once, and only reads as Read", async () => {
 	const docs = await (await get("/docs")).text();
-	const rows = factLists(docs)
+	const reference = docs.split("<h2>Tool reference</h2>")[1]?.split("<h3>")[0];
+	const rows = factLists(reference ?? "")
 		.flat()
 		.map((entry) => ({
 			tool: entry.terms.match(/<code>(\w+)<\/code>/)?.[1],
 			toolClass: entry.terms.match(
 				/<span\s[^>]*class="ds-badge ds-badge-quiet"[^>]*>([^<]+)<\/span>/,
 			)?.[1],
-			effects: entry.fields.get("Side effects"),
-			errors: entry.fields.get("Errors"),
+			effects: unescapeHtml(entry.fields.get("Side effects")),
+			errors: unescapeHtml(entry.fields.get("Errors")),
 		}));
 
 	expect(docs).toContain("<h2>Tool reference</h2>");
@@ -667,11 +679,19 @@ test("the docs tool reference lists every tool once, and only reads as Read", as
 			spec.annotations.readOnlyHint === true,
 		);
 		expect(["Read", "Write", "Sensitive write"]).toContain(row?.toolClass);
-		expect(row?.effects?.length, `${spec.tool} side effects`).toBeGreaterThan(
-			0,
+		const doc = TOOL_ROWS.find((r) => r.tool === spec.tool);
+		expect(row?.effects, `${spec.tool} side effects`).toBe(doc?.effects);
+		expect(row?.errors, `${spec.tool} errors`).toBe(
+			doc?.errors?.join(" ") ?? NO_OWN_ERRORS,
 		);
-		expect(row?.errors?.length, `${spec.tool} errors`).toBeGreaterThan(0);
 	}
+	// Literal pins: the checks above read TOOL_ROWS, so swapped data would pass.
+	const effectsOf = (tool: string) =>
+		rows.find((r) => r.tool === tool)?.effects;
+	expect(effectsOf("list_campaigns")).toBe("None.");
+	expect(effectsOf("end_campaign")).toBe(
+		"Ends a campaign for good. It stops taking gifts.",
+	);
 });
 
 test("the docs state the approximate per-connection rate limit", async () => {
