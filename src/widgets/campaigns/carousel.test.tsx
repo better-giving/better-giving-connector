@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CAMPAIGNS } from "../../../test/widget-host/fixtures";
 import { formatMoney } from "../../format";
 import { CampaignsData } from "../model";
-import { startHost } from "../test-dom";
+import { applyStyles, startHost } from "../test-dom";
 import { renderWidget } from "../ui/widget";
 import { Campaigns } from "./carousel";
 
@@ -201,6 +201,19 @@ describe("campaign photo status chip", () => {
 			);
 			expect(badge?.classList.contains("ds-badge-on-photo")).toBe(true);
 			expect(badge?.textContent).toBe(label[campaign.status]);
+		}
+	});
+});
+
+describe("campaign card action", () => {
+	it("lets its label wrap, against the registry's nowrap ds-btn", async () => {
+		applyStyles("ui/styles.css", "campaigns/carousel.css");
+		const { root } = await show({ content: [], structuredContent: CAMPAIGNS });
+		const actions = [...root.querySelectorAll<HTMLElement>(".campaign-action")];
+		expect(actions).toHaveLength(CAMPAIGNS.campaigns.length);
+		for (const action of actions) {
+			expect(action.classList.contains("ds-btn")).toBe(true);
+			expect(getComputedStyle(action).whiteSpace).toBe("normal");
 		}
 	});
 });
