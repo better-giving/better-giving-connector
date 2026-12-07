@@ -1,11 +1,17 @@
 /** @jsxImportSource hono/jsx/dom */
 // @vitest-environment happy-dom
 import type { AppBridge } from "@modelcontextprotocol/ext-apps/app-bridge";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CREATE } from "../../../test/widget-host/fixtures";
 import { THEMES } from "../../presets/themes";
 import { CampaignCreateData, type CreateResult } from "../model";
-import { cardRules, nestedCards, sheetText, startHost } from "../test-dom";
+import {
+	applyStyles,
+	cardRules,
+	nestedCards,
+	sheetText,
+	startHost,
+} from "../test-dom";
 import { renderWidget } from "../ui/widget";
 import { CampaignCreate } from "./create";
 
@@ -203,6 +209,30 @@ describe("the create card's footer", () => {
 			[...(footer?.querySelectorAll("button") ?? [])].map((b) => b.textContent),
 		).toEqual(["Customize", "Create draft"]);
 		expect(footer?.querySelector(".summary")?.textContent).toContain(" by ");
+	});
+
+	describe("actions", () => {
+		afterEach(() => document.head.replaceChildren());
+
+		it("wrap their row, against the registry's nowrap ds-btn", async () => {
+			applyStyles("ui/styles.css", "campaign-create/create.css");
+			const root = await mountForm(RESULT);
+			const actions = root.querySelector<HTMLElement>(
+				".ds-card-footer .foot-actions",
+			);
+			expect(actions?.querySelectorAll(".ds-btn")).toHaveLength(2);
+			expect(actions && getComputedStyle(actions).display).toBe("flex");
+			expect(actions && getComputedStyle(actions).flexWrap).toBe("wrap");
+		});
+
+		it("do not wrap under the registry sheet alone, so the create rule is what wraps them", async () => {
+			applyStyles("ui/styles.css");
+			const root = await mountForm(RESULT);
+			const actions = root.querySelector<HTMLElement>(
+				".ds-card-footer .foot-actions",
+			);
+			expect(actions && getComputedStyle(actions).flexWrap).not.toBe("wrap");
+		});
 	});
 });
 

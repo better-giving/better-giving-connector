@@ -87,9 +87,12 @@
 	font-size: var(--text-xs);
 }
 
+/* ds-btn is nowrap; the label wraps in a narrow card column */
 .campaign-action {
 	align-self: stretch;
 	margin-top: auto;
+	white-space: normal;
+	text-align: center;
 }
 
 .notice:empty {
