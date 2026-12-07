@@ -1,7 +1,7 @@
 /** @jsxImportSource hono/jsx/dom */
 // @vitest-environment happy-dom
 import type { McpUiHostContext } from "@modelcontextprotocol/ext-apps/app-bridge";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CAMPAIGNS } from "../../../test/widget-host/fixtures";
 import { formatMoney } from "../../format";
 import { CampaignsData } from "../model";
@@ -206,6 +206,8 @@ describe("campaign photo status chip", () => {
 });
 
 describe("campaign card action", () => {
+	afterEach(() => document.head.replaceChildren());
+
 	it("lets its label wrap, against the registry's nowrap ds-btn", async () => {
 		applyStyles("ui/styles.css", "campaigns/carousel.css");
 		const { root } = await show({ content: [], structuredContent: CAMPAIGNS });
