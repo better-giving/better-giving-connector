@@ -87,9 +87,11 @@
 	font-size: var(--text-xs);
 }
 
+/* ds-btn never wraps; five or more cards in the row leave a column narrower than the label */
 .campaign-action {
 	align-self: stretch;
 	margin-top: auto;
+	white-space: normal;
 }
 
 .notice:empty {
