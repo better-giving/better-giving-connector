@@ -216,6 +216,14 @@ describe("campaign card action", () => {
 		for (const action of actions) {
 			expect(action.classList.contains("ds-btn")).toBe(true);
 			expect(getComputedStyle(action).whiteSpace).toBe("normal");
+			expect(getComputedStyle(action).textAlign).toBe("center");
 		}
+	});
+
+	it("is nowrap under the registry sheet alone, so the carousel rule is what lets it wrap", async () => {
+		applyStyles("ui/styles.css");
+		const { root } = await show({ content: [], structuredContent: CAMPAIGNS });
+		const action = root.querySelector<HTMLElement>(".campaign-action");
+		expect(action && getComputedStyle(action).whiteSpace).toBe("nowrap");
 	});
 });

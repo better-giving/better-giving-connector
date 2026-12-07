@@ -221,7 +221,17 @@ describe("the create card's footer", () => {
 				".ds-card-footer .foot-actions",
 			);
 			expect(actions?.querySelectorAll(".ds-btn")).toHaveLength(2);
+			expect(actions && getComputedStyle(actions).display).toBe("flex");
 			expect(actions && getComputedStyle(actions).flexWrap).toBe("wrap");
+		});
+
+		it("do not wrap under the registry sheet alone, so the create rule is what wraps them", async () => {
+			applyStyles("ui/styles.css");
+			const root = await mountForm(RESULT);
+			const actions = root.querySelector<HTMLElement>(
+				".ds-card-footer .foot-actions",
+			);
+			expect(actions && getComputedStyle(actions).flexWrap).not.toBe("wrap");
 		});
 	});
 });

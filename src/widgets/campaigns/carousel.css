@@ -92,6 +92,7 @@
 	align-self: stretch;
 	margin-top: auto;
 	white-space: normal;
+	text-align: center;
 }
 
 .notice:empty {
