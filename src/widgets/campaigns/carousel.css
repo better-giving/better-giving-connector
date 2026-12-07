@@ -87,7 +87,7 @@
 	font-size: var(--text-xs);
 }
 
-/* ds-btn is nowrap since registry 6.4.0; white-space: normal lets the label wrap in a narrow card column */
+/* ds-btn is nowrap; the label wraps in a narrow card column */
 .campaign-action {
 	align-self: stretch;
 	margin-top: auto;
