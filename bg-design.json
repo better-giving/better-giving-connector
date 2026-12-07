@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "dir": "src/widgets/registry",
-  "registryVersion": "6.1.1",
+  "registryVersion": "6.4.0",
   "items": {
     "amount-chips-css": {
       "version": "1.1.1",
@@ -32,10 +32,10 @@
       }
     },
     "button-css": {
-      "version": "1.4.0",
+      "version": "1.4.1",
       "files": {
-        "styles/button-css.css": "742af37e157c504a6b14a01f8e5a00e2f394fcef8318c7abb1c46e1faf9a64f6",
-        "styles/button-css.usage.md": "01a931f86994b8186c708dc96c042430b143b492b7f51ff4206e1072baa328bd"
+        "styles/button-css.css": "d0e8b21fece5d4425e98008325d7911ff971e05f4085c63865fcf1153651a6dc",
+        "styles/button-css.usage.md": "060ef96b02f53b524299924472033f68dbde823fb8aa278df6b01fe9d0f87eaf"
       }
     },
     "card-css": {
@@ -217,10 +217,10 @@
       }
     },
     "table-css": {
-      "version": "1.2.3",
+      "version": "1.2.4",
       "files": {
         "styles/table-css.css": "82a84421851a4ffe3780e19f20cd91ae51828fc9f80451dfe048992561826fc0",
-        "styles/table-css.usage.md": "1f89b0a0443404754a2ff3549ebfd54b28108513dcca31e449ce98bbe66cc2db"
+        "styles/table-css.usage.md": "a58266005e7e68f1e1da272e9169fc0343606895274927b81c52e07f5830ebfd"
       }
     },
     "text-button-css": {
