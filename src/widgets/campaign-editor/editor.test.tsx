@@ -734,6 +734,28 @@ describe("the touch hit area of a text button", () => {
 	});
 });
 
+describe("the touch height of a switch row", () => {
+	it("grows the row and the switch's hit area to the touch height in the touch rules", () => {
+		const css = sheetText("registry-ui.css");
+		const row = /:root\[data-touch\] \.ds-switch-field\s*\{([^}]*)\}/.exec(
+			css,
+		)?.[1];
+		expect(row).toMatch(/min-block-size:\s*var\(--control-height\);/);
+		expect(row).toMatch(
+			/padding-block-start:\s*calc\(var\(--ds-spacing\) \* 3\);/,
+		);
+		const hit = /:root\[data-touch\] \.ds-switch-field \.ds-switch::after\s*\{([^}]*)\}/.exec(
+			css,
+		)?.[1];
+		expect(hit).toMatch(
+			/inset-block:\s*calc\(\(var\(--ds-switch-h\) - var\(--control-height\)\) \/ 2\);/,
+		);
+		expect(hit).toMatch(
+			/inset-inline:\s*min\(0px, calc\(\(100% - var\(--control-height\)\) \/ 2\)\);/,
+		);
+	});
+});
+
 describe("a long summary in the outline", () => {
 	it("shows the hero's whole alt text as its summary", async () => {
 		const root = await show(EDITOR);
