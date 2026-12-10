@@ -285,6 +285,9 @@ export const EDITOR: CampaignEditorData = {
 				type: "story",
 				heading: "Storm relief — Visayas",
 				body: "Typhoon Ofel flooded Brgy. San Roque and Brgy. Malinao on Oct 28. 640 families lost food stocks and school supplies.\n\nYour gift puts a 5-day family food pack and clean water on a truck this week.",
+				// a boolean setting, so the fields panel draws the switch row this
+				// fixture's shots and preview are read for
+				showDate: true,
 			},
 			{ type: "goal" },
 			{ type: "donate" },
