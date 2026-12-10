@@ -60,3 +60,16 @@
 	inset-block: calc((1lh - var(--control-height)) / 2);
 	inset-inline: min(0px, calc((100% - var(--control-height)) / 2));
 }
+
+/* the switch row and its switch's hit area follow the pointer media query and
+   --ds-hit-target, which this file may not redeclare; the host's touch signal
+   gives the row the touch height and the registry's coarse 12px top padding,
+   and grows the switch's overlay to the touch height */
+:root[data-touch] .ds-switch-field {
+	min-block-size: var(--control-height);
+	padding-block-start: calc(var(--ds-spacing) * 3);
+}
+:root[data-touch] .ds-switch-field .ds-switch::after {
+	inset-block: calc((var(--ds-switch-h) - var(--control-height)) / 2);
+	inset-inline: min(0px, calc((100% - var(--control-height)) / 2));
+}
