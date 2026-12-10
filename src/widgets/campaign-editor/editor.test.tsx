@@ -735,24 +735,51 @@ describe("the touch hit area of a text button", () => {
 });
 
 describe("the touch height of a switch row", () => {
-	it("grows the row and the switch's hit area to the touch height in the touch rules", () => {
-		const css = sheetText("registry-ui.css");
-		const row = /:root\[data-touch\] \.ds-switch-field\s*\{([^}]*)\}/.exec(
-			css,
-		)?.[1];
+	const ROW = ":root\\[data-touch\\] \\.ds-switch-field";
+	const HIT = `${ROW} \\.ds-switch::after`;
+
+	// the one rule for a selector, read from the sheet with its comments cut
+	const body = (selector: string) => {
+		const css = sheetText("registry-ui.css").replace(/\/\*[\s\S]*?\*\//g, "");
+		const rule = new RegExp(`(?:^|\\n)${selector}\\s*\\{([^}]*)\\}`, "g");
+		const found = [...css.matchAll(rule)].map((m) => m[1]);
+		expect(found).toHaveLength(1);
+		return found[0];
+	};
+
+	it("grows the row to the touch height in its touch rule", () => {
+		const row = body(ROW);
 		expect(row).toMatch(/min-block-size:\s*var\(--control-height\);/);
 		expect(row).toMatch(
 			/padding-block-start:\s*calc\(var\(--ds-spacing\) \* 3\);/,
 		);
-		const hit = /:root\[data-touch\] \.ds-switch-field \.ds-switch::after\s*\{([^}]*)\}/.exec(
-			css,
-		)?.[1];
+	});
+
+	it("grows the switch's hit area to the touch height in its touch rule", () => {
+		const hit = body(HIT);
 		expect(hit).toMatch(
 			/inset-block:\s*calc\(\(var\(--ds-switch-h\) - var\(--control-height\)\) \/ 2\);/,
 		);
 		expect(hit).toMatch(
 			/inset-inline:\s*min\(0px, calc\(\(100% - var\(--control-height\)\) \/ 2\)\);/,
 		);
+	});
+
+	it("draws the editor fixture's story block with a switch row the touch rule reaches", async () => {
+		const root = await show(EDITOR, () => answer(EDITOR), {
+			deviceCapabilities: { touch: true },
+		});
+		const story = [...root.querySelectorAll(".outline-item")].find(
+			(row) =>
+				row.querySelector(".outline-label")?.textContent === "Title & story",
+		);
+		story?.querySelector<HTMLButtonElement>(".outline-pick")?.click();
+		const toggle = () =>
+			root.querySelector<HTMLInputElement>('[role="switch"]');
+		await vi.waitFor(() => expect(toggle()).not.toBeNull());
+		const field = toggle()?.closest("label.ds-switch-field");
+		expect(field?.textContent).toBe("Show date");
+		expect(field?.matches(":root[data-touch] .ds-switch-field")).toBe(true);
 	});
 });
 
