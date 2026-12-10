@@ -64,7 +64,7 @@
 /* the switch row and its switch's hit area grow only under a coarse pointer,
    through --ds-hit-target and --ds-switch-hit, which this file may not
    redeclare; the host's touch signal gives the row the registry's coarse
-   height and top padding and grows the same overlay to the touch height */
+   height and top padding, and grows the switch's overlay to the touch height */
 :root[data-touch] .ds-switch-field {
 	min-block-size: var(--control-height);
 	padding-block-start: calc(var(--ds-spacing) * 3);
