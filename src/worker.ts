@@ -35,9 +35,11 @@ export type Worker = {
  * serves the rest of the isolate's life. Every call made while the build runs
  * waits on that one build, and the call that starts it hands it to its
  * context's `waitUntil` when it has one, so a client that disconnects mid-build
- * does not cancel it for the calls still waiting. A call with no context, or
- * one whose `waitUntil` throws, still builds and answers; its build only loses
- * that guard. A failed build is forgotten, so a later call starts a new one.
+ * does not cancel it for the calls still waiting. That guard is bounded: for a
+ * request, `waitUntil` holds the build at most 30 seconds after the response is
+ * sent or the client disconnects. A call with no context, or one whose
+ * `waitUntil` throws, still builds and answers; its build only loses that
+ * guard. A failed build is forgotten, so a later call starts a new one.
  * A bad environment builds nothing: each call logs an `env_invalid` line
  * naming every bad variable, never a value, then a request gets a 500 and a
  * scheduled run fails, each logging the error's name.
@@ -74,8 +76,7 @@ export function createWorker(deps: WorkerDeps): Worker {
 			throw err;
 		});
 		runtime = started;
-		// never rejects: a failed build is logged by name where it is awaited,
-		// and a rejected waitUntil promise reaches the runtime's own log.
+		// never rejects: a failed build is logged by name where it is awaited.
 		// Attached before any read of ctx, so the build is handled even when
 		// ctx is missing or its waitUntil throws.
 		const kept = started.catch(() => undefined);

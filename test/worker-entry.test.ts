@@ -88,6 +88,22 @@ test("the real entry answers the CI bundle check's call, with no bindings and no
 	]);
 });
 
+test("the real entry hands each call's context to the worker's build", async () => {
+	// a bad environment still starts a build, so no database is reached
+	vi.spyOn(console, "error").mockImplementation(() => {});
+	const { entry } = await importEntry();
+	const forFetch = { waitUntil: vi.fn() };
+	const forScheduled = { waitUntil: vi.fn() };
+
+	await entry.fetch(new Request(`${BASE}/`), {}, forFetch);
+	await expect(entry.scheduled(controller, {}, forScheduled)).rejects.toThrow(
+		"sweep failed",
+	);
+
+	expect(forFetch.waitUntil).toHaveBeenCalledTimes(1);
+	expect(forScheduled.waitUntil).toHaveBeenCalledTimes(1);
+});
+
 test("a bad value in a binding is never logged by the real entry", async () => {
 	const err = vi.spyOn(console, "error").mockImplementation(() => {});
 	const { entry } = await importEntry();

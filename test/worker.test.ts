@@ -133,11 +133,39 @@ test("the call that starts the build hands it to waitUntil, and later calls star
 
 test("a scheduled run on a cold worker hands the build to waitUntil", async () => {
 	vi.spyOn(console, "log").mockImplementation(() => {});
-	const started = { waitUntil: vi.fn() };
+	const gated = gate(db);
+	const cold = createWorker({ openDb: () => gated.db });
+	const kept: Promise<unknown>[] = [];
+	const started = {
+		waitUntil: (promise: Promise<unknown>) => {
+			kept.push(promise);
+		},
+	};
+	const pending = Symbol("pending");
 
-	await worker.scheduled(controller, bindings, started);
+	const run = cold.scheduled(controller, bindings, started);
+	expect(kept).toHaveLength(1);
+	const timeout = new Promise((r) => setTimeout(r, 50, pending));
+	expect(await Promise.race([Promise.all(kept), timeout])).toBe(pending);
+	gated.release();
+	await Promise.all(kept);
+	await run;
+});
 
-	expect(started.waitUntil).toHaveBeenCalledTimes(1);
+test("a failed build hands waitUntil a promise that resolves, not the rejected build", async () => {
+	vi.spyOn(console, "error").mockImplementation(() => {});
+	const kept: Promise<unknown>[] = [];
+	const recording = {
+		waitUntil: (promise: Promise<unknown>) => {
+			kept.push(promise);
+		},
+	};
+
+	const res = await worker.fetch(new Request(`${BASE}/docs`), {}, recording);
+
+	expect(res.status).toBe(500);
+	expect(kept).toHaveLength(1);
+	await expect(Promise.all(kept)).resolves.toEqual([undefined]);
 });
 
 test("fetch answers 404 JSON for an unknown API path and a 404 page for a browser", async () => {
