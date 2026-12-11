@@ -1640,8 +1640,40 @@ test("a full sweep batch whose deployments all hang finishes inside the cron's b
 	// what the batch left in flight runs out on its own timeout
 	await vi.advanceTimersByTimeAsync(5_000);
 	expect(swept).toEqual({ connections: 500, more: true });
-	expect(disconnectsSent().length).toBeGreaterThanOrEqual(50);
+	// five at once, each through two hung deployments inside the budget
+	expect(disconnectsSent().length).toBeGreaterThanOrEqual(10);
 	expect(await countRows(db, "connection")).toBe(0);
+});
+
+test("sweep keeps at most five revokes in flight at once, inside a Worker's six open connections", async () => {
+	const users = 30;
+	await seedDeadUsers(db, users);
+	for (let i = 1; i <= users; i++) {
+		await store.insert({
+			userId: `u${i}`,
+			origin: ORIGIN,
+			orgName: "Example Org",
+			actions: null,
+			key: new Secret(`${KEY}_${i}`),
+		});
+	}
+	let inFlight = 0;
+	let peak = 0;
+	deployment.intercept(async (req) => {
+		if (new URL(req.url).pathname !== DISCONNECT_PATH) return undefined;
+		inFlight++;
+		peak = Math.max(peak, inFlight);
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		inFlight--;
+		return undefined;
+	});
+	captureConsole();
+
+	const swept = await auth.sweep();
+
+	expect(swept.connections).toBe(users);
+	expect(disconnectsSent()).toHaveLength(users);
+	expect(peak).toBe(5);
 });
 
 // --- a chat app revoking its tokens ------------------------------------------------
