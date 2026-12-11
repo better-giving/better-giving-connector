@@ -160,7 +160,8 @@ export function logoRoutes(deps: {
 				"x-content-type-options": "nosniff",
 				// s-maxage is for a shared cache; Cloudflare stores a Worker's own
 				// responses only with Workers Cache on, so without it each request
-				// refetches. Not immutable: a ref names a URL, and the image behind it can change.
+				// that reaches the Worker fetches the image again. Not immutable: a
+				// ref names a URL, and the image behind it can change.
 				"cache-control": `public, max-age=${CACHE_SECONDS}, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=${STALE_SECONDS}`,
 				"content-security-policy": "default-src 'none'",
 			},

@@ -50,7 +50,7 @@ test("the Worker entry exports fetch and scheduled and reads no process.env vari
 	expect(read.filter((name) => required.includes(name))).toEqual([]);
 });
 
-test("a first deploy with no bindings answers 500, logs every required variable by name once, and fails the run", async () => {
+test("a first deploy with no bindings answers 500, names every required variable in one log line, and fails the run", async () => {
 	const err = vi.spyOn(console, "error").mockImplementation(() => {});
 	const { entry } = await importEntry();
 

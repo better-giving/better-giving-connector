@@ -171,7 +171,7 @@ test("a file: database is refused in the Worker, logged by the variable's name",
 	expect(rest).toEqual([]);
 });
 
-test("scheduled sweeps once: a dead user is dropped by one logged sweep", async () => {
+test("a scheduled run drops dead users in one logged sweep", async () => {
 	const out = vi.spyOn(console, "log").mockImplementation(() => {});
 	await seedDeadUsers(db, 2);
 

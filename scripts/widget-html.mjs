@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 // Plain .mjs: the node loader hook (tsx's thread) imports this file directly.
-// esbuild, vite and node all route `import html from "./x.tsx?widget"` here.
+// The Vite plugins (Worker build, tests) and the node hook (tsx) route
+// `import html from "./x.tsx?widget"` here.
 
 const PRAGMA = /@jsxImportSource\s+(\S+)/;
 const DEFAULT_JSX_SOURCE = "hono/jsx/dom";

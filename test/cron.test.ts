@@ -108,7 +108,7 @@ test.each([
 	["just short of the budget", 49_999, 2],
 	["exactly the budget", 50_000, 1],
 ])(
-	"the sweep, a batch landing %s, sweeps again only inside it",
+	"the sweep starts a second batch only when the first lands inside the budget (%s)",
 	async (_label, stepMs, batches) => {
 		vi.spyOn(console, "log").mockImplementation(() => {});
 		vi.spyOn(console, "error").mockImplementation(() => {});

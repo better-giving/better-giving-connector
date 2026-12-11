@@ -49,7 +49,7 @@ jobs:
           test -s "$bundle" || { echo "$bundle was not built" >&2; exit 1; }
           # index.js imports chunks from assets/, so the whole directory is searched
           if grep -rlE --exclude='*.map' 'libsql/sqlite3|createRequire|node:module' "$dir"; then
-            echo "the Worker bundle holds the local libSQL client" >&2; exit 1
+            echo "the Worker bundle holds the local libSQL client or node:module" >&2; exit 1
           fi
           # the runner's bash -e would end the step on node's exit before $out is printed
           status=0

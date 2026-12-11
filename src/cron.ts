@@ -3,7 +3,7 @@ import type { CampaignDrafts } from "./db";
 import { log } from "./log";
 
 // Wall clock: past it a run starts no new batch, and what's left waits for the
-// next day's run. The CPU time a run may spend is set by the Workers plan.
+// next day's run.
 const SWEEP_BUDGET_MS = 50_000;
 
 /** A draft of a live campaign untouched this long is dropped. */
