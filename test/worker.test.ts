@@ -216,13 +216,36 @@ test("the app's outbound fetch is called without the app as its receiver", async
 	expect(receivers).toEqual([undefined]);
 });
 
-test("scheduled fails the run when the sweep's database is down", async () => {
+test("scheduled fails the run when the sweep's database is down, and logs the sweep error", async () => {
 	vi.spyOn(console, "log").mockImplementation(() => {});
-	vi.spyOn(console, "error").mockImplementation(() => {});
+	const err = vi.spyOn(console, "error").mockImplementation(() => {});
 	await worker.fetch(new Request(`${BASE}/`), bindings);
 	db.close();
 
 	await expect(worker.scheduled(controller, bindings)).rejects.toThrow(
 		"sweep failed",
 	);
+
+	const lines = loggedLines(err).map((line) => JSON.parse(line));
+	expect(lines).toContainEqual({
+		kind: "error",
+		where: "sweep",
+		errorName: expect.any(String),
+	});
+});
+
+test("a fetch and a scheduled run arriving together on a cold worker build the app once", async () => {
+	vi.spyOn(console, "log").mockImplementation(() => {});
+	const openDb = vi.fn(() => db);
+	const cold = createWorker({ openDb });
+
+	const [first, second] = await Promise.all([
+		cold.fetch(new Request(`${BASE}/docs`), bindings),
+		cold.fetch(new Request(`${BASE}/docs`), bindings),
+		cold.scheduled(controller, bindings),
+	]);
+
+	expect(first.status).toBe(200);
+	expect(second.status).toBe(200);
+	expect(openDb).toHaveBeenCalledTimes(1);
 });
