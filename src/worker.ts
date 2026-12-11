@@ -64,7 +64,7 @@ export function createWorker(deps: WorkerDeps): Worker {
 		});
 		// Every auth call waits on the database setup better-auth starts at
 		// construction; awaiting it here keeps that setup inside the build, the
-		// promise the starting invocation hands to waitUntil.
+		// promise the starting call hands to waitUntil.
 		await built.settled();
 		return built;
 	};
@@ -77,8 +77,8 @@ export function createWorker(deps: WorkerDeps): Worker {
 		});
 		runtime = started;
 		// never rejects: a failed build is logged by name where it is awaited.
-		// Attached before any read of ctx, so the build is handled even when
-		// ctx is missing or its waitUntil throws.
+		// Attached before ctx is read, so the build's rejection is handled even
+		// when ctx is missing or its waitUntil throws.
 		const kept = started.catch(() => undefined);
 		if (typeof ctx?.waitUntil === "function") {
 			try {

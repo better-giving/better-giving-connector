@@ -89,7 +89,7 @@ test("the real entry answers the CI bundle check's call, with no bindings and no
 });
 
 test("the real entry hands each call's context to the worker's build", async () => {
-	// a bad environment still starts a build, so no database is reached
+	// a bad environment still starts a build, and that build reaches no database
 	vi.spyOn(console, "error").mockImplementation(() => {});
 	const { entry } = await importEntry();
 	const forFetch = { waitUntil: vi.fn() };

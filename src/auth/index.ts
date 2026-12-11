@@ -358,11 +358,11 @@ export function createAuth(deps: AuthDeps): AuthFacade {
 
 	// Side by side, and no worker takes a new user past the budget, so a batch
 	// of hung deployments can't outrun the cron's SWEEP_BUDGET_MS (src/cron.ts).
-	// A user whose row read is in flight when the budget ends still gets its
-	// disconnect, after it. One still in flight when the budget ends runs out
-	// on the client's own timeout, or on Workers is cancelled, unlogged, if the
-	// scheduled run ends first; either way that deployment isn't told and the
-	// drop goes on.
+	// A user whose row read is in flight when the budget ends still has its
+	// disconnect sent, after the budget. A disconnect still in flight when the
+	// budget ends runs out on the client's own timeout, or on Workers is
+	// cancelled, unlogged, if the scheduled run ends first; either way that
+	// deployment isn't told and the drop goes on.
 	async function revokeKeys(userIds: readonly string[]) {
 		const queue = [...userIds];
 		let expired = false;
