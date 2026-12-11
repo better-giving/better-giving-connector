@@ -1,5 +1,6 @@
 import { vi } from "vitest";
-import { createDb, type Db } from "../src/db";
+import type { Db } from "../src/db";
+import { createLocalDb } from "../src/db/local";
 import { migrate } from "../src/db/migrate";
 
 // A migrated in-memory database with foreign keys off. src/auth deletes a
@@ -7,7 +8,7 @@ import { migrate } from "../src/db/migrate";
 // per-connection libSQL setting, so a test that asserts a drop must not get
 // the cascades for free (the embedded default has them on).
 export async function freshDb(): Promise<Db> {
-	const db = createDb({ url: ":memory:" });
+	const db = createLocalDb({ url: ":memory:" });
 	await db.execute("PRAGMA foreign_keys = OFF");
 	await migrate(db);
 	return db;

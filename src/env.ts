@@ -21,7 +21,6 @@ const fields = z.object({
 	TURSO_AUTH_TOKEN: z.string().optional(),
 	BETTER_AUTH_SECRET: secret,
 	CONNECTION_KEY_SECRET: secret,
-	CRON_SECRET: secret,
 	// OpenAI domain verification. Unset (or empty) leaves the challenge route at 404.
 	OPENAI_APPS_CHALLENGE: z.string().min(1).optional(),
 });
@@ -35,7 +34,7 @@ export type Env = z.output<typeof fields>;
 
 // `when` keeps both database rules running while another variable fails, so
 // one boot names every problem
-function schemaFor(onVercel: boolean) {
+function schemaFor(allowFileUrl: boolean) {
 	const databaseParses = (payload: { value: unknown }) =>
 		database.safeParse(payload.value).success;
 	return fields
@@ -50,25 +49,33 @@ function schemaFor(onVercel: boolean) {
 			},
 		)
 		.refine(
-			(env) => !(onVercel && env.TURSO_DATABASE_URL.startsWith("file:")),
+			(env) => allowFileUrl || !env.TURSO_DATABASE_URL.startsWith("file:"),
 			{
 				when: databaseParses,
 				path: ["TURSO_DATABASE_URL"],
-				// a deployment's filesystem is read-only and per-instance
-				message: "a file: URL is refused while VERCEL is set",
+				// a Worker has no filesystem to hold a database
+				message: "a file: URL is refused in the Worker",
 			},
 		);
 }
+
+export type ParseOptions = {
+	/** True for local Node runs (dev, tests); the Worker passes false. */
+	allowFileUrl: boolean;
+};
 
 /**
  * Parses the service's environment. Throws naming each bad variable and why,
  * never its value; an empty string counts as unset.
  */
-export function parseEnv(source: Record<string, string | undefined>): Env {
+export function parseEnv(
+	source: Record<string, string | undefined>,
+	options: ParseOptions,
+): Env {
 	const present = Object.fromEntries(
 		Object.keys(fields.shape).map((name) => [name, source[name] || undefined]),
 	);
-	const result = schemaFor(Boolean(source.VERCEL)).safeParse(present);
+	const result = schemaFor(options.allowFileUrl).safeParse(present);
 	if (result.success) {
 		const { OPENAI_APPS_CHALLENGE, ...rest } = result.data;
 		// An unset optional stays off the object, so a missing challenge is not a key.
@@ -81,5 +88,3 @@ export function parseEnv(source: Record<string, string | undefined>): Env {
 	);
 	throw new Error(`Invalid environment:\n${problems.join("\n")}`);
 }
-
-export const env: Env = parseEnv(process.env);

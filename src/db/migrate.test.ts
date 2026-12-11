@@ -3,14 +3,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, test } from "vitest";
-import { createDb, type Db } from "./index";
+import type { Db } from "./index";
+import { createLocalDb } from "./local";
 import { migrate } from "./migrate";
 
 let db: Db;
 let dir: string;
 
 beforeEach(async () => {
-	db = createDb({ url: ":memory:" });
+	db = createLocalDb({ url: ":memory:" });
 	dir = await mkdtemp(join(tmpdir(), "migrations-"));
 });
 

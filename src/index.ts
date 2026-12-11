@@ -1,14 +1,16 @@
-import { createApp } from "./app";
 import { createDb } from "./db";
-import { PLATFORM_ORIGIN } from "./deployment/origin";
-import { env } from "./env";
+import { type Bindings, type Controller, createWorker } from "./worker";
 
-export default createApp({
-	env,
-	db: createDb({
-		url: env.TURSO_DATABASE_URL,
-		authToken: env.TURSO_AUTH_TOKEN,
-	}),
-	fetch,
-	platformOrigin: PLATFORM_ORIGIN,
+// The Cloudflare Worker (cloudflare.config.ts): `fetch` serves every route and
+// `scheduled` runs the daily sweep. The Worker has no filesystem, so a file:
+// database is refused and the HTTP client is the only one in the bundle.
+const worker = createWorker({
+	openDb: (env) =>
+		createDb({ url: env.TURSO_DATABASE_URL, authToken: env.TURSO_AUTH_TOKEN }),
 });
+
+export default {
+	fetch: (request: Request, env: Bindings) => worker.fetch(request, env),
+	scheduled: (controller: Controller, env: Bindings) =>
+		worker.scheduled(controller, env),
+};

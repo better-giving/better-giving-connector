@@ -9,7 +9,7 @@
 	},
 	"scripts": {
 		"dev": "tsx watch --include src/widgets --include src/pages --import ./scripts/binary-register.mjs --env-file-if-exists=.env.local src/dev.ts",
-		"build": "tsx scripts/build.ts",
+		"build": "cf build",
 		"typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.widgets.json",
 		"lint": "biome check .",
 		"format": "sh -c '[ $# -gt 0 ] || { echo \"format: pass the paths to format; pnpm lint checks the whole tree\" >&2; exit 1; }; biome format --write \"$@\"' --",
@@ -36,13 +36,16 @@
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.5.15",
+		"@cloudflare/vite-plugin": "2.0.3",
 		"@modelcontextprotocol/ext-apps": "2.0.4",
 		"@types/node": "24.19.2",
+		"cf": "1.1.0",
 		"esbuild": "0.28.2",
 		"happy-dom": "21.0.4",
 		"playwright-core": "1.64.1",
 		"tsx": "4.23.15",
 		"typescript": "7.0.2",
+		"vite": "8.4.2",
 		"vitest": "5.0.3"
 	}
 }

@@ -39,10 +39,26 @@ jobs:
           BG_DESIGN_CLI_SHA256: 2f7b1ee44871c0ca4d57b17187cba884d332d7c75498b00748c0f5f25cac9587  # bg-design-cli-pin
         run: pnpm design:check
       - run: pnpm build
-      # the bundle must import under plain node: with no env it throws the
-      # fail-closed "Invalid environment" error naming variables, nothing else
-      - name: bundle loads
+      # the Worker bundle must load with no bindings: it exports fetch and
+      # scheduled, answers a request with the fail-closed environment error
+      # naming variables, and holds neither libSQL's native client nor node:module
+      - name: worker bundle loads
         run: |
-          set +e
-          out=$(env -i PATH="$PATH" node dist/index.js 2>&1)
-          echo "$out" | grep -q "Invalid environment:" || { echo "$out"; echo "dist/index.js did not reach the env parse" >&2; exit 1; }
+          dir=.cloudflare/output/v1/workers/default/bundle
+          bundle=$dir/index.js
+          test -s "$bundle" || { echo "$bundle was not built" >&2; exit 1; }
+          # index.js imports chunks from assets/, so the whole directory is searched
+          if grep -rlE --exclude='*.map' 'libsql/sqlite3|createRequire|node:module' "$dir"; then
+            echo "the Worker bundle holds the local libSQL client" >&2; exit 1
+          fi
+          # the runner's bash -e would end the step on node's exit before $out is printed
+          status=0
+          out=$(node --input-type=module -e "
+            const worker = (await import('./$bundle')).default;
+            if (typeof worker.fetch !== 'function' || typeof worker.scheduled !== 'function') process.exit(2);
+            const res = await worker.fetch(new Request('https://worker.test/docs'), {});
+            if (res.status !== 500) process.exit(3);
+          " 2>&1) || status=$?
+          if [ "$status" -ne 0 ] || ! grep -q "Invalid environment:" <<<"$out"; then
+            echo "$out"; echo "the Worker bundle did not reach the env parse (node exit $status)" >&2; exit 1
+          fi

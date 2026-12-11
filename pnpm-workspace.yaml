@@ -1,5 +1,14 @@
-# esbuild and tsx/vite run from the prebuilt platform binary (optional dependency), so the install script stays off
+# esbuild, tsx/vite and workerd run from the prebuilt platform binary (optional dependency), so the install scripts stay off
 allowBuilds:
   esbuild: false
+  workerd: false
+minimumReleaseAgeExclude:
+  - '@cloudflare/build-output-utils@1.0.2'
+  - '@cloudflare/config@1.1.1'
+  - '@cloudflare/runtime-types@1.0.3'
+  - '@cloudflare/vite-plugin@2.0.3'
+  - '@cloudflare/workers-types@5.20261209.1'
+  - cf@1.1.0
+  - miniflare@5.20261208.1
 # new `pnpm add` pins the exact version, as the rest of the sheet does
 savePrefix: ""

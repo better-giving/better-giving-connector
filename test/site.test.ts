@@ -912,30 +912,32 @@ test.each([
 		"GET",
 		"*/*",
 	],
-	// the cron guard answers 401 before routing, so the bearer is needed to reach the 404
-	[
-		"the cron path",
-		"/cron/nothing",
-		"GET",
-		"text/html",
-		{ authorization: `Bearer ${env.CRON_SECRET}` },
-	],
-	[
-		"the bare cron path",
-		"/cron",
-		"GET",
-		"text/html",
-		{ authorization: `Bearer ${env.CRON_SECRET}` },
-	],
+])("answers a JSON 404 for %s", async (_label, path, method, accept) => {
+	const res = await call(
+		new Request(`${BASE}${path}`, { method, headers: { accept } }),
+	);
+	expect(res.status).toBe(404);
+	expect(res.headers.get("content-type")).toContain("application/json");
+	expect(await res.json()).toEqual({ error: "not_found" });
+});
+
+test.each([
+	["GET", "/cron/sweep"],
+	["POST", "/cron/sweep"],
+	["GET", "/cron"],
+	["POST", "/cron"],
 ])(
-	"answers a JSON 404 for %s",
-	async (_label, path, method, accept, extra?: Record<string, string>) => {
-		const res = await call(
-			new Request(`${BASE}${path}`, { method, headers: { accept, ...extra } }),
-		);
-		expect(res.status).toBe(404);
-		expect(res.headers.get("content-type")).toContain("application/json");
-		expect(await res.json()).toEqual({ error: "not_found" });
+	"the removed sweep route answers 404 to %s %s, bearer or not",
+	async (method, path) => {
+		for (const headers of [
+			{ accept: "*/*" },
+			{ accept: "*/*", authorization: "Bearer any-secret-at-all" },
+		]) {
+			const res = await call(
+				new Request(`${BASE}${path}`, { method, headers }),
+			);
+			expect(res.status).toBe(404);
+		}
 	},
 );
 

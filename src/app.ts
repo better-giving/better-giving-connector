@@ -3,7 +3,7 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { createAuth } from "./auth";
 import { connectRoutes } from "./connect";
-import { cronRoutes } from "./cron";
+import { runSweep, type SweepResult } from "./cron";
 import { campaignDrafts, connections as connectionStore, type Db } from "./db";
 import { deploymentClient } from "./deployment";
 import type { Origin } from "./deployment/origin";
@@ -23,7 +23,23 @@ export type AppDeps = {
 	platformOrigin: Origin;
 };
 
+export type Runtime = {
+	app: Hono;
+	/** The daily job: expired connections and idle drafts. */
+	sweep: () => Promise<SweepResult>;
+	/**
+	 * Settles once better-auth's database setup, which it starts at
+	 * construction without awaiting, has settled either way; a failed setup
+	 * was logged and is rebuilt by the next auth call.
+	 */
+	settled: () => Promise<void>;
+};
+
 export function createApp(deps: AppDeps): Hono {
+	return createRuntime(deps).app;
+}
+
+export function createRuntime(deps: AppDeps): Runtime {
 	const connections = connectionStore(deps.db, deps.env.CONNECTION_KEY_SECRET);
 	const client = deploymentClient({ fetch: deps.fetch });
 	const drafts = campaignDrafts(deps.db);
@@ -55,14 +71,6 @@ export function createApp(deps: AppDeps): Hono {
 			platformOrigin: deps.platformOrigin,
 		}),
 	);
-	app.route(
-		"/cron",
-		cronRoutes({
-			auth,
-			drafts,
-			secret: deps.env.CRON_SECRET,
-		}),
-	);
 	// Signs the refs the cards draw logos from; the logo route fetches only a
 	// URL a ref signed here names.
 	const logoSecret = createHmac("sha256", deps.env.BETTER_AUTH_SECRET)
@@ -85,7 +93,7 @@ export function createApp(deps: AppDeps): Hono {
 	);
 	// A browser asking for a page gets the site's 404; everything else, the
 	// service's own routes included, gets JSON.
-	const SERVICE_PATHS = /^\/(mcp|api|cron|\.well-known)(\/|$)/;
+	const SERVICE_PATHS = /^\/(mcp|api|\.well-known)(\/|$)/;
 	app.notFound((c) => {
 		const page =
 			// Hono routes a HEAD as GET but leaves c.req.method "HEAD"
@@ -110,5 +118,16 @@ export function createApp(deps: AppDeps): Hono {
 		log({ kind: "error", where: "app", errorName: err.name });
 		return c.json({ error: "internal_error" }, 500);
 	});
-	return app;
+	return {
+		app,
+		sweep: () => runSweep({ auth, drafts }),
+		// every auth.handler call awaits that setup before it routes
+		settled: () =>
+			auth
+				.handler(new Request(new URL("/api/auth/ok", deps.env.PUBLIC_URL)))
+				.then(
+					() => {},
+					() => {},
+				),
+	};
 }

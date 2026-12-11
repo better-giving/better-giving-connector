@@ -158,8 +158,9 @@ export function logoRoutes(deps: {
 			headers: {
 				"content-type": type,
 				"x-content-type-options": "nosniff",
-				// Vercel's CDN caches a function response only with s-maxage. Not
-				// immutable: a ref names a URL, and the image behind it can change.
+				// s-maxage is for a shared cache; Cloudflare stores a Worker's own
+				// responses only with Workers Cache on, so without it each request
+				// refetches. Not immutable: a ref names a URL, and the image behind it can change.
 				"cache-control": `public, max-age=${CACHE_SECONDS}, s-maxage=${CACHE_SECONDS}, stale-while-revalidate=${STALE_SECONDS}`,
 				"content-security-policy": "default-src 'none'",
 			},

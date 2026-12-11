@@ -1,7 +1,11 @@
 node_modules/
 .env*
 !.env.example
-.vercel/
+# cf dev's secrets file, and its per-mode variants
+.dev.vars*
+# `cf workers check` writes it at the repo root
+worker-startup.cpuprofile
+.cloudflare/
 .claude/settings.local.json
 .claude/agent-memory-local/
 dist/
