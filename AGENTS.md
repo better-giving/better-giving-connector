@@ -8,7 +8,7 @@ The repo is public. Secrets live only in the Worker's secrets or ignored `.env.*
 
 ## Stack
 
-Node 24 (`.nvmrc`, `engines` `24.x`), pnpm 12.4.2 (`packageManager`; use no other package manager), TypeScript 7 (`tsc --noEmit`), Hono 4 with hono/jsx, `@modelcontextprotocol/server` 2, better-auth 1.7 (`oauth-provider` and `mcp`), Kysely and `@libsql/client` (Turso), zod 4, Biome 2 with GritQL plugins in `lint/`, Vitest 5, Vite 8 with `@cloudflare/vite-plugin` and the `cf` CLI (the Worker build and `cf dev`; never Wrangler), esbuild (the widget and stylesheet bundles), `@modelcontextprotocol/ext-apps` (the widgets' MCP Apps client), happy-dom (widget unit tests), playwright-core (widget screenshots only). Exact versions are pinned in `package.json` (`savePrefix: ""` in `pnpm-workspace.yaml`).
+Node 24 (`.nvmrc`; `engines` `^24.22.0`, the `cf` CLI's floor), pnpm 12.4.2 (`packageManager`; use no other package manager), TypeScript 7 (`tsc --noEmit`), Hono 4 with hono/jsx, `@modelcontextprotocol/server` 2, better-auth 1.7 (`oauth-provider` and `mcp`), Kysely and `@libsql/client` (Turso), zod 4, Biome 2 with GritQL plugins in `lint/`, Vitest 5, Vite 8 with `@cloudflare/vite-plugin` and the `cf` CLI (the Worker build and `cf dev`; never Wrangler), esbuild (the widget and stylesheet bundles), `@modelcontextprotocol/ext-apps` (the widgets' MCP Apps client), happy-dom (widget unit tests), playwright-core (widget screenshots only). Exact versions are pinned in `package.json` (`savePrefix: ""` in `pnpm-workspace.yaml`).
 
 ## Commands
 
