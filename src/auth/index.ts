@@ -231,6 +231,9 @@ export function buildAuth(
 		// chat app signs in again. An access token already issued lasts out its hour.
 		session: { expiresIn: SESSION_EXPIRES_IN },
 		rateLimit: { enabled: true, storage: "database" },
+		// the Worker's edge sets this one; x-forwarded-for, the default, keeps
+		// whatever the client sent
+		advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
 		plugins: [
 			provider,
 			clientMetadataDocuments,

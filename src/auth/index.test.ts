@@ -994,13 +994,13 @@ async function signedSessionCookie(token: string): Promise<string> {
 }
 
 test("registration stores one bucket per address, and one bucket per IPv6 /64", async () => {
-	const register = (forwarded: string) =>
+	const register = (address: string) =>
 		call(
 			new Request(ep.registration, {
 				method: "POST",
 				headers: {
 					"content-type": "application/json",
-					"x-forwarded-for": forwarded,
+					"cf-connecting-ip": address,
 				},
 				body: JSON.stringify({
 					redirect_uris: [REDIRECT_URI],
@@ -1028,6 +1028,31 @@ test("registration stores one bucket per address, and one bucket per IPv6 /64", 
 	expect(stored.get(bucket("2001:0db8:0001:0003:0000:0000:0000:0000"))).toBe(1);
 });
 
+test("registration counts the address Cloudflare saw, not one the client forwarded", async () => {
+	const res = await call(
+		new Request(ep.registration, {
+			method: "POST",
+			headers: {
+				"content-type": "application/json",
+				"cf-connecting-ip": "203.0.113.7",
+				"x-forwarded-for": "198.51.100.9",
+			},
+			body: JSON.stringify({
+				redirect_uris: [REDIRECT_URI],
+				token_endpoint_auth_method: "none",
+			}),
+		}),
+	);
+	expect(res.status).toBeLessThan(300);
+
+	const { rows } = await db.execute(
+		`SELECT "key" FROM "rateLimit" WHERE "key" LIKE '%|/oauth2/register'`,
+	);
+	expect(rows.map((row) => String(row.key))).toEqual([
+		"203.0.113.7|/oauth2/register",
+	]);
+});
+
 test("open registration answers 429 past sixty a minute from one address", async () => {
 	const register = () =>
 		call(
@@ -1035,7 +1060,7 @@ test("open registration answers 429 past sixty a minute from one address", async
 				method: "POST",
 				headers: {
 					"content-type": "application/json",
-					"x-forwarded-for": "203.0.113.7",
+					"cf-connecting-ip": "203.0.113.7",
 				},
 				body: JSON.stringify({
 					redirect_uris: [REDIRECT_URI],
