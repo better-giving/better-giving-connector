@@ -58,7 +58,10 @@ jobs:
             if (typeof worker.fetch !== 'function' || typeof worker.scheduled !== 'function') process.exit(2);
             const res = await worker.fetch(new Request('https://worker.test/docs'), {});
             if (res.status !== 500) process.exit(3);
+            // the fetch catch in src/worker.ts
+            const body = await res.text();
+            if (body !== JSON.stringify({ error: 'internal_error' })) { console.error(body); process.exit(4); }
           " 2>&1) || status=$?
           if [ "$status" -ne 0 ] || ! grep -q "Invalid environment:" <<<"$out"; then
-            echo "$out"; echo "the Worker bundle did not reach the env parse (node exit $status)" >&2; exit 1
+            echo "$out"; echo "the Worker bundle did not answer with the fail-closed env error (node exit $status)" >&2; exit 1
           fi
