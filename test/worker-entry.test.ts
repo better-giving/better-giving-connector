@@ -71,6 +71,23 @@ test("a first deploy with no bindings answers 500, names every required variable
 	}
 });
 
+test("the real entry answers the CI bundle check's call, with no bindings and no context, with the fail-closed env error", async () => {
+	const err = vi.spyOn(console, "error").mockImplementation(() => {});
+	const { entry } = await importEntry();
+
+	const res = await entry.fetch(new Request(`${BASE}/docs`), {});
+
+	expect(res.status).toBe(500);
+	expect(await res.text()).toBe('{"error":"internal_error"}');
+	expect(err.mock.calls.map(([line]) => JSON.parse(String(line)))).toEqual([
+		{
+			kind: "env_invalid",
+			problems: expect.stringContaining("Invalid environment:"),
+		},
+		{ kind: "error", where: "app", errorName: "Error" },
+	]);
+});
+
 test("a bad value in a binding is never logged by the real entry", async () => {
 	const err = vi.spyOn(console, "error").mockImplementation(() => {});
 	const { entry } = await importEntry();

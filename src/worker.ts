@@ -20,12 +20,12 @@ export type Worker = {
 	fetch: (
 		request: Request,
 		bindings: Bindings,
-		ctx: Context,
+		ctx?: Context,
 	) => Promise<Response>;
 	scheduled: (
 		controller: Controller,
 		bindings: Bindings,
-		ctx: Context,
+		ctx?: Context,
 	) => Promise<void>;
 };
 
@@ -34,11 +34,13 @@ export type Worker = {
  * argument; the first call that holds good ones builds the app, which then
  * serves the rest of the isolate's life. Every call made while the build runs
  * waits on that one build, and the call that starts it hands it to its
- * context's `waitUntil`, so a client that disconnects mid-build does not
- * cancel it for the calls still waiting. A bad environment builds nothing: each
- * call logs an `env_invalid` line naming every bad variable, never a value,
- * then a request gets a 500 and a scheduled run fails, each logging the
- * error's name.
+ * context's `waitUntil` when it has one, so a client that disconnects mid-build
+ * does not cancel it for the calls still waiting. A call with no context, or
+ * one whose `waitUntil` throws, still builds and answers; its build only loses
+ * that guard. A failed build is forgotten, so a later call starts a new one.
+ * A bad environment builds nothing: each call logs an `env_invalid` line
+ * naming every bad variable, never a value, then a request gets a 500 and a
+ * scheduled run fails, each logging the error's name.
  */
 export function createWorker(deps: WorkerDeps): Worker {
 	const build = async (bindings: Bindings): Promise<Runtime> => {
@@ -65,7 +67,7 @@ export function createWorker(deps: WorkerDeps): Worker {
 		return built;
 	};
 	let runtime: Promise<Runtime> | undefined;
-	const load = (bindings: Bindings, ctx: Context): Promise<Runtime> => {
+	const load = (bindings: Bindings, ctx?: Context): Promise<Runtime> => {
 		if (runtime) return runtime;
 		const started = build(bindings).catch((err: unknown) => {
 			runtime = undefined;
@@ -73,8 +75,17 @@ export function createWorker(deps: WorkerDeps): Worker {
 		});
 		runtime = started;
 		// never rejects: a failed build is logged by name where it is awaited,
-		// and a rejected waitUntil promise reaches the runtime's own log
-		ctx.waitUntil(started.catch(() => undefined));
+		// and a rejected waitUntil promise reaches the runtime's own log.
+		// Attached before any read of ctx, so the build is handled even when
+		// ctx is missing or its waitUntil throws.
+		const kept = started.catch(() => undefined);
+		if (typeof ctx?.waitUntil === "function") {
+			try {
+				ctx.waitUntil(kept);
+			} catch {
+				// the build still runs and this call still awaits it
+			}
+		}
 		return started;
 	};
 	return {

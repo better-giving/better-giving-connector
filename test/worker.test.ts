@@ -31,6 +31,25 @@ afterEach(() => {
 const loggedLines = (spy: { mock: { calls: unknown[][] } }) =>
 	spy.mock.calls.map(([line]) => String(line));
 
+// Runs `run`, then waits one macrotask so node has reported every rejection
+// the run left unhandled, and returns their reasons with the run's result.
+async function watchUnhandled<T>(
+	run: () => Promise<T>,
+): Promise<{ result: T; unhandled: unknown[] }> {
+	const unhandled: unknown[] = [];
+	const record = (reason: unknown) => {
+		unhandled.push(reason);
+	};
+	process.on("unhandledRejection", record);
+	try {
+		const result = await run();
+		await new Promise((r) => setTimeout(r, 0));
+		return { result, unhandled };
+	} finally {
+		process.off("unhandledRejection", record);
+	}
+}
+
 test("fetch serves the app from the bindings it is handed", async () => {
 	const home = await worker.fetch(new Request(`${BASE}/docs`), bindings, ctx);
 	const metadata = await worker.fetch(
@@ -169,6 +188,66 @@ test("a file: database is refused in the Worker, logged by the variable's name",
 	});
 	expect(failed).toEqual({ kind: "error", where: "app", errorName: "Error" });
 	expect(rest).toEqual([]);
+});
+
+test("a call with no bindings and no context, as the CI bundle check makes it, is the fail-closed 500 with no unhandled rejection", async () => {
+	const err = vi.spyOn(console, "error").mockImplementation(() => {});
+
+	const { result: res, unhandled } = await watchUnhandled(() =>
+		worker.fetch(new Request(`${BASE}/docs`), {}),
+	);
+
+	expect(unhandled).toEqual([]);
+	expect(res.status).toBe(500);
+	expect(await res.text()).toBe('{"error":"internal_error"}');
+	const [invalid, failed, ...rest] = loggedLines(err).map((line) =>
+		JSON.parse(line),
+	);
+	expect(invalid).toEqual({
+		kind: "env_invalid",
+		problems: expect.stringContaining("Invalid environment:"),
+	});
+	expect(failed).toEqual({ kind: "error", where: "app", errorName: "Error" });
+	expect(rest).toEqual([]);
+});
+
+test("a context whose waitUntil throws still gets its answer, a failed build stays handled, and the next call rebuilds", async () => {
+	const err = vi.spyOn(console, "error").mockImplementation(() => {});
+	const refusing = {
+		waitUntil: () => {
+			throw new Error("waitUntil refused");
+		},
+	};
+
+	const { result, unhandled } = await watchUnhandled(async () => ({
+		bad: await worker.fetch(new Request(`${BASE}/docs`), {}, refusing),
+		good: await worker.fetch(new Request(`${BASE}/docs`), bindings, refusing),
+	}));
+
+	expect(unhandled).toEqual([]);
+	expect(result.bad.status).toBe(500);
+	expect(result.good.status).toBe(200);
+	expect(
+		loggedLines(err)
+			.map((line) => JSON.parse(line))
+			.filter((line) => line.kind === "error"),
+	).toEqual([{ kind: "error", where: "app", errorName: "Error" }]);
+});
+
+test("calls with no context serve the app from one build", async () => {
+	const openDb = vi.fn(() => db);
+	const bare = createWorker({ openDb });
+
+	const [first, second] = await Promise.all([
+		bare.fetch(new Request(`${BASE}/docs`), bindings),
+		bare.fetch(new Request(`${BASE}/docs`), bindings),
+	]);
+	const after = await bare.fetch(new Request(`${BASE}/docs`), bindings);
+
+	expect(first.status).toBe(200);
+	expect(second.status).toBe(200);
+	expect(after.status).toBe(200);
+	expect(openDb).toHaveBeenCalledTimes(1);
 });
 
 test("a scheduled run drops dead users in one logged sweep", async () => {

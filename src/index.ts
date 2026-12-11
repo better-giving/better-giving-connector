@@ -15,8 +15,8 @@ const worker = createWorker({
 });
 
 export default {
-	fetch: (request: Request, env: Bindings, ctx: Context) =>
+	fetch: (request: Request, env: Bindings, ctx?: Context) =>
 		worker.fetch(request, env, ctx),
-	scheduled: (controller: Controller, env: Bindings, ctx: Context) =>
+	scheduled: (controller: Controller, env: Bindings, ctx?: Context) =>
 		worker.scheduled(controller, env, ctx),
 };
