@@ -4,8 +4,8 @@ import { createClient as createHttpClient } from "@libsql/client/http";
 export type Db = Client;
 
 // The pure-HTTP client, the only one the Worker bundle holds. A file: or
-// :memory: database is `createLocalDb` (./local.ts), which dev, the migrate
-// CLI and tests import; libSQL's native module stays out of this file.
+// :memory: database is `createLocalDb` (./local.ts); libSQL's native module
+// stays out of this file.
 export function createDb(cfg: { url: string; authToken?: string }): Db {
 	return createHttpClient({ url: cfg.url, authToken: cfg.authToken });
 }
