@@ -1640,12 +1640,12 @@ test("a full sweep batch whose deployments all hang finishes inside the cron's b
 	// what the batch left in flight runs out on its own timeout
 	await vi.advanceTimersByTimeAsync(5_000);
 	expect(swept).toEqual({ connections: 500, more: true });
-	// five at once, each through two hung deployments inside the budget
+	// five at once, each sending to two hung deployments inside the budget
 	expect(disconnectsSent().length).toBeGreaterThanOrEqual(10);
 	expect(await countRows(db, "connection")).toBe(0);
 });
 
-test("sweep keeps at most five revokes in flight at once, inside a Worker's six open connections", async () => {
+test("sweep keeps five disconnects in flight at once, never more", async () => {
 	const users = 30;
 	await seedDeadUsers(db, users);
 	for (let i = 1; i <= users; i++) {
