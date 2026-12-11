@@ -12,6 +12,7 @@ const bindings = {
 	TURSO_AUTH_TOKEN: "test-turso-token",
 };
 const controller = { cron: "17 3 * * *", scheduledTime: 0 };
+const ctx = { waitUntil: () => {} };
 
 let db: Db;
 let worker: Worker;
@@ -31,22 +32,22 @@ const loggedLines = (spy: { mock: { calls: unknown[][] } }) =>
 	spy.mock.calls.map(([line]) => String(line));
 
 test("fetch serves the app from the bindings it is handed", async () => {
-	const home = await worker.fetch(new Request(`${BASE}/docs`), bindings);
+	const home = await worker.fetch(new Request(`${BASE}/docs`), bindings, ctx);
 	const metadata = await worker.fetch(
 		new Request(`${BASE}/.well-known/oauth-protected-resource`),
 		bindings,
+		ctx,
 	);
 
 	expect(home.status).toBe(200);
 	expect(metadata.status).toBe(200);
 });
 
-test("the first request answers only once better-auth's database setup has settled", async () => {
-	// A Workers invocation that ends can cancel I/O it left running, so the
-	// setup better-auth starts at construction must not outlive the first one.
+// A database whose queries wait until `release` is called.
+function gate(base: Db) {
 	const { promise: open, resolve: release } = Promise.withResolvers<void>();
 	let held = 0;
-	const gated: Db = new Proxy(db, {
+	const gated: Db = new Proxy(base, {
 		get(target, prop) {
 			const value = Reflect.get(target, prop, target);
 			if (typeof value !== "function") return value;
@@ -58,25 +59,74 @@ test("the first request answers only once better-auth's database setup has settl
 			};
 		},
 	});
-	const cold = createWorker({ openDb: () => gated });
+	return { db: gated, release, held: () => held };
+}
+
+test("the first request answers only once better-auth's database setup has settled", async () => {
+	// The setup better-auth starts at construction must sit inside the build,
+	// the promise the first invocation hands to waitUntil.
+	const gated = gate(db);
+	const cold = createWorker({ openDb: () => gated.db });
 	let answered = false;
 
-	const home = cold.fetch(new Request(`${BASE}/docs`), bindings).finally(() => {
+	const request = new Request(`${BASE}/docs`);
+	const home = cold.fetch(request, bindings, ctx).finally(() => {
 		answered = true;
 	});
 	await new Promise((r) => setTimeout(r, 50));
 
-	expect(held).toBeGreaterThan(0);
+	expect(gated.held()).toBeGreaterThan(0);
 	expect(answered).toBe(false);
-	release();
+	gated.release();
 	expect((await home).status).toBe(200);
 });
 
+test("the call that starts the build hands it to waitUntil, and later calls start none", async () => {
+	// A client that disconnects can cancel its invocation's pending I/O;
+	// waitUntil keeps the shared build running for the calls waiting on it.
+	const gated = gate(db);
+	const openDb = vi.fn(() => gated.db);
+	const cold = createWorker({ openDb });
+	const kept: Promise<unknown>[] = [];
+	const first = {
+		waitUntil: (promise: Promise<unknown>) => {
+			kept.push(promise);
+		},
+	};
+	const later = { waitUntil: vi.fn() };
+	const pending = Symbol("pending");
+
+	const home = cold.fetch(new Request(`${BASE}/docs`), bindings, first);
+	const during = cold.fetch(new Request(`${BASE}/docs`), bindings, later);
+	expect(kept).toHaveLength(1);
+	const timeout = new Promise((r) => setTimeout(r, 50, pending));
+	expect(await Promise.race([Promise.all(kept), timeout])).toBe(pending);
+	gated.release();
+	await Promise.all(kept);
+	const after = await cold.fetch(new Request(`${BASE}/docs`), bindings, later);
+
+	expect((await home).status).toBe(200);
+	expect((await during).status).toBe(200);
+	expect(after.status).toBe(200);
+	expect(later.waitUntil).not.toHaveBeenCalled();
+	expect(openDb).toHaveBeenCalledTimes(1);
+});
+
+test("a scheduled run on a cold worker hands the build to waitUntil", async () => {
+	vi.spyOn(console, "log").mockImplementation(() => {});
+	const started = { waitUntil: vi.fn() };
+
+	await worker.scheduled(controller, bindings, started);
+
+	expect(started.waitUntil).toHaveBeenCalledTimes(1);
+});
+
 test("fetch answers 404 JSON for an unknown API path and a 404 page for a browser", async () => {
-	const json = await worker.fetch(new Request(`${BASE}/nope`), bindings);
+	const json = await worker.fetch(new Request(`${BASE}/nope`), bindings, ctx);
 	const page = await worker.fetch(
 		new Request(`${BASE}/nope`, { headers: { accept: "text/html" } }),
 		bindings,
+		ctx,
 	);
 
 	expect(json.status).toBe(404);
@@ -88,8 +138,8 @@ test("a bad environment is a 500 and a failed run, logged with the variable's na
 	const err = vi.spyOn(console, "error").mockImplementation(() => {});
 	const bad = { ...bindings, BETTER_AUTH_SECRET: "short-secret-sentinel" };
 
-	const res = await worker.fetch(new Request(`${BASE}/`), bad);
-	await expect(worker.scheduled(controller, bad)).rejects.toThrow(
+	const res = await worker.fetch(new Request(`${BASE}/`), bad, ctx);
+	await expect(worker.scheduled(controller, bad, ctx)).rejects.toThrow(
 		"sweep failed",
 	);
 
@@ -103,10 +153,11 @@ test("a bad environment is a 500 and a failed run, logged with the variable's na
 test("a file: database is refused in the Worker, logged by the variable's name", async () => {
 	const err = vi.spyOn(console, "error").mockImplementation(() => {});
 
-	const res = await worker.fetch(new Request(`${BASE}/`), {
-		...bindings,
-		TURSO_DATABASE_URL: "file:local.db",
-	});
+	const res = await worker.fetch(
+		new Request(`${BASE}/`),
+		{ ...bindings, TURSO_DATABASE_URL: "file:local.db" },
+		ctx,
+	);
 
 	expect(res.status).toBe(500);
 	const [invalid, failed, ...rest] = loggedLines(err).map((line) =>
@@ -124,7 +175,7 @@ test("scheduled sweeps once: a dead user is dropped by one logged sweep", async 
 	const out = vi.spyOn(console, "log").mockImplementation(() => {});
 	await seedDeadUsers(db, 2);
 
-	await worker.scheduled(controller, bindings);
+	await worker.scheduled(controller, bindings, ctx);
 
 	expect(loggedLines(out).map((line) => JSON.parse(line))).toEqual([
 		{ kind: "sweep", connections: 2, drafts: 0, ms: expect.any(Number) },
@@ -136,11 +187,12 @@ test("the runtime built by the first good call serves every later one, whatever 
 	const cached = createWorker({ openDb });
 	const err = vi.spyOn(console, "error").mockImplementation(() => {});
 
-	await cached.fetch(new Request(`${BASE}/docs`), bindings);
-	const later = await cached.fetch(new Request(`${BASE}/docs`), {
-		...bindings,
-		BETTER_AUTH_SECRET: "short",
-	});
+	await cached.fetch(new Request(`${BASE}/docs`), bindings, ctx);
+	const later = await cached.fetch(
+		new Request(`${BASE}/docs`),
+		{ ...bindings, BETTER_AUTH_SECRET: "short" },
+		ctx,
+	);
 
 	expect(later.status).toBe(200);
 	expect(openDb).toHaveBeenCalledTimes(1);
@@ -157,12 +209,12 @@ test("a database that will not open is a 500 and a failed run, and the next good
 		},
 	});
 
-	const res = await flaky.fetch(new Request(`${BASE}/docs`), bindings);
-	await expect(flaky.scheduled(controller, bindings)).rejects.toThrow(
+	const res = await flaky.fetch(new Request(`${BASE}/docs`), bindings, ctx);
+	await expect(flaky.scheduled(controller, bindings, ctx)).rejects.toThrow(
 		"sweep failed",
 	);
 	broken = false;
-	const healed = await flaky.fetch(new Request(`${BASE}/docs`), bindings);
+	const healed = await flaky.fetch(new Request(`${BASE}/docs`), bindings, ctx);
 
 	expect(res.status).toBe(500);
 	expect(await res.json()).toEqual({ error: "internal_error" });
@@ -175,7 +227,7 @@ test("a database that will not open is a 500 and a failed run, and the next good
 
 test("an app that throws on a built runtime is a 500 logged with where app and the error's name only", async () => {
 	const err = vi.spyOn(console, "error").mockImplementation(() => {});
-	await worker.fetch(new Request(`${BASE}/docs`), bindings);
+	await worker.fetch(new Request(`${BASE}/docs`), bindings, ctx);
 	const request = new Request(`${BASE}/docs`);
 	Object.defineProperty(request, "url", {
 		get() {
@@ -183,7 +235,7 @@ test("an app that throws on a built runtime is a 500 logged with where app and t
 		},
 	});
 
-	const res = await worker.fetch(request, bindings);
+	const res = await worker.fetch(request, bindings, ctx);
 
 	expect(res.status).toBe(500);
 	expect(await res.json()).toEqual({ error: "internal_error" });
@@ -210,7 +262,7 @@ test("the app's outbound fetch is called without the app as its receiver", async
 		"https://endow-profiles.s3.amazonaws.com/logos/a.png",
 	);
 
-	const res = await worker.fetch(new Request(`${BASE}${path}`), bindings);
+	const res = await worker.fetch(new Request(`${BASE}${path}`), bindings, ctx);
 
 	expect(res.status).toBe(200);
 	expect(receivers).toEqual([undefined]);
@@ -219,10 +271,10 @@ test("the app's outbound fetch is called without the app as its receiver", async
 test("scheduled fails the run when the sweep's database is down, and logs the sweep error", async () => {
 	vi.spyOn(console, "log").mockImplementation(() => {});
 	const err = vi.spyOn(console, "error").mockImplementation(() => {});
-	await worker.fetch(new Request(`${BASE}/`), bindings);
+	await worker.fetch(new Request(`${BASE}/`), bindings, ctx);
 	db.close();
 
-	await expect(worker.scheduled(controller, bindings)).rejects.toThrow(
+	await expect(worker.scheduled(controller, bindings, ctx)).rejects.toThrow(
 		"sweep failed",
 	);
 
@@ -240,9 +292,9 @@ test("a fetch and a scheduled run arriving together on a cold worker build the a
 	const cold = createWorker({ openDb });
 
 	const [first, second] = await Promise.all([
-		cold.fetch(new Request(`${BASE}/docs`), bindings),
-		cold.fetch(new Request(`${BASE}/docs`), bindings),
-		cold.scheduled(controller, bindings),
+		cold.fetch(new Request(`${BASE}/docs`), bindings, ctx),
+		cold.fetch(new Request(`${BASE}/docs`), bindings, ctx),
+		cold.scheduled(controller, bindings, ctx),
 	]);
 
 	expect(first.status).toBe(200);

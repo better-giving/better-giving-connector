@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { BASE } from "./harness";
 
 const controller = { cron: "17 3 * * *", scheduledTime: 0 };
+const ctx = { waitUntil: () => {} };
 const required = [
 	"PUBLIC_URL",
 	"TURSO_DATABASE_URL",
@@ -53,11 +54,13 @@ test("a first deploy with no bindings answers 500, logs every required variable 
 	const err = vi.spyOn(console, "error").mockImplementation(() => {});
 	const { entry } = await importEntry();
 
-	const res = await entry.fetch(new Request(`${BASE}/`), {});
+	const res = await entry.fetch(new Request(`${BASE}/`), {}, ctx);
 	const invalid = err.mock.calls
 		.map(([line]) => JSON.parse(String(line)))
 		.filter((line) => line.kind === "env_invalid");
-	await expect(entry.scheduled(controller, {})).rejects.toThrow("sweep failed");
+	await expect(entry.scheduled(controller, {}, ctx)).rejects.toThrow(
+		"sweep failed",
+	);
 
 	expect(res.status).toBe(500);
 	expect(await res.text()).toBe('{"error":"internal_error"}');
@@ -72,9 +75,11 @@ test("a bad value in a binding is never logged by the real entry", async () => {
 	const err = vi.spyOn(console, "error").mockImplementation(() => {});
 	const { entry } = await importEntry();
 
-	const res = await entry.fetch(new Request(`${BASE}/`), {
-		BETTER_AUTH_SECRET: "short-secret-sentinel",
-	});
+	const res = await entry.fetch(
+		new Request(`${BASE}/`),
+		{ BETTER_AUTH_SECRET: "short-secret-sentinel" },
+		ctx,
+	);
 
 	expect(res.status).toBe(500);
 	const logged = err.mock.calls.map(([line]) => String(line)).join("\n");
