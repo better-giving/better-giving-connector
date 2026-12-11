@@ -25,7 +25,7 @@ Run from the repo root. These match `.github/workflows/ci.yml`:
 Also:
 
 - Format: `pnpm format <paths>` (paths are required; the script exits if you omit them)
-- Worker dev: `pnpm exec cf dev` runs the Worker in the Workers runtime on a Vite dev server, reading `.env.local` for its bindings; the database there must be a remote `libsql:` URL. `cf dev`'s Local Explorer (`/cdn-cgi/local/explorer`) triggers the cron.
+- Worker dev: `pnpm exec cf dev` runs the Worker in the Workers runtime on a Vite dev server, reading `.env.local` for its bindings; the database there must be a remote `libsql:` URL, and `pnpm db:migrate` reads the same file, so while it names that URL a migrate runs against that remote database. `cf dev`'s Local Explorer (`/cdn-cgi/local/explorer`) triggers the cron.
 - Dev: `pnpm dev` (a Node server, not the Worker; tsx watch; it tracks the `?css` entries (`site.css`, `connect.css`) as modules, and `--include` adds `src/widgets` and `src/pages`, whose files the `?widget` and `?css` bundles pull in outside node's module graph), with `.env.local` copied from `.env.example` (`TURSO_DATABASE_URL=file:local.db`, `PUBLIC_URL=http://localhost:3000`, and throwaway 32+ character secrets)
 - Migrate: `pnpm db:migrate` against a local `file:` database
 - Live check: `pnpm test:live` runs `test/live/*.live.ts` against a real deployment (`vitest.live.config.ts`; `LIVE_ORIGIN` and `LIVE_CODE` from the environment or an ignored `.env.live`). Not part of CI.
@@ -53,7 +53,7 @@ Biome enforces the import walls:
 - `src/presets/`: the campaign theme presets, shared by `src/mcp/` and `src/widgets/`.
 - `src/format.ts`: money and date formatting in the reader's locale, shared by `src/mcp/` and `src/widgets/`.
 - `src/log.ts`: the only place `console` is allowed. Each event is a closed set of fields (`kind`, and the fields that kind names). `errorName` is `err.name`, never a message.
-- `src/index.ts` and `src/worker.ts`: the Worker entry exports `{ fetch, scheduled }`; `createWorker` reads bindings from the handler's `env` argument on first use (never `process.env` at import) and builds the app. `scheduled` runs `runSweep` (`src/cron.ts`: the 50 s sweep budget, the 30-day idle draft cleanup).
+- `src/index.ts` and `src/worker.ts`: the Worker entry exports `{ fetch, scheduled }`; `createWorker` reads bindings from the handler's `env` argument on first use (never `process.env` at import; `test/worker-entry.test.ts` checks it) and builds the app. `scheduled` runs `runSweep` (`src/cron.ts`: the 50 s sweep budget, the 30-day idle draft cleanup).
 - `src/env.ts`: the only parse of the environment (`parseEnv(source, { allowFileUrl })`: zod, fails closed, names variables, never values; the Worker passes `allowFileUrl: false`, dev and tests `true`).
 - `src/secret.ts`: `Secret` holds a deployment's connector key. Printing, interpolating, or serializing it yields `[redacted]`; only `reveal()` reads it.
 - `test/`: integration tests and the harness (`test/harness.ts`, `test/fake-deployment.ts`).

@@ -21,8 +21,10 @@ export type Worker = {
 /**
  * The Worker's two entry points. Bindings arrive as the handler's `env`
  * argument; the first call that holds good ones builds the app, which then
- * serves the rest of the isolate's life. A bad environment builds nothing: a
- * request gets a 500 and a scheduled run fails, each logging the error's name.
+ * serves the rest of the isolate's life. A bad environment builds nothing: each
+ * call logs an `env_invalid` line naming every bad variable, never a value,
+ * then a request gets a 500 and a scheduled run fails, each logging the
+ * error's name.
  */
 export function createWorker(deps: WorkerDeps): Worker {
 	const build = async (bindings: Bindings): Promise<Runtime> => {

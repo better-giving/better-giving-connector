@@ -2,8 +2,8 @@ import type { AuthFacade } from "./auth";
 import type { CampaignDrafts } from "./db";
 import { log } from "./log";
 
-// Wall clock. A Cron run may take 15 min of wall time; CPU, which I/O waits
-// don't spend, is 10 ms on Workers Free and 15 min on Paid for a daily cron.
+// Wall clock: past it a run starts no new batch, and what's left waits for the
+// next day's run. The CPU time a run may spend is set by the Workers plan.
 const SWEEP_BUDGET_MS = 50_000;
 
 /** A draft of a live campaign untouched this long is dropped. */
