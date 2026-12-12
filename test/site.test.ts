@@ -392,7 +392,7 @@ test("privacy and terms use the filled wording and the version", async () => {
 		"no sooner than 30 days after we post notice on this page,",
 	);
 	expect(privacy).toContain(
-		"We store data in the United States. Requests are handled on Cloudflare&#39;s global network, near the client, so a request may be processed outside the United States. Where EU or UK law requires it, we rely on the European Commission&#39;s Standard Contractual Clauses and the UK Addendum.",
+		"We store data in the United States. Requests are handled on Cloudflare&#39;s global network, near the client, so a request may be processed outside the United States. When personal data from the EU or UK is transferred, we rely on the European Commission&#39;s Standard Contractual Clauses and the UK Addendum.",
 	);
 	expect(flat).toContain(
 		'We will post updates on this page and change the &quot;Last updated&quot; date. For material changes, we will post a notice on this page and, where we have a contact address for your organization through your Better Giving account, notify that address, at least 30 days before the change takes effect. Earlier versions are listed in the <a href="#changelog">changelog</a> below.',
@@ -538,7 +538,13 @@ test("privacy and terms use the filled wording and the version", async () => {
 		"California residents may request to know, delete, or correct personal information and will not be discriminated against for exercising these rights. Contact support@better.giving.",
 	);
 	expect(flat).toContain(
-		"When we act as processor for a nonprofit (Section 2.2), Cloudflare, Inc. is our sub-processor for hosting; that data is held in memory only while a request runs. Nonprofits can request our data processing agreement and current sub-processor list at support@better.giving.",
+		"When we act as processor for a nonprofit (Section 2.2), Cloudflare, Inc. is our sub-processor for hosting. Tool requests and results pass through Cloudflare only while a request runs and are not logged. Nonprofits can request our data processing agreement and current sub-processor list at support@better.giving.",
+	);
+	expect(flat).toContain(
+		"Campaign photos in the Connector&#39;s views load straight from Better Giving&#39;s image storage, run by Vercel Inc. When your AI assistant&#39;s app shows a photo, your device requests it from Vercel, which receives your IP address and browser details, as any website does. The Connector itself sends no data to Vercel.",
+	);
+	expect(flat).toContain(
+		"<strong>Hosting request logs:</strong> Cloudflare, Inc. runs the Connector and records one entry for each request: the request method and full address, the request headers, the response status, and how long it took. Each entry includes your IP address, the approximate location Cloudflare works out from it (country, region, city, postal code, coordinates and time zone), your network provider, and your browser or client type and language. Cloudflare replaces the values of cookies and of sign-in, token and key headers with a placeholder. The address of a sign-in step can include a one-time code, which cannot be used again. Request and response bodies, which carry tool requests and results, are not recorded. Our application logs are stored in the same place.",
 	);
 	expect(terms).toContain(
 		"Anthropic is not a party to these Terms and is not responsible for the Connector.",
@@ -555,7 +561,7 @@ test("privacy and terms use the filled wording and the version", async () => {
 	expect(privacy).not.toContain("AngelProtocolFinance");
 	const termsFlat = terms.replace(/\s+/g, " ");
 	expect(flat).toContain(
-		"Version 1.4, effective 2026-12-12: moves hosting and request logs from Vercel Inc. to Cloudflare, Inc., names the 7-day log retention, and says a request may be handled outside the United States.",
+		"Version 1.4, effective 2026-12-12: moves hosting and request logs from Vercel Inc. to Cloudflare, Inc., names the 7-day log retention and what request logs hold, holds the encryption key as a Cloudflare Worker secret, says a request may be handled outside the United States, and says campaign photos load from Vercel.",
 	);
 	expect(flat).toContain(
 		"Version 1.3, effective 2026-10-28: deletes revoked connection keys 30 days after they&#39;re revoked.",
