@@ -44,8 +44,8 @@ export function PrivacyPage() {
 			</p>
 			<ul>
 				<li>
-					For the operator's account and connection data (Section 2.1), we are
-					the <strong>controller</strong>.
+					For the operator's account and connection data (Section 2.1, except
+					campaign drafts), we are the <strong>controller</strong>.
 				</li>
 				<li>
 					For data about a nonprofit's donors, supporters and campaigns that
@@ -54,8 +54,8 @@ export function PrivacyPage() {
 					<strong>nonprofit operator is the controller</strong> and we act only
 					as its <strong>processor / service provider</strong>, processing it
 					solely on the operator's instructions to carry out the requested
-					action. Donors who want to exercise rights over their data should
-					contact the nonprofit that holds it.
+					action. Donors, and anyone else that data is about, who want to
+					exercise rights over it should contact the nonprofit that holds it.
 				</li>
 			</ul>
 
@@ -287,12 +287,12 @@ export function PrivacyPage() {
 				to Vercel.
 			</p>
 			<p>
-				When we act as processor for a nonprofit (Section 2.2), Cloudflare, Inc.
-				is our sub-processor for hosting, and Turso / ChiselStrike is our
-				sub-processor for the campaign drafts we store. Tool requests and
-				results pass through Cloudflare only while a request runs and are not
-				logged. Nonprofits can request our data processing agreement and current
-				sub-processor list at support@better.giving.
+				When we act as processor for a nonprofit (see "Our role" in Section 1),
+				Cloudflare, Inc. is our sub-processor for hosting, and Turso /
+				ChiselStrike is our sub-processor for the campaign drafts we store. Tool
+				requests and results pass through Cloudflare only while a request runs
+				and are not logged. Nonprofits can request our data processing agreement
+				and current sub-processor list at support@better.giving.
 			</p>
 			<p>
 				We do not use analytics or telemetry. The Connector's code is{" "}
@@ -435,8 +435,8 @@ export function PrivacyPage() {
 				protection authority. We process that account and connection data to
 				provide the Connector (GDPR Article 6(1)(b)) and we process security
 				logs to protect the service (Article 6(1)(f)). Donor and campaign data
-				that passes through the Connector, including campaign drafts, is
-				controlled by the nonprofit.
+				the Connector handles, including campaign drafts, is controlled by the
+				nonprofit.
 			</p>
 
 			<h2>10. Children</h2>

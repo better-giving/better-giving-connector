@@ -37,9 +37,9 @@ export function SupportPage() {
 			<h2>Disconnect</h2>
 			<p>
 				Disconnect Better Giving in your AI assistant's connector settings. That
-				deletes the connection stored here and asks that account to revoke the
-				key. If a tool tells you to reconnect, the account refused the key or
-				moved: connect again.
+				deletes the connection stored here, including any unpublished campaign
+				drafts, and asks that account to revoke the key. If a tool tells you to
+				reconnect, the account refused the key or moved: connect again.
 			</p>
 
 			<h2>Money</h2>

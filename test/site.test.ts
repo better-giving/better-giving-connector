@@ -423,8 +423,16 @@ test("privacy and terms use the filled wording and the version", async () => {
 		"<li>To keep an unpublished edit to a live campaign until you publish or discard it.</li>",
 	);
 	expect(flat).toContain(
-		"Donor and campaign data that passes through the Connector, including campaign drafts, is controlled by the nonprofit.",
+		"Donor and campaign data the Connector handles, including campaign drafts, is controlled by the nonprofit.",
 	);
+	expect(flat).not.toContain("passes through the Connector, including");
+	expect(flat).toContain(
+		"For the operator&#39;s account and connection data (Section 2.1, except campaign drafts), we are the <strong>controller</strong>.",
+	);
+	expect(flat).toContain(
+		"Donors, and anyone else that data is about, who want to exercise rights over it should contact the nonprofit that holds it.",
+	);
+	expect(flat).not.toContain("Donors who want");
 	expect(flat).toContain(
 		"This deletes the encrypted connection key, the OAuth tokens and any campaign drafts stored here, and asks that account to revoke the key.",
 	);
@@ -562,7 +570,7 @@ test("privacy and terms use the filled wording and the version", async () => {
 		"California residents may request to know, delete, or correct personal information and will not be discriminated against for exercising these rights. Contact support@better.giving.",
 	);
 	expect(flat).toContain(
-		"When we act as processor for a nonprofit (Section 2.2), Cloudflare, Inc. is our sub-processor for hosting, and Turso / ChiselStrike is our sub-processor for the campaign drafts we store. Tool requests and results pass through Cloudflare only while a request runs and are not logged. Nonprofits can request our data processing agreement and current sub-processor list at support@better.giving.",
+		"When we act as processor for a nonprofit (see &quot;Our role&quot; in Section 1), Cloudflare, Inc. is our sub-processor for hosting, and Turso / ChiselStrike is our sub-processor for the campaign drafts we store. Tool requests and results pass through Cloudflare only while a request runs and are not logged. Nonprofits can request our data processing agreement and current sub-processor list at support@better.giving.",
 	);
 	expect(flat).toContain(
 		"Campaign photos in the Connector&#39;s views load straight from image storage run by Vercel Inc. When your AI assistant&#39;s app shows a photo, your device requests it from Vercel, which receives your IP address and browser details, as any website does. The Connector itself sends no data to Vercel.",
@@ -639,6 +647,9 @@ test("docs and support describe the connector and name the support address", asy
 		"Disconnect the connector in your AI assistant. That deletes the connection stored here, including any unpublished campaign drafts, and asks that account to revoke the key. If a",
 	);
 	expect(docsFlat).not.toContain("Better Giving&#39;s photo storage");
+	expect(support.replace(/\s+/g, " ")).toContain(
+		"Disconnect Better Giving in your AI assistant&#39;s connector settings. That deletes the connection stored here, including any unpublished campaign drafts, and asks that account to revoke the key. If a tool tells you to reconnect, the account refused the key or moved: connect again.",
+	);
 	expect(docs).toContain("Better Giving logo");
 	expect(docs).toContain('rel="icon" href="/icon.svg"');
 	expect(stripStyle(docs)).not.toMatch(/placeholder/i);
