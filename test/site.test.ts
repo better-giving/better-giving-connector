@@ -414,6 +414,21 @@ test("privacy and terms use the filled wording and the version", async () => {
 	);
 	expect(flat).toContain("<dt>Campaign drafts</dt>");
 	expect(flat).toContain(
+		"For data about a nonprofit&#39;s donors, supporters and campaigns that passes through the Connector (Section 2.2), including the campaign drafts we store (Section 2.1), the ",
+	);
+	expect(flat).toContain(
+		"as you left them. We hold drafts as processor for the nonprofit (Section 1).",
+	);
+	expect(flat).toContain(
+		"<li>To keep an unpublished edit to a live campaign until you publish or discard it.</li>",
+	);
+	expect(flat).toContain(
+		"Donor and campaign data that passes through the Connector, including campaign drafts, is controlled by the nonprofit.",
+	);
+	expect(flat).toContain(
+		"This deletes the encrypted connection key, the OAuth tokens and any campaign drafts stored here, and asks that account to revoke the key.",
+	);
+	expect(flat).toContain(
 		"An unpublished edit you make to a live campaign through your AI assistant: the campaign&#39;s settings and page content as you left them.",
 	);
 	expect(flat).toContain(
@@ -463,7 +478,7 @@ test("privacy and terms use the filled wording and the version", async () => {
 		expect.stringMatching(
 			/^A session record for each connection\..*one-way \(SHA-256\) hashes.*for \d+ seconds, and the daily sweep deletes it within a day after that\.$/,
 		),
-		"An unpublished edit you make to a live campaign through your AI assistant: the campaign's settings and page content as you left them.",
+		"An unpublished edit you make to a live campaign through your AI assistant: the campaign's settings and page content as you left them. We hold drafts as processor for the nonprofit (Section 1).",
 	]);
 	expect(recipients.map((e) => [e.term, unescaped(e.fields)])).toEqual([
 		[
@@ -616,6 +631,14 @@ test("docs and support describe the connector and name the support address", asy
 	expect(docs).toContain('href="/demo.mp4"');
 	expect(docs).toContain('src="/demo.vtt"');
 	expect(docs).toContain("moves no money");
+	const docsFlat = docs.replace(/\s+/g, " ");
+	expect(docsFlat).toContain(
+		"images only from there and from photo storage run by Vercel. They",
+	);
+	expect(docsFlat).toContain(
+		"Disconnect the connector in your AI assistant. That deletes the connection stored here, including any unpublished campaign drafts, and asks that account to revoke the key. If a",
+	);
+	expect(docsFlat).not.toContain("Better Giving&#39;s photo storage");
 	expect(docs).toContain("Better Giving logo");
 	expect(docs).toContain('rel="icon" href="/icon.svg"');
 	expect(stripStyle(docs)).not.toMatch(/placeholder/i);

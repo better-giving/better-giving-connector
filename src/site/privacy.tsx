@@ -49,7 +49,8 @@ export function PrivacyPage() {
 				</li>
 				<li>
 					For data about a nonprofit's donors, supporters and campaigns that
-					passes through the Connector (Section 2.2), the{" "}
+					passes through the Connector (Section 2.2), including the campaign
+					drafts we store (Section 2.1), the{" "}
 					<strong>nonprofit operator is the controller</strong> and we act only
 					as its <strong>processor / service provider</strong>, processing it
 					solely on the operator's instructions to carry out the requested
@@ -140,7 +141,8 @@ export function PrivacyPage() {
 					<dd>
 						<span class="ds-facts-key">Examples</span> An unpublished edit you
 						make to a live campaign through your AI assistant: the campaign's
-						settings and page content as you left them.
+						settings and page content as you left them. We hold drafts as
+						processor for the nonprofit (Section 1).
 					</dd>
 					<dd>
 						<span class="ds-facts-key">Source</span> You, through your AI
@@ -206,6 +208,10 @@ export function PrivacyPage() {
 				<li>
 					To relay your requests to your Better Giving site and return the
 					results.
+				</li>
+				<li>
+					To keep an unpublished edit to a live campaign until you publish or
+					discard it.
 				</li>
 				<li>To detect abuse and diagnose errors (logs).</li>
 			</ul>
@@ -376,9 +382,9 @@ export function PrivacyPage() {
 			<ul>
 				<li>
 					<strong>Disconnect</strong> the Connector in your AI assistant, or
-					revoke its refresh token. This deletes the encrypted connection key
-					and the OAuth tokens stored here, and asks that account to revoke the
-					key.
+					revoke its refresh token. This deletes the encrypted connection key,
+					the OAuth tokens and any campaign drafts stored here, and asks that
+					account to revoke the key.
 				</li>
 				<li>
 					<strong>Read-only access</strong>: an AI assistant can ask for
@@ -428,8 +434,9 @@ export function PrivacyPage() {
 				support@better.giving. You can also complain to your local data
 				protection authority. We process that account and connection data to
 				provide the Connector (GDPR Article 6(1)(b)) and we process security
-				logs to protect the service (Article 6(1)(f)). Donor data that passes
-				through the Connector is controlled by the nonprofit.
+				logs to protect the service (Article 6(1)(f)). Donor and campaign data
+				that passes through the Connector, including campaign drafts, is
+				controlled by the nonprofit.
 			</p>
 
 			<h2>10. Children</h2>
