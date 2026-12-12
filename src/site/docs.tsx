@@ -392,9 +392,9 @@ export function DocsPage() {
 				campaign, your campaigns with progress, a campaign's results, an editor
 				with a live preview of the donor page, and a photo card. The cards are
 				served from <code>https://app.connect.better.giving</code> and load
-				images only from there and from Better Giving's photo storage. They
-				reach your account only through the tools above, and publishing or
-				ending a campaign from a card asks you to confirm first.
+				images only from there and from photo storage run by Vercel. They reach
+				your account only through the tools above, and publishing or ending a
+				campaign from a card asks you to confirm first.
 			</p>
 			<p>
 				Where your AI assistant lets a card save files, a campaign's results
@@ -458,9 +458,9 @@ export function DocsPage() {
 			<h2>Disconnect</h2>
 			<p>
 				Disconnect the connector in your AI assistant. That deletes the
-				connection stored here and asks that account to revoke the key. If a
-				tool says the account has moved or no longer accepts the connection,
-				connect again.
+				connection stored here, including any unpublished campaign drafts, and
+				asks that account to revoke the key. If a tool says the account has
+				moved or no longer accepts the connection, connect again.
 			</p>
 
 			<h2>More</h2>
