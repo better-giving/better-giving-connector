@@ -90,8 +90,8 @@ export function PrivacyPage() {
 					<dd>
 						<span class="ds-facts-key">Examples</span> Credential that lets the
 						Connector act on your site. Encrypted at rest with AES-256-GCM,
-						under a key held in our hosting provider's production environment,
-						separate from the database.
+						under a key held as an encrypted secret on the Cloudflare Worker
+						that runs the Connector, separate from the database.
 					</dd>
 					<dd>
 						<span class="ds-facts-key">Source</span> Your Better Giving site
@@ -159,13 +159,15 @@ export function PrivacyPage() {
 					arguments, tool results, tokens, or keys.
 				</li>
 				<li>
-					<strong>Hosting request logs:</strong> Our hosting provider keeps
-					request logs, including the request path, the approximate region from
-					your IP address, and your browser or client type.
+					<strong>Hosting request logs:</strong> Cloudflare, Inc. runs the
+					Connector and records one entry for each request: the request method
+					and address, the response, how long it took, and request details such
+					as the approximate region from your IP address and your browser or
+					client type. Our application logs are recorded with them.
 				</li>
 				<li>
-					Logs are kept for a limited period set by our hosting provider, then
-					deleted. We don't send these logs to any other service.
+					Cloudflare keeps these logs for up to 7 days, then deletes them. We
+					don't send these logs to any other service.
 				</li>
 			</ul>
 
@@ -205,12 +207,14 @@ export function PrivacyPage() {
 			<h2>4. Who receives it (recipients)</h2>
 			<dl class="ds-facts">
 				<div>
-					<dt>Vercel Inc.</dt>
+					<dt>Cloudflare, Inc.</dt>
 					<dd>
-						<span class="ds-facts-key">Role</span> Hosting and request logs
+						<span class="ds-facts-key">Role</span> Hosting, request logs, and
+						DNS
 					</dd>
 					<dd>
-						<span class="ds-facts-key">Location</span> United States (iad1)
+						<span class="ds-facts-key">Location</span> Cloudflare's global
+						network; a request is handled near the client
 					</dd>
 				</div>
 				<div>
@@ -221,16 +225,6 @@ export function PrivacyPage() {
 					<dd>
 						<span class="ds-facts-key">Location</span> AWS us-east-1, United
 						States
-					</dd>
-				</div>
-				<div>
-					<dt>Cloudflare</dt>
-					<dd>
-						<span class="ds-facts-key">Role</span> DNS only (no access to
-						Connector data)
-					</dd>
-					<dd>
-						<span class="ds-facts-key">Location</span> No Connector data
 					</dd>
 				</div>
 				<div>
@@ -259,9 +253,9 @@ export function PrivacyPage() {
 				It also receives tool requests, and disconnect and revoke calls.
 			</p>
 			<p>
-				When we act as processor for a nonprofit (Section 2.2), Vercel Inc. is
-				our sub-processor for hosting; that data is held in memory only while a
-				request runs. Nonprofits can request our data processing agreement and
+				When we act as processor for a nonprofit (Section 2.2), Cloudflare, Inc.
+				is our sub-processor for hosting; that data is held in memory only while
+				a request runs. Nonprofits can request our data processing agreement and
 				current sub-processor list at support@better.giving.
 			</p>
 			<p>
@@ -337,9 +331,9 @@ export function PrivacyPage() {
 					is more than 1 hour old.
 				</li>
 				<li>
-					<strong>Logs:</strong> logs are kept for a limited period set by our
-					hosting provider, then deleted. We don't send these logs to any other
-					service.
+					<strong>Logs:</strong> Cloudflare keeps the hosting request logs, and
+					the application logs recorded with them, for up to 7 days, then
+					deletes them. We don't send these logs to any other service.
 				</li>
 			</ul>
 
@@ -375,17 +369,18 @@ export function PrivacyPage() {
 			<h2>7. Security</h2>
 			<p>
 				Connection keys are encrypted at rest with AES-256-GCM, under a key held
-				in our hosting provider's production environment, separate from the
-				database. Traffic uses HTTPS. Logs do not include keys or request
-				content. No system is perfectly secure. Report vulnerabilities to
-				security@better.giving.
+				as an encrypted secret on the Cloudflare Worker that runs the Connector,
+				separate from the database. Traffic uses HTTPS. Our application logs do
+				not include keys, tool arguments, or tool results. No system is
+				perfectly secure. Report vulnerabilities to security@better.giving.
 			</p>
 
 			<h2>8. International transfers</h2>
 			<p>
-				We process data in the United States. Where EU or UK law requires it, we
-				rely on the European Commission's Standard Contractual Clauses and the
-				UK Addendum.
+				We store data in the United States. Requests are handled on Cloudflare's
+				global network, near the client, so a request may be processed outside
+				the United States. Where EU or UK law requires it, we rely on the
+				European Commission's Standard Contractual Clauses and the UK Addendum.
 			</p>
 
 			<h2>9. GDPR</h2>
@@ -427,8 +422,13 @@ export function PrivacyPage() {
 			<ul>
 				<li>
 					Version {PRIVACY_VERSION.version}, effective{" "}
-					{PRIVACY_VERSION.effective}: deletes revoked connection keys 30 days
-					after they're revoked.
+					{PRIVACY_VERSION.effective}: moves hosting and request logs from
+					Vercel Inc. to Cloudflare, Inc., names the 7-day log retention, and
+					says a request may be handled outside the United States.
+				</li>
+				<li>
+					Version 1.3, effective 2026-10-28: deletes revoked connection keys 30
+					days after they're revoked.
 				</li>
 				<li>
 					Version 1.2, effective 2026-10-28: new connections always go through
