@@ -71,6 +71,8 @@ export type LogEvent =
 	| { kind: "output_invalid"; tool: LoggedTool }
 	| { kind: "connect"; step: ConnectStep; outcome: ConnectOutcome }
 	| { kind: "sweep"; connections: number; drafts: number; ms: number }
+	// `problems` is parseEnv's message: each bad variable and why, never a value
+	| { kind: "env_invalid"; problems: string }
 	| {
 			kind: "error";
 			where: "mcp" | "connect" | "auth" | "app" | "sweep" | "disconnect";
@@ -97,6 +99,11 @@ export function log(event: LogEvent): void {
 		case "sweep": {
 			const { kind, connections, drafts, ms } = event;
 			console.log(JSON.stringify({ kind, connections, drafts, ms }));
+			return;
+		}
+		case "env_invalid": {
+			const { kind, problems } = event;
+			console.error(JSON.stringify({ kind, problems }));
 			return;
 		}
 		case "error": {

@@ -111,8 +111,15 @@ export interface AuthFacade {
 }
 
 const SWEEP_BATCH = 500;
-const SWEEP_REVOKES_AT_ONCE = 50;
-// two waves of DISCONNECT_TIMEOUT_MS (src/deployment/index.ts)
+// A Worker invocation has at most six connections waiting for response headers
+// and queues the rest with the client's timeout already running, so a queued
+// revoke can abort unsent. Each worker waits on one at a time (the row read,
+// then the disconnect); the sixth stays free for the row deletes that run
+// while stragglers still hang.
+const SWEEP_REVOKES_AT_ONCE = 5;
+// two waves of DISCONNECT_TIMEOUT_MS (src/deployment/index.ts): with every
+// deployment hung, each worker still sends two, the second running out as
+// the budget ends
 const SWEEP_REVOKE_BUDGET_MS = 10_000;
 const HOUR = 60 * 60 * 1000;
 
@@ -231,6 +238,9 @@ export function buildAuth(
 		// chat app signs in again. An access token already issued lasts out its hour.
 		session: { expiresIn: SESSION_EXPIRES_IN },
 		rateLimit: { enabled: true, storage: "database" },
+		// the Worker's edge sets this one; x-forwarded-for, the default, keeps
+		// whatever the client sent
+		advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
 		plugins: [
 			provider,
 			clientMetadataDocuments,
@@ -346,9 +356,13 @@ export function createAuth(deps: AuthDeps): AuthFacade {
 		}
 	}
 
-	// Side by side, and none started past the budget, so a batch of hung
-	// deployments can't outrun the cron's SWEEP_BUDGET_MS (src/cron.ts); one
-	// still in flight then runs out on the client's own timeout.
+	// Side by side, and no worker takes a new user past the budget, so a batch
+	// of hung deployments can't outrun the cron's SWEEP_BUDGET_MS (src/cron.ts).
+	// A user whose row read is in flight when the budget ends still has its
+	// disconnect sent, after the budget. A disconnect still in flight when the
+	// budget ends runs out on the client's own timeout, or on Workers is
+	// cancelled, unlogged, if the scheduled run ends first; either way that
+	// deployment isn't told and the drop goes on.
 	async function revokeKeys(userIds: readonly string[]) {
 		const queue = [...userIds];
 		let expired = false;

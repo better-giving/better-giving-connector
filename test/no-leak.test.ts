@@ -9,7 +9,7 @@ import {
 	test,
 	vi,
 } from "vitest";
-import { createApp } from "../src/app";
+import { createApp, createRuntime } from "../src/app";
 import { ACTIONS } from "../src/mcp/actions";
 import { LOCAL_TOOLS } from "../src/mcp/local";
 import {
@@ -32,7 +32,7 @@ import {
 import type { Call } from "./oauth";
 import { connectFlow, shown } from "./operator";
 import { PLATFORM_HELLO } from "./platform-hello";
-import { advance, failingDb, freshDb, MINUTE, StoreDown } from "./support";
+import { advance, DAY, failingDb, freshDb, MINUTE, StoreDown } from "./support";
 
 // The whole service, driven the way operators and chat apps drive it, with a
 // sentinel in everything that must stay out of a log line, an error or a
@@ -73,7 +73,6 @@ const HIDDEN = plant("hidden-answer", "leak-hidden-answer-c3a8", false);
 const ROTATED_SECRET = "another-connection-key-secret-bbbbbbbb";
 plant("env:BETTER_AUTH_SECRET", env.BETTER_AUTH_SECRET, false);
 plant("env:CONNECTION_KEY_SECRET", env.CONNECTION_KEY_SECRET, false);
-plant("env:CRON_SECRET", env.CRON_SECRET, false);
 plant("env:rotated-secret", ROTATED_SECRET, false);
 
 const b64url = (text: string) => Buffer.from(text).toString("base64url");
@@ -258,13 +257,13 @@ async function startWorld(platform = false) {
 			return res;
 		};
 
-	const app = createApp({
+	const runtime = createRuntime({
 		env,
 		db: flaky.db,
 		fetch: net,
 		platformOrigin: dep.origin,
 	});
-	const call = serve(app);
+	const call = serve(runtime.app);
 	await warmUp(call);
 	const flow = connectFlow(call, dep, BASE);
 
@@ -280,6 +279,7 @@ async function startWorld(platform = false) {
 		dep,
 		logoHost,
 		call,
+		sweep: runtime.sweep,
 		flow,
 		sendAs,
 		/** What a chat app opens with, answered with the instructions. */
@@ -1476,30 +1476,25 @@ describe.each(MCP_VERSIONS)("over MCP %s", (v) => {
 		expectCleanScenario();
 	});
 
-	test("the cron sweep refuses a wrong or missing bearer and answers the right one, none of it showing the secret", async () => {
+	test("the scheduled sweep answers with counts and logs by error name, none of it showing a secret", async () => {
 		await world.signIn();
-		const sweep = (authorization?: string) =>
-			world.call(
-				new Request(`${BASE}/cron/sweep`, {
-					headers: authorization ? { authorization } : {},
-				}),
-			);
 
-		const refused = [
-			await sweep(),
-			await sweep(
-				`Bearer ${plant("bearer:wrong-cron", "leak-wrong-cron-1b9d", false)}`,
-			),
-			await sweep(`Bearer ${env.BETTER_AUTH_SECRET}`),
-		];
-		const accepted = await sweep(`Bearer ${env.CRON_SECRET}`);
+		const swept = await world.sweep();
 		world.failOn(/SELECT/i, new StoreDown(`sweep ${HIDDEN}`));
-		const broken = await sweep(`Bearer ${env.CRON_SECRET}`);
+		const broken = await world.sweep();
 
-		expect(refused.map((r) => r.status)).toEqual([401, 401, 401]);
-		expect(accepted.status).toBe(200);
-		expect(await accepted.json()).toEqual({ connections: 0, drafts: 0 });
-		expect(broken.status).toBe(500);
+		expect(swept).toEqual({ connections: 0, drafts: 0, failed: false });
+		expect(broken.failed).toBe(true);
+		expectCleanScenario();
+	});
+
+	test("the scheduled sweep dropping a connection whose refresh token expired logs and answers nothing of its tokens or keys", async () => {
+		await world.signIn();
+		advance(91 * DAY);
+
+		const swept = await world.sweep();
+
+		expect(swept).toEqual({ connections: 1, drafts: 0, failed: false });
 		expectCleanScenario();
 	});
 

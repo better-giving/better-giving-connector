@@ -1,9 +1,11 @@
 import { serve } from "@hono/node-server";
 import { createApp } from "./app";
-import { createDb } from "./db";
+import { createLocalDb } from "./db/local";
 import { migrate } from "./db/migrate";
 import { PLATFORM_ORIGIN } from "./deployment/origin";
-import { env } from "./env";
+import { parseEnv } from "./env";
+
+const env = parseEnv(process.env, { allowFileUrl: true });
 
 // Migrates on every start, so it refuses anything but a local file database.
 if (!env.TURSO_DATABASE_URL.startsWith("file:")) {
@@ -16,7 +18,7 @@ if (!port) {
 	);
 }
 
-const db = createDb({ url: env.TURSO_DATABASE_URL });
+const db = createLocalDb({ url: env.TURSO_DATABASE_URL });
 await migrate(db);
 serve({
 	fetch: createApp({ env, db, fetch, platformOrigin: PLATFORM_ORIGIN }).fetch,

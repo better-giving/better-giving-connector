@@ -1,17 +1,14 @@
-import { afterAll, expect, test, vi } from "vitest";
-import { parseEnv } from "./env";
+import { expect, test } from "vitest";
+import { type ParseOptions, parseEnv as parse } from "./env";
 
-// env.ts parses process.env at import, so the import above needs a valid one
-vi.hoisted(() => {
-	vi.stubEnv("PUBLIC_URL", "http://localhost:3000");
-	vi.stubEnv("TURSO_DATABASE_URL", "file:test.db");
-	vi.stubEnv("BETTER_AUTH_SECRET", "x".repeat(32));
-	vi.stubEnv("CONNECTION_KEY_SECRET", "y".repeat(32));
-	vi.stubEnv("CRON_SECRET", "z".repeat(32));
-});
-afterAll(() => {
-	vi.unstubAllEnvs();
-});
+const local = { allowFileUrl: true };
+const worker = { allowFileUrl: false };
+
+// the Worker's rules unless a test names others
+const parseEnv = (
+	source: Record<string, string | undefined>,
+	options: ParseOptions = worker,
+) => parse(source, options);
 
 const valid = {
 	PUBLIC_URL: "https://app.connect.better.giving",
@@ -19,7 +16,6 @@ const valid = {
 	TURSO_AUTH_TOKEN: "sentinel-token-0123456789",
 	BETTER_AUTH_SECRET: "sentinel-auth-secret-0123456789abcdef",
 	CONNECTION_KEY_SECRET: "sentinel-key-secret-0123456789abcdef",
-	CRON_SECRET: "sentinel-cron-secret-0123456789abcdef",
 };
 
 function messageOf(run: () => unknown): string {
@@ -57,18 +53,17 @@ test("OPENAI_APPS_CHALLENGE is optional, and empty counts as unset without echoi
 	expect(message).not.toContain(token);
 });
 
-test.each([
-	"BETTER_AUTH_SECRET",
-	"CONNECTION_KEY_SECRET",
-	"CRON_SECRET",
-] as const)("a missing %s names the variable and echoes no value", (name) => {
-	const message = messageOf(() => parseEnv({ ...valid, [name]: undefined }));
+test.each(["BETTER_AUTH_SECRET", "CONNECTION_KEY_SECRET"] as const)(
+	"a missing %s names the variable and echoes no value",
+	(name) => {
+		const message = messageOf(() => parseEnv({ ...valid, [name]: undefined }));
 
-	expect(message).toContain(name);
-	for (const value of Object.values(valid)) {
-		expect(message).not.toContain(value);
-	}
-});
+		expect(message).toContain(name);
+		for (const value of Object.values(valid)) {
+			expect(message).not.toContain(value);
+		}
+	},
+);
 
 test("an empty string counts as unset", () => {
 	expect(() => parseEnv({ ...valid, BETTER_AUTH_SECRET: "" })).toThrow(
@@ -103,37 +98,38 @@ test("PUBLIC_URL is an https origin, or http only on localhost", () => {
 
 test("a remote database without a token is refused alongside other problems", () => {
 	const message = messageOf(() =>
-		parseEnv({ ...valid, TURSO_AUTH_TOKEN: undefined, CRON_SECRET: undefined }),
+		parseEnv({
+			...valid,
+			TURSO_AUTH_TOKEN: undefined,
+			BETTER_AUTH_SECRET: undefined,
+		}),
 	);
 
 	expect(message).toMatch(/^TURSO_AUTH_TOKEN: /m);
-	expect(message).toMatch(/^CRON_SECRET: /m);
+	expect(message).toMatch(/^BETTER_AUTH_SECRET: /m);
 	for (const value of Object.values(valid)) {
 		expect(message).not.toContain(value);
 	}
 });
 
-test("a file: database needs no token off Vercel", () => {
-	const local = { ...valid, TURSO_DATABASE_URL: "file:local.db" };
+test("a file: database needs no token when file URLs are allowed", () => {
+	const file = { ...valid, TURSO_DATABASE_URL: "file:local.db" };
 
 	expect(
-		parseEnv({ ...local, TURSO_AUTH_TOKEN: undefined }).TURSO_AUTH_TOKEN,
+		parseEnv({ ...file, TURSO_AUTH_TOKEN: undefined }, local).TURSO_AUTH_TOKEN,
 	).toBeUndefined();
-	expect(parseEnv({ ...local, VERCEL: "" }).TURSO_DATABASE_URL).toBe(
-		"file:local.db",
-	);
+	expect(parseEnv(file, local).TURSO_DATABASE_URL).toBe("file:local.db");
 });
 
-test("a file: database is refused on Vercel without echoing it", () => {
+test("a file: database is refused in the Worker without echoing it", () => {
 	const message = messageOf(() =>
-		parseEnv({
-			...valid,
-			TURSO_DATABASE_URL: "file:sentinel-local.db",
-			VERCEL: "1",
-		}),
+		parseEnv(
+			{ ...valid, TURSO_DATABASE_URL: "file:sentinel-local.db" },
+			worker,
+		),
 	);
 
-	expect(message).toMatch(/^TURSO_DATABASE_URL: .*VERCEL/m);
+	expect(message).toMatch(/^TURSO_DATABASE_URL: .*Worker/m);
 	expect(message).not.toContain("sentinel");
-	expect(parseEnv({ ...valid, VERCEL: "1" })).toStrictEqual(valid);
+	expect(parseEnv(valid, worker)).toStrictEqual(valid);
 });

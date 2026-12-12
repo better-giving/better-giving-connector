@@ -994,13 +994,13 @@ async function signedSessionCookie(token: string): Promise<string> {
 }
 
 test("registration stores one bucket per address, and one bucket per IPv6 /64", async () => {
-	const register = (forwarded: string) =>
+	const register = (address: string) =>
 		call(
 			new Request(ep.registration, {
 				method: "POST",
 				headers: {
 					"content-type": "application/json",
-					"x-forwarded-for": forwarded,
+					"cf-connecting-ip": address,
 				},
 				body: JSON.stringify({
 					redirect_uris: [REDIRECT_URI],
@@ -1028,6 +1028,31 @@ test("registration stores one bucket per address, and one bucket per IPv6 /64", 
 	expect(stored.get(bucket("2001:0db8:0001:0003:0000:0000:0000:0000"))).toBe(1);
 });
 
+test("registration counts the address Cloudflare saw, not one the client forwarded", async () => {
+	const res = await call(
+		new Request(ep.registration, {
+			method: "POST",
+			headers: {
+				"content-type": "application/json",
+				"cf-connecting-ip": "203.0.113.7",
+				"x-forwarded-for": "198.51.100.9",
+			},
+			body: JSON.stringify({
+				redirect_uris: [REDIRECT_URI],
+				token_endpoint_auth_method: "none",
+			}),
+		}),
+	);
+	expect(res.status).toBeLessThan(300);
+
+	const { rows } = await db.execute(
+		`SELECT "key" FROM "rateLimit" WHERE "key" LIKE '%|/oauth2/register'`,
+	);
+	expect(rows.map((row) => String(row.key))).toEqual([
+		"203.0.113.7|/oauth2/register",
+	]);
+});
+
 test("open registration answers 429 past sixty a minute from one address", async () => {
 	const register = () =>
 		call(
@@ -1035,7 +1060,7 @@ test("open registration answers 429 past sixty a minute from one address", async
 				method: "POST",
 				headers: {
 					"content-type": "application/json",
-					"x-forwarded-for": "203.0.113.7",
+					"cf-connecting-ip": "203.0.113.7",
 				},
 				body: JSON.stringify({
 					redirect_uris: [REDIRECT_URI],
@@ -1615,8 +1640,40 @@ test("a full sweep batch whose deployments all hang finishes inside the cron's b
 	// what the batch left in flight runs out on its own timeout
 	await vi.advanceTimersByTimeAsync(5_000);
 	expect(swept).toEqual({ connections: 500, more: true });
-	expect(disconnectsSent().length).toBeGreaterThanOrEqual(50);
+	// five at once, each sending to two hung deployments inside the budget
+	expect(disconnectsSent().length).toBeGreaterThanOrEqual(10);
 	expect(await countRows(db, "connection")).toBe(0);
+});
+
+test("sweep keeps five disconnects in flight at once, never more", async () => {
+	const users = 30;
+	await seedDeadUsers(db, users);
+	for (let i = 1; i <= users; i++) {
+		await store.insert({
+			userId: `u${i}`,
+			origin: ORIGIN,
+			orgName: "Example Org",
+			actions: null,
+			key: new Secret(`${KEY}_${i}`),
+		});
+	}
+	let inFlight = 0;
+	let peak = 0;
+	deployment.intercept(async (req) => {
+		if (new URL(req.url).pathname !== DISCONNECT_PATH) return undefined;
+		inFlight++;
+		peak = Math.max(peak, inFlight);
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		inFlight--;
+		return undefined;
+	});
+	captureConsole();
+
+	const swept = await auth.sweep();
+
+	expect(swept.connections).toBe(users);
+	expect(disconnectsSent()).toHaveLength(users);
+	expect(peak).toBe(5);
 });
 
 // --- a chat app revoking its tokens ------------------------------------------------

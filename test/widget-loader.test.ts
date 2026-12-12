@@ -66,7 +66,7 @@ describe("?widget import through scripts/widget-hook.mjs", () => {
 			{ cwd: root, encoding: "utf8" },
 		);
 
-	it("resolves a relative specifier to the same document as the vitest plugin", () => {
+	it("resolves a relative specifier to the same document as the Vite plugin", () => {
 		const run = importWidget("./test/fixtures/widget/entry.tsx?widget");
 		expect(run.stderr).toBe("");
 		expect(run.status).toBe(0);

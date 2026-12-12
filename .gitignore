@@ -1,6 +1,12 @@
 node_modules/
 .env*
 !.env.example
+# cf dev's secrets file, and its per-mode variants
+.dev.vars*
+# `cf workers check` writes it at the repo root
+worker-startup.cpuprofile
+.cloudflare/
+# a checkout linked to the Vercel project before the move to Workers still holds its link
 .vercel/
 .claude/settings.local.json
 .claude/agent-memory-local/

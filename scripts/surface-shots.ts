@@ -16,7 +16,7 @@ import "./binary-register.mjs";
 
 // after the loader hooks register: the app imports its fonts, images and widgets
 const { createApp } = await import("../src/app");
-const { createDb } = await import("../src/db");
+const { createLocalDb } = await import("../src/db/local");
 const { migrate } = await import("../src/db/migrate");
 const { fakeDeployment } = await import("../test/fake-deployment");
 const { BASE, env, warmUp } = await import("../test/harness");
@@ -26,7 +26,7 @@ const { authorization, discover, openAuthorization, registerClient } =
 const OUT = process.argv[2] ?? "docs/surface-screenshots/after";
 const WIDTHS = [1440, 375];
 
-const db = createDb({ url: ":memory:" });
+const db = createLocalDb({ url: ":memory:" });
 await migrate(db);
 const deployment = fakeDeployment({ name: "Hope Shelter" });
 // The Better Giving site answers nothing, so /connect lands on its
