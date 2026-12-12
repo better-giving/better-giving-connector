@@ -345,9 +345,9 @@ test("privacy and terms use the filled wording and the version", async () => {
 	const support = await (await get("/support")).text();
 	const both = privacy + terms + support;
 
-	expect(privacy).toContain("Version 1.4");
-	expect(privacy).toContain("Effective date: 2026-12-12");
-	expect(privacy).toContain("Last updated: 2026-12-12");
+	expect(privacy).toContain("Version 1.5");
+	expect(privacy).toContain("Effective date: 2026-12-13");
+	expect(privacy).toContain("Last updated: 2026-12-13");
 	expect(terms).toContain("Version 1.1");
 	expect(terms).toContain("Effective date: 2026-10-28");
 	expect(both).not.toContain("[EFFECTIVE DATE]");
@@ -410,7 +410,14 @@ test("privacy and terms use the filled wording and the version", async () => {
 	expect(privacy).toContain("support@better.giving");
 	expect(privacy).toContain("security@better.giving");
 	expect(flat).toContain(
-		"Tool requests and results are held in memory only while a request runs. They are not written to our database or logs.",
+		"Tool requests and results are held in memory only while a request runs and are not written to our logs. The one part we store is an unpublished edit to a live campaign, kept as a campaign draft (Section 2.1).",
+	);
+	expect(flat).toContain("<dt>Campaign drafts</dt>");
+	expect(flat).toContain(
+		"An unpublished edit you make to a live campaign through your AI assistant: the campaign&#39;s settings and page content as you left them.",
+	);
+	expect(flat).toContain(
+		"<strong>Campaign drafts</strong> are deleted when you publish or discard the edit, when the connection ends, or by the daily sweep once a draft has gone 30 days without a change.",
 	);
 	expect(flat).toContain(
 		"Better Giving revokes a connection key after 90 days without use. Revoked keys can no longer be used and are deleted 30 days after they&#39;re revoked.",
@@ -437,6 +444,7 @@ test("privacy and terms use the filled wording and the version", async () => {
 		"OAuth client records": "Your AI assistant",
 		"Rate-limit counters": "The request",
 		"Sessions and tokens": "Generated when you connect",
+		"Campaign drafts": "You, through your AI assistant",
 	};
 	expect(stored.map((e) => e.term)).toEqual(Object.keys(storedSources));
 	for (const entry of stored) {
@@ -455,6 +463,7 @@ test("privacy and terms use the filled wording and the version", async () => {
 		expect.stringMatching(
 			/^A session record for each connection\..*one-way \(SHA-256\) hashes.*for \d+ seconds, and the daily sweep deletes it within a day after that\.$/,
 		),
+		"An unpublished edit you make to a live campaign through your AI assistant: the campaign's settings and page content as you left them.",
 	]);
 	expect(recipients.map((e) => [e.term, unescaped(e.fields)])).toEqual([
 		[
@@ -538,10 +547,10 @@ test("privacy and terms use the filled wording and the version", async () => {
 		"California residents may request to know, delete, or correct personal information and will not be discriminated against for exercising these rights. Contact support@better.giving.",
 	);
 	expect(flat).toContain(
-		"When we act as processor for a nonprofit (Section 2.2), Cloudflare, Inc. is our sub-processor for hosting. Tool requests and results pass through Cloudflare only while a request runs and are not logged. Nonprofits can request our data processing agreement and current sub-processor list at support@better.giving.",
+		"When we act as processor for a nonprofit (Section 2.2), Cloudflare, Inc. is our sub-processor for hosting, and Turso / ChiselStrike is our sub-processor for the campaign drafts we store. Tool requests and results pass through Cloudflare only while a request runs and are not logged. Nonprofits can request our data processing agreement and current sub-processor list at support@better.giving.",
 	);
 	expect(flat).toContain(
-		"Campaign photos in the Connector&#39;s views load straight from Better Giving&#39;s image storage, run by Vercel Inc. When your AI assistant&#39;s app shows a photo, your device requests it from Vercel, which receives your IP address and browser details, as any website does. The Connector itself sends no data to Vercel.",
+		"Campaign photos in the Connector&#39;s views load straight from image storage run by Vercel Inc. When your AI assistant&#39;s app shows a photo, your device requests it from Vercel, which receives your IP address and browser details, as any website does. The Connector itself sends no data to Vercel.",
 	);
 	expect(flat).toContain(
 		"<strong>Hosting request logs:</strong> Cloudflare, Inc. runs the Connector and records one entry for each request: the request method and full address, the request headers, the response status, and how long it took. Each entry includes your IP address, the approximate location Cloudflare works out from it (country, region, city, postal code, coordinates and time zone), your network provider, and your browser or client type and language. Cloudflare replaces the values of cookies and of sign-in, token and key headers with a placeholder. The address of a sign-in step can include a one-time code, which cannot be used again. Request and response bodies, which carry tool requests and results, are not recorded. Our application logs are stored in the same place.",
@@ -560,6 +569,9 @@ test("privacy and terms use the filled wording and the version", async () => {
 	expect(terms).not.toContain("AngelProtocolFinance");
 	expect(privacy).not.toContain("AngelProtocolFinance");
 	const termsFlat = terms.replace(/\s+/g, " ");
+	expect(flat).toContain(
+		"Version 1.5, effective 2026-12-13: lists campaign drafts, the unpublished campaign edits we store, and when they are deleted.",
+	);
 	expect(flat).toContain(
 		"Version 1.4, effective 2026-12-12: moves hosting and request logs from Vercel Inc. to Cloudflare, Inc., names the 7-day log retention and what request logs hold, holds the encryption key as a Cloudflare Worker secret, says a request may be handled outside the United States, and says campaign photos load from Vercel.",
 	);

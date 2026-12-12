@@ -135,6 +135,18 @@ export function PrivacyPage() {
 						<span class="ds-facts-key">Source</span> Generated when you connect
 					</dd>
 				</div>
+				<div>
+					<dt>Campaign drafts</dt>
+					<dd>
+						<span class="ds-facts-key">Examples</span> An unpublished edit you
+						make to a live campaign through your AI assistant: the campaign's
+						settings and page content as you left them.
+					</dd>
+					<dd>
+						<span class="ds-facts-key">Source</span> You, through your AI
+						assistant
+					</dd>
+				</div>
 			</dl>
 
 			<h3>2.2 Data relayed to your site</h3>
@@ -146,7 +158,9 @@ export function PrivacyPage() {
 				relays this data to complete the request. When your AI assistant lists
 				your nonprofits, the names and ids of the nonprofits you are an admin of
 				travel the same way. Tool requests and results are held in memory only
-				while a request runs. They are not written to our database or logs.
+				while a request runs and are not written to our logs. The one part we
+				store is an unpublished edit to a live campaign, kept as a campaign
+				draft (Section 2.1).
 			</p>
 
 			<h3>2.3 Logs</h3>
@@ -260,18 +274,19 @@ export function PrivacyPage() {
 				It also receives tool requests, and disconnect and revoke calls.
 			</p>
 			<p>
-				Campaign photos in the Connector's views load straight from Better
-				Giving's image storage, run by Vercel Inc. When your AI assistant's app
-				shows a photo, your device requests it from Vercel, which receives your
-				IP address and browser details, as any website does. The Connector
-				itself sends no data to Vercel.
+				Campaign photos in the Connector's views load straight from image
+				storage run by Vercel Inc. When your AI assistant's app shows a photo,
+				your device requests it from Vercel, which receives your IP address and
+				browser details, as any website does. The Connector itself sends no data
+				to Vercel.
 			</p>
 			<p>
 				When we act as processor for a nonprofit (Section 2.2), Cloudflare, Inc.
-				is our sub-processor for hosting. Tool requests and results pass through
-				Cloudflare only while a request runs and are not logged. Nonprofits can
-				request our data processing agreement and current sub-processor list at
-				support@better.giving.
+				is our sub-processor for hosting, and Turso / ChiselStrike is our
+				sub-processor for the campaign drafts we store. Tool requests and
+				results pass through Cloudflare only while a request runs and are not
+				logged. Nonprofits can request our data processing agreement and current
+				sub-processor list at support@better.giving.
 			</p>
 			<p>
 				We do not use analytics or telemetry. The Connector's code is{" "}
@@ -316,6 +331,11 @@ export function PrivacyPage() {
 					or browser details. The session token is stored as the token itself. A
 					session lasts up to {lifetimeLabel(SESSION_EXPIRES_IN)}. When the year
 					ends, the connection ends even if a refresh token has time left.
+				</li>
+				<li>
+					<strong>Campaign drafts</strong> are deleted when you publish or
+					discard the edit, when the connection ends, or by the daily sweep once
+					a draft has gone 30 days without a change.
 				</li>
 				<li>
 					OAuth client registrations store a client ID, a name, redirect URLs,
@@ -438,7 +458,11 @@ export function PrivacyPage() {
 			<ul>
 				<li>
 					Version {PRIVACY_VERSION.version}, effective{" "}
-					{PRIVACY_VERSION.effective}: moves hosting and request logs from
+					{PRIVACY_VERSION.effective}: lists campaign drafts, the unpublished
+					campaign edits we store, and when they are deleted.
+				</li>
+				<li>
+					Version 1.4, effective 2026-12-12: moves hosting and request logs from
 					Vercel Inc. to Cloudflare, Inc., names the 7-day log retention and
 					what request logs hold, holds the encryption key as a Cloudflare
 					Worker secret, says a request may be handled outside the United
