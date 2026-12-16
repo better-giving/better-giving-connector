@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "dir": "src/widgets/registry",
-  "registryVersion": "7.1.0",
+  "registryVersion": "7.3.0",
   "items": {
     "amount-chips-css": {
       "version": "1.1.1",
@@ -217,10 +217,10 @@
       }
     },
     "table-css": {
-      "version": "1.2.4",
+      "version": "1.2.6",
       "files": {
-        "styles/table-css.css": "82a84421851a4ffe3780e19f20cd91ae51828fc9f80451dfe048992561826fc0",
-        "styles/table-css.usage.md": "a58266005e7e68f1e1da272e9169fc0343606895274927b81c52e07f5830ebfd"
+        "styles/table-css.css": "f088b8a6144350f737894f4af83fd23172d369bf3d672df6d2596d715445fe8d",
+        "styles/table-css.usage.md": "7b5e1655b90fdaca90f99756d1642c1534425e7e16a712d92f90a43dc8ade070"
       }
     },
     "text-button-css": {
