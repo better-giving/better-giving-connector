@@ -8,6 +8,7 @@ worker-startup.cpuprofile
 .cloudflare/
 # a checkout linked to the Vercel project before the move to Workers still holds its link
 .vercel/
+.agents/plugins.json
 .claude/settings.local.json
 .claude/agent-memory-local/
 dist/

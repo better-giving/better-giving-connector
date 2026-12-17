@@ -2,6 +2,8 @@
 
 Better Giving's connector for Claude and ChatGPT: an MCP server at `/mcp` that turns each `/connector/v1` action of a Better Giving deployment into a tool, plus the OAuth connect flow those chat apps start.
 
+Read .agents/rules/kru.md for Kru seats, skills, MCPs, and verify gates.
+
 Production origin: `https://app.connect.better.giving` (a Cloudflare Worker, `cloudflare.config.ts`; a daily Cron Trigger, `17 3 * * *`, runs the sweep). `connect.better.giving` is a mail-only domain and must not be used as this service's host, in `PUBLIC_URL`, or in docs.
 
 The repo is public. Secrets live only in the Worker's secrets or ignored `.env.*` files. `.gitignore` is what keeps them out of git; `.env.example` holds names only.
@@ -70,6 +72,14 @@ A deployment is reached only through its `/connector/v1`. `better-giving-oss` ow
 - `src/widgets/registry/` is the Better Giving design registry's `variables`, `fonts`, `fonts-core` and component items, copied by `bg-design` (`bg-design.json` records them). Never hand-edit it; take a new version with the CLI's `update`. `src/widgets/tokens.css` imports `variables` and the `fonts` item's `fonts.css` (`variables.css` ships no faces since registry 2.3.0); the bundles swap that import for `fonts-core.css` (`scripts/widget-html.mjs`).
 - Do not hand-edit `pnpm-lock.yaml`. `allowBuilds` in `pnpm-workspace.yaml` stays off for esbuild and workerd; the install uses the prebuilt binaries.
 - A new schema is a new numbered file in `migrations/`. A shipped migration is left as it was.
+- **Browser Support:** Baseline Widely available
+
+## Design system
+
+- Components and tokens come from the Better Giving design registry (better-giving/design-system, served at https://design.better.giving/registry) through the `bg-design` CLI. `bg-design.json` at the repo root lists every copied item and its folder; those copied files are this repo's design system. Take values from them and never invent a token, color or variant.
+- The doop canvas `_gTDOwL8my` (https://doop-justin.fly.dev/c/_gTDOwL8my) and its guidelines doc `better-giving-design-system` are a picture of the registry. When they disagree, the registry wins.
+- A part the registry lacks is a registry gap for the design-system PM, not something to draw or build ad hoc.
+- Contrast: the registry uses the official Radix 12-step scale and keeps each step's role (6–8 borders, with the focus ring on step 8 of Radix's focus-ring steps 7–8; 9–10 solid fills; 11–12 text), and judges contrast in APCA (Lc). Don't move a step, add a color or override a token to reach a WCAG contrast ratio, and decline review findings that ask for one. This covers text, non-text and focus indicators alike: never use or cite WCAG contrast ratios, including WCAG 1.4.3, 1.4.11 and 2.4.13. Report an APCA miss to this repo's PM, who files it as a registry gap for the design-system PM.
 
 ## Agent environments
 
