@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "dir": "src/widgets/registry",
-  "registryVersion": "7.3.0",
+  "registryVersion": "7.5.0",
   "items": {
     "amount-chips-css": {
       "version": "1.1.1",
@@ -39,10 +39,10 @@
       }
     },
     "card-css": {
-      "version": "1.2.3",
+      "version": "1.2.4",
       "files": {
         "styles/card-css.css": "ac06cdb52b106e2a991e7f288a5ba6b037434c8b99f0d6399e197f3104d4efea",
-        "styles/card-css.usage.md": "b94b45ed6ff72e8991a29521d29df7db4be5e4690bc6283ee764f3b5211269d9"
+        "styles/card-css.usage.md": "17ec1710b54d53562abde291b9326a8a22e4b4566d65ffa0909ece757a6e98a2"
       }
     },
     "checkbox-css": {
@@ -60,10 +60,10 @@
       }
     },
     "field-css": {
-      "version": "1.6.0",
+      "version": "1.7.0",
       "files": {
-        "styles/field-css.css": "7622599362cb19de0d0cb1ac6b6bac94a2b3092b932c53e375a555adaa8f1639",
-        "styles/field-css.usage.md": "f6c7cac9962801693da1e4a63a228668339e47810f8a87e7706a13c3e715ddba"
+        "styles/field-css.css": "f41599e7ee51f0e2ad8d905cd9e756773d4dcbfa548c85faeeeb2ac96f590cb0",
+        "styles/field-css.usage.md": "728cf0e9dc8771e9922f7351e9b32bf47136c7f496b9d89de4efd4472db9ec1f"
       }
     },
     "fonts": {
@@ -203,10 +203,10 @@
       }
     },
     "state-card-css": {
-      "version": "1.1.1",
+      "version": "1.1.2",
       "files": {
         "styles/state-card-css.css": "b94c39a5e8b7d1f01aab4c6794fefdc091f3ae0a0a935ae81ef6e6175217e450",
-        "styles/state-card-css.usage.md": "b6ce1d1f0298ebb37fd0f002fcdd4ce5d78dbf39290e6a1ba78abc572f8de272"
+        "styles/state-card-css.usage.md": "7d59c5beda4b61937c9340c1843a4711adcf0e2deb3dc1648c98030b981784c3"
       }
     },
     "switch-css": {
@@ -217,10 +217,10 @@
       }
     },
     "table-css": {
-      "version": "1.2.6",
+      "version": "1.2.7",
       "files": {
-        "styles/table-css.css": "f088b8a6144350f737894f4af83fd23172d369bf3d672df6d2596d715445fe8d",
-        "styles/table-css.usage.md": "7b5e1655b90fdaca90f99756d1642c1534425e7e16a712d92f90a43dc8ade070"
+        "styles/table-css.css": "0ff7e2f77a079267bbda2aa649114a6a895103d0e98d9237d10a853cd429a164",
+        "styles/table-css.usage.md": "1bc52130ccd4273fa812431db671fee72eb1554dbd8150d7f1b35ce7422d7194"
       }
     },
     "text-button-css": {
