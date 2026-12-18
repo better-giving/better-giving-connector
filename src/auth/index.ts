@@ -1,5 +1,4 @@
 import { cimd } from "@better-auth/cimd";
-import { fetchClientMetadataResource } from "@better-auth/cimd/node";
 import { mcp } from "@better-auth/mcp";
 import type { ClientMetadataResourceFetch } from "@better-auth/oauth-provider";
 import { verifyOAuthQueryParams } from "@better-auth/oauth-provider";
@@ -17,6 +16,7 @@ import { chatClientOf } from "./chat-client";
 import { isCimdClientIdAllowed } from "./cimd-hosts";
 import { connectionPlugin, storedToken } from "./connection-plugin";
 import { libsqlDialect } from "./libsql-dialect";
+import { fetchClientMetadataResource } from "./metadata-fetch";
 import { isAllowedRedirectUri } from "./redirect-uris";
 import { isReadOnly, OFFLINE_ACCESS_SCOPE, READ_ONLY_SCOPE } from "./scopes";
 import {
@@ -34,8 +34,8 @@ export type AuthDeps = {
 	env: Env;
 	client: Pick<DeploymentClient, "disconnect">;
 	// How the CIMD plugin fetches a Client ID Metadata Document. Production
-	// leaves this to the SSRF-safe Node transport; tests inject a fake so the
-	// suite stays hermetic (no DNS, no network).
+	// leaves this to the Workers transport in ./metadata-fetch; tests inject a
+	// fake so the suite stays hermetic (no DNS, no network).
 	fetchClientMetadata?: ClientMetadataResourceFetch;
 };
 
@@ -197,12 +197,12 @@ export function buildAuth(
 	// the authorization-server metadata, which with the `none` auth method is
 	// what makes Claude choose CIMD over DCR.
 	const clientMetadataDocuments = cimd({
-		// SSRF-safe in production, a fake in tests; see AuthDeps.fetchClientMetadata
+		// Workers fetch in production, a fake in tests; see AuthDeps.fetchClientMetadata
 		fetchClientMetadataResource: fetchClientMetadata,
 		// the MCP 2026-07-28 profile: requires `client_name` and `redirect_uris`
 		metadataProfile: "mcp-2026-07-28",
-		// only ever reach out to Claude's own hosts. The plugin still runs the
-		// CIMD draft's URL checks and the transport's address guards after this.
+		// only ever reach out to Claude's own hosts. The plugin runs the CIMD
+		// draft's URL checks before this.
 		isMetadataDocumentUrlAllowed: isCimdClientIdAllowed,
 		// bound request amplification: a fetch spends from these budgets when it
 		// starts, while fresh-cache hits spend nothing. Per address the chat apps
