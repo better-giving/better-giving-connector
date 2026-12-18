@@ -201,8 +201,8 @@ export function buildAuth(
 		fetchClientMetadataResource: fetchClientMetadata,
 		// the MCP 2026-07-28 profile: requires `client_name` and `redirect_uris`
 		metadataProfile: "mcp-2026-07-28",
-		// only ever reach out to Claude's own hosts. The plugin still runs the
-		// CIMD draft's URL checks after this.
+		// only ever reach out to Claude's own hosts. The plugin runs the CIMD
+		// draft's URL checks before this.
 		isMetadataDocumentUrlAllowed: isCimdClientIdAllowed,
 		// bound request amplification: a fetch spends from these budgets when it
 		// starts, while fresh-cache hits spend nothing. Per address the chat apps

@@ -11,8 +11,8 @@ const CIMD_CLIENT_ID_HOSTS: ReadonlySet<string> = new Set([
 ]);
 
 // The pre-fetch gate for `cimd`: an https URL whose host is one of the above.
-// The plugin still runs the CIMD draft's own URL checks after this; this
-// narrows which origins are ever contacted.
+// The plugin runs the CIMD draft's own URL checks before this; this narrows
+// which origins are ever contacted.
 // A host must match exactly, so `claude.ai.evil.example` is refused.
 export function isCimdClientIdAllowed(clientIdUrl: string): boolean {
 	let url: URL;
