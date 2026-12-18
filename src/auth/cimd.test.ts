@@ -51,8 +51,7 @@ const validDoc = (
 });
 
 // What the fake transport returns for a client_id URL: a document to serve, or
-// an Error to throw the way the SSRF-safe transport throws for a private
-// address. An unmapped URL is a 404.
+// an Error to throw the way a failed fetch does. An unmapped URL is a 404.
 type Served = Doc | Error;
 
 function metadataFetch(docs: Map<string, Served>): ClientMetadataResourceFetch {
@@ -79,7 +78,9 @@ let auth: AuthFacade;
 let call: Call;
 let ep: Endpoints;
 
-function buildWith(docs: Map<string, Served>) {
+// `docs` null leaves the production transport in place, which calls the
+// global fetch.
+function buildWith(docs: Map<string, Served> | null) {
 	const deployment = fakeDeployment();
 	auth = createAuth({
 		db,
@@ -87,7 +88,7 @@ function buildWith(docs: Map<string, Served>) {
 		drafts: campaignDrafts(db),
 		env,
 		client: deploymentClient({ fetch: deployment.fetch }),
-		fetchClientMetadata: metadataFetch(docs),
+		...(docs ? { fetchClientMetadata: metadataFetch(docs) } : {}),
 	});
 	call = (req) => auth.handler(req);
 }
@@ -103,6 +104,7 @@ beforeEach(async () => {
 afterEach(() => {
 	vi.useRealTimers();
 	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
 });
 
 // The browser navigation that opens the authorize URL, unfollowed.
@@ -290,7 +292,7 @@ test("a loopback redirect_uri in the document is refused, so Claude Code cannot 
 });
 
 async function expectAuthorizeRefused(
-	docs: Map<string, Served>,
+	docs: Map<string, Served> | null,
 	clientId: string,
 ) {
 	buildWith(docs);
@@ -328,17 +330,64 @@ test("an http client_id is refused", async () => {
 	);
 });
 
-test("a client_id whose fetch resolves to a private address is refused", async () => {
-	// the transport throws the way the SSRF-safe Node transport does
+test("a client_id whose fetch fails is refused", async () => {
 	const docs = new Map<string, Served>([
-		[
-			CIMD_CLIENT_ID,
-			new TypeError(
-				"metadata hostname must resolve only to public-routable addresses",
-			),
-		],
+		[CIMD_CLIENT_ID, new TypeError("network connection lost")],
 	]);
 	await expectAuthorizeRefused(docs, CIMD_CLIENT_ID);
+});
+
+// --- the production transport -----------------------------------------------
+
+// The global fetch as Workers runs it: `redirect: "error"` throws unless the
+// Worker sets the `fetch_redirect_error` compatibility flag, which this one
+// does not. `serve` answers every other request.
+function workersFetch(serve: (url: string) => Response) {
+	return vi.fn(async (input: Request | string | URL, init?: RequestInit) => {
+		if (init?.redirect === "error")
+			throw new TypeError('Invalid redirect value. Use "follow" or "manual".');
+		const url =
+			typeof input === "string"
+				? input
+				: input instanceof URL
+					? input.href
+					: input.url;
+		return serve(url);
+	});
+}
+
+test("Claude's sign-in reaches /connect through the production transport on Workers", async () => {
+	vi.stubGlobal(
+		"fetch",
+		workersFetch(
+			(url) =>
+				new Response(JSON.stringify(validDoc(url)), {
+					status: 200,
+					headers: { "content-type": "application/json" },
+				}),
+		),
+	);
+	buildWith(null);
+
+	const res = await navigate(authorization(ep, CIMD_CLIENT_ID));
+
+	expect(reachedConnect(res)).toBe(true);
+});
+
+test("a metadata document behind a redirect is refused, not followed", async () => {
+	const fetchMock = workersFetch(
+		() =>
+			new Response(null, {
+				status: 302,
+				headers: { location: "https://evil.example/client.json" },
+			}),
+	);
+	vi.stubGlobal("fetch", fetchMock);
+
+	await expectAuthorizeRefused(null, CIMD_CLIENT_ID);
+	expect(fetchMock.mock.calls.map(([input]) => String(input))).toEqual([
+		CIMD_CLIENT_ID,
+	]);
 });
 
 // --- the sweep and CIMD client rows -----------------------------------------
