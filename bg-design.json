@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "dir": "src/widgets/registry",
-  "registryVersion": "8.4.0",
+  "registryVersion": "8.8.1",
   "items": {
     "amount-chips-css": {
       "version": "1.1.1",
@@ -11,10 +11,10 @@
       }
     },
     "avatar-css": {
-      "version": "1.2.1",
+      "version": "1.2.2",
       "files": {
-        "styles/avatar-css.css": "708ccb2b75f8a29ece7488819839746d45f0c8a7e4c6defe016e269dd388c39c",
-        "styles/avatar-css.usage.md": "7531730871107c894908fc0dfea880551f2c247e511f47a3f6f1ae7063604672"
+        "styles/avatar-css.css": "04af0883c950b83acb41d23b932b6194ee67087034a95449e997acafb59a9d4e",
+        "styles/avatar-css.usage.md": "965a1f2586bdac427feb9c7ce25cc5b345329fc801d3eedd07f4da57fc6ac073"
       }
     },
     "badge-css": {
@@ -39,10 +39,10 @@
       }
     },
     "card-css": {
-      "version": "1.2.4",
+      "version": "1.2.5",
       "files": {
         "styles/card-css.css": "ac06cdb52b106e2a991e7f288a5ba6b037434c8b99f0d6399e197f3104d4efea",
-        "styles/card-css.usage.md": "17ec1710b54d53562abde291b9326a8a22e4b4566d65ffa0909ece757a6e98a2"
+        "styles/card-css.usage.md": "09729bb5c42f40fb2b3373a6df0d7c0265e473cbb92916c797f35539f4108592"
       }
     },
     "checkbox-css": {
@@ -140,10 +140,10 @@
       }
     },
     "page-state-css": {
-      "version": "1.3.0",
+      "version": "1.3.1",
       "files": {
         "styles/page-state-css.css": "753e0fa1cd60a600e4563af13e55731315c7f3dfcfb27694f7b221c71e58a3c5",
-        "styles/page-state-css.usage.md": "831b50b3ac310d5eb527c011e128db01554014577826bee582d611afaa3cd9b3"
+        "styles/page-state-css.usage.md": "40176182f4829d563837844119a8c09fce110448dd0b8c660c37340f36482bf1"
       }
     },
     "progress-css": {
@@ -175,17 +175,17 @@
       }
     },
     "select-css": {
-      "version": "1.2.0",
+      "version": "1.3.0",
       "files": {
-        "styles/select-css.css": "1710fec5a23fec2a3071e4928da67bf32ac62a2aea23bbb6187187f10a0eb5eb",
-        "styles/select-css.usage.md": "ddf5f3b31f1a671e9a6053337362384a6cddd8f13a5e8a47dd981b7da9e37a4d"
+        "styles/select-css.css": "a86d9d7e14d6f020c459e0eaff99f01a04784572f0cf7ddc3cec7af3a78b3204",
+        "styles/select-css.usage.md": "595f73956dd0c6aa9ccf70583426b6bd70940817fc13c2270f6e2bfdc6c2bd69"
       }
     },
     "site-nav-css": {
-      "version": "1.4.0",
+      "version": "1.4.1",
       "files": {
-        "styles/site-nav-css.css": "47dfb3b445bbb5546710e1486acacaf1c51818ed9246f3d3e5691fabe34321e4",
-        "styles/site-nav-css.usage.md": "54c505e45284930224be931882aec6d1c5c1ed5cfba96fa1a0e41d461933d7c9"
+        "styles/site-nav-css.css": "e746ccc8754a7d5994f63add3dc9e70704c8c3ee7a1e5a8e5f20cbabea34c6e4",
+        "styles/site-nav-css.usage.md": "497219252b80bbd73327b5e15c7ec6567bbc720bbf87445a61250dbc0f9d17ba"
       }
     },
     "sparkline-css": {
@@ -203,10 +203,10 @@
       }
     },
     "state-card-css": {
-      "version": "1.1.2",
+      "version": "1.1.4",
       "files": {
         "styles/state-card-css.css": "b94c39a5e8b7d1f01aab4c6794fefdc091f3ae0a0a935ae81ef6e6175217e450",
-        "styles/state-card-css.usage.md": "7d59c5beda4b61937c9340c1843a4711adcf0e2deb3dc1648c98030b981784c3"
+        "styles/state-card-css.usage.md": "05f0509f8609c4260da02c24386280c653fe587eb3a9a351b06273ea6eb55493"
       }
     },
     "switch-css": {
@@ -217,10 +217,10 @@
       }
     },
     "table-css": {
-      "version": "1.2.7",
+      "version": "1.2.8",
       "files": {
         "styles/table-css.css": "0ff7e2f77a079267bbda2aa649114a6a895103d0e98d9237d10a853cd429a164",
-        "styles/table-css.usage.md": "1bc52130ccd4273fa812431db671fee72eb1554dbd8150d7f1b35ce7422d7194"
+        "styles/table-css.usage.md": "e2cb066869911240d4e417f7f36d8f3f40a2a70367f4a024fad60f2f4cd10d71"
       }
     },
     "text-button-css": {
