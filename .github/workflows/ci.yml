@@ -30,8 +30,8 @@ jobs:
       # the copied registry files in bg-design.json must match the registry's
       # published versions byte for byte. The check runs a pinned CLI: the
       # script fetches this URL and refuses to run it unless it matches the
-      # sha256. To move to a newer CLI, change both values together (both are
-      # under `cli` in the registry's index.json).
+      # sha256. To move to a newer CLI, change the version in the URL and the
+      # hash together (both are under `cli` in the registry's index.json).
       - name: design registry in sync
         env:
           BG_DESIGN_CLI_URL: https://design.better.giving/registry/cli/1.1.0/cli.mjs
