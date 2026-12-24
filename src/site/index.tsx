@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import demoMp4 from "./demo.mp4";
 import { DocsPage } from "./docs";
 import { ICON_SVG, iconPng } from "./icon";
+import { LLMS_TXT } from "./llms";
 import { PrivacyPage } from "./privacy";
 import { SupportPage } from "./support";
 import { TermsPage } from "./terms";
@@ -142,6 +143,13 @@ export function siteRoutes(deps: SiteDeps): Hono {
 	app.get("/terms", (c) => sitePage(c, <TermsPage />));
 	app.get("/docs", (c) => sitePage(c, <DocsPage />));
 	app.get("/support", (c) => sitePage(c, <SupportPage />));
+	app.get("/llms.txt", (c) =>
+		c.body(LLMS_TXT, 200, {
+			"content-type": "text/plain; charset=utf-8",
+			"x-content-type-options": "nosniff",
+			"cache-control": "public, max-age=3600",
+		}),
+	);
 	app.get("/icon.svg", (c) =>
 		c.body(ICON_SVG, 200, {
 			"content-type": "image/svg+xml; charset=utf-8",

@@ -14,6 +14,7 @@ test.each([
 	["https://anthropic.com/cb", "claude"],
 	["https://console.anthropic.com/cb", "claude"],
 	["https://CHATGPT.COM/cb", "chatgpt"],
+	["https://oauth-redirect.googleusercontent.com/r/x", "gemini"],
 ] as const)("a redirect_uri at %s is %s", (redirectUri, client) => {
 	expect(chatClientOf("a-dcr-client-id", redirectUri)).toBe(client);
 });
@@ -37,6 +38,7 @@ test.each([
 	"https://evil.example/cb?redirect=https://claude.ai",
 	"https://claude.ai@evil.example/cb",
 	"https://chatgpt.com./cb",
+	"https://evil.googleusercontent.com/cb",
 	"https://give.example.org/cb",
 	"not a url",
 	"",

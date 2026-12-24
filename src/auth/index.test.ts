@@ -15,8 +15,11 @@ import {
 	discover,
 	type Endpoints,
 	exchangeCode,
+	GEMINI_REDIRECT_URI,
+	GEMINI_SIBLING_REDIRECT_URIS,
 	openAuthorization,
 	REDIRECT_URI,
+	type Registration,
 	redirectTarget,
 	refresh,
 	registerClient,
@@ -148,12 +151,12 @@ test("a public client registers itself with no session", async () => {
 	expect(client.client_secret).toBeUndefined();
 });
 
-function registration(redirectUri: string): Request {
+function registration(...redirectUris: string[]): Request {
 	return new Request(ep.registration, {
 		method: "POST",
 		headers: { "content-type": "application/json" },
 		body: JSON.stringify({
-			redirect_uris: [redirectUri],
+			redirect_uris: redirectUris,
 			token_endpoint_auth_method: "none",
 			// oauth-provider refuses http redirects for web clients on its own;
 			// native leaves a loopback refusal to the allowlist
@@ -162,14 +165,17 @@ function registration(redirectUri: string): Request {
 	});
 }
 
-test.each([REDIRECT_URI, CHATGPT_REDIRECT_URI, CHATGPT_CALLBACK_REDIRECT_URI])(
-	"registration accepts %s",
-	async (uri) => {
-		const res = await call(registration(uri));
+test.each([
+	REDIRECT_URI,
+	CHATGPT_REDIRECT_URI,
+	CHATGPT_CALLBACK_REDIRECT_URI,
+	GEMINI_REDIRECT_URI,
+	`${GEMINI_REDIRECT_URI}-app_connect_better_giving`,
+])("registration accepts %s", async (uri) => {
+	const res = await call(registration(uri));
 
-		expect(res.status).toBe(201);
-	},
-);
+	expect(res.status).toBe(201);
+});
 
 test.each([
 	"https://evil.example/cb",
@@ -180,15 +186,154 @@ test.each([
 	"http://evil.example/callback",
 	"http://localhost:3118/callback",
 	"http://127.0.0.1:53682/any/path",
+	// any Google Cloud project can own a /r/<project id> callback
+	"https://oauth-redirect.googleusercontent.com/r/some-google-project",
+	"https://oauth-redirect.googleusercontent.com/r/user-bound-custom-mcp-1",
+	"https://oauth-redirect.googleusercontent.com/r/user_bound_custom-mcp-",
+	"https://evil.googleusercontent.com/r/user_bound_custom-mcp-1",
+	"https://oauth-redirect.googleusercontent.com.evil.example/r/user_bound_custom-mcp-1",
+	`${GEMINI_REDIRECT_URI}/evil`,
+	`${GEMINI_REDIRECT_URI}/../some-google-project`,
+	`${GEMINI_REDIRECT_URI}%2F..%2Fsome-google-project`,
+	`${GEMINI_REDIRECT_URI}?next=https://evil.example`,
+	`${GEMINI_REDIRECT_URI}#evil`,
+	...GEMINI_SIBLING_REDIRECT_URIS,
 ])("registration refuses %s", async (uri) => {
-	const res = await call(registration(uri));
+	await expectCallbackRefused(registration(uri));
+});
+
+async function expectCallbackRefused(req: Request) {
+	const res = await call(req);
 
 	expect(res.status).toBe(400);
 	expect(await res.json()).toMatchObject({
 		error: "invalid_redirect_uri",
 		error_description: "redirect_uris must be an allowed callback",
 	});
+}
+
+test.each([
+	"https://evil.example/cb",
+	"https://oauth-redirect-test.googleusercontent.com/r/some-google-project",
+])("registration refuses Gemini's callback beside %s", async (other) => {
+	await expectCallbackRefused(registration(GEMINI_REDIRECT_URI, other));
 });
+
+test("registration refuses Gemini's other five callbacks without the one its codes go to", async () => {
+	await expectCallbackRefused(
+		registration(REDIRECT_URI, ...GEMINI_SIBLING_REDIRECT_URIS),
+	);
+});
+
+type SecretMethod = "client_secret_basic" | "client_secret_post";
+
+// Gemini's registration: six callbacks, no client_name, and a client secret
+async function registerGemini(
+	method: SecretMethod = "client_secret_basic",
+): Promise<Registration> {
+	const res = await call(
+		new Request(ep.registration, {
+			method: "POST",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({
+				redirect_uris: [GEMINI_REDIRECT_URI, ...GEMINI_SIBLING_REDIRECT_URIS],
+				token_endpoint_auth_method: method,
+				grant_types: ["authorization_code", "refresh_token"],
+				response_types: ["code"],
+			}),
+		}),
+	);
+	if (res.status !== 201) {
+		throw new Error(`registration failed: ${res.status} ${await res.text()}`);
+	}
+	return (await res.json()) as Registration;
+}
+
+// `call`, with the client's secret added to each token request
+const withSecret =
+	(client: Registration, method: SecretMethod): Call =>
+	async (req) => {
+		const secret = client.client_secret ?? "";
+		const body = new URLSearchParams(await req.text());
+		const headers = new Headers(req.headers);
+		if (method === "client_secret_post") {
+			body.set("client_secret", secret);
+		} else {
+			body.delete("client_id");
+			headers.set(
+				"authorization",
+				`Basic ${btoa(`${client.client_id}:${secret}`)}`,
+			);
+		}
+		return call(new Request(req.url, { method: "POST", headers, body }));
+	};
+
+test.each(["client_secret_basic", "client_secret_post"] as const)(
+	"Gemini registers with %s, signs in and refreshes",
+	async (method) => {
+		const client = await registerGemini(method);
+		const { a, back } = await connect(
+			ORIGIN,
+			{ redirectUri: GEMINI_REDIRECT_URI },
+			KEY,
+			client.client_id,
+		);
+		const code = back.searchParams.get("code") ?? "";
+		const gemini = withSecret(client, method);
+
+		const exchanged = await exchangeCode(gemini, ep, a, code);
+		const tokens = (await exchanged.json()) as Tokens;
+		const refreshed = await refresh(
+			gemini,
+			ep,
+			client.client_id,
+			tokens.refresh_token,
+		);
+		const renewed = (await refreshed.json()) as Tokens;
+
+		expect(back.origin + back.pathname).toBe(GEMINI_REDIRECT_URI);
+		expect(exchanged.status).toBe(200);
+		expect(tokens.scope).toBe(OFFLINE_ACCESS_SCOPE);
+		expect(refreshed.status).toBe(200);
+		expect(
+			await auth.authenticateMcp(mcpRequest(`Bearer ${renewed.access_token}`)),
+		).toMatchObject({ readOnly: false });
+	},
+);
+
+test("a code issued to Gemini is refused without the client's secret", async () => {
+	const client = await registerGemini();
+	const { a, back } = await connect(
+		ORIGIN,
+		{ redirectUri: GEMINI_REDIRECT_URI },
+		KEY,
+		client.client_id,
+	);
+
+	const res = await exchangeCode(
+		call,
+		ep,
+		a,
+		back.searchParams.get("code") ?? "",
+	);
+
+	expect(res.status).toBe(400);
+	expect(await res.json()).toMatchObject({ error: "invalid_client" });
+});
+
+test.each(GEMINI_SIBLING_REDIRECT_URIS)(
+	"authorize refuses %s though Gemini registered it",
+	async (redirectUri) => {
+		const client = await registerGemini();
+		const { login } = await startAuthorization(
+			{ redirectUri },
+			client.client_id,
+		);
+
+		expect(login.origin + login.pathname).toBe(`${BASE}/api/auth/error`);
+		expect(login.searchParams.get("error")).toBe("invalid_redirect");
+	},
+);
 
 test("authorize refuses a redirect outside the chat apps' callbacks even when the client registered it", async () => {
 	const client = await registerClient(call, ep);
@@ -250,6 +395,7 @@ test.each([
 	[REDIRECT_URI, "claude"],
 	[CHATGPT_REDIRECT_URI, "chatgpt"],
 	[CHATGPT_CALLBACK_REDIRECT_URI, "chatgpt"],
+	[GEMINI_REDIRECT_URI, "gemini"],
 ] as const)(
 	"authorize to %s with no session sends the browser to /connect with a request readLoginRequest accepts as %s",
 	async (redirectUri, client) => {

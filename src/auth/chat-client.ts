@@ -7,6 +7,7 @@ const DOMAINS: ReadonlyArray<readonly [string, ChatClient]> = [
 	["claude.ai", "claude"],
 	["claude.com", "claude"],
 	["anthropic.com", "claude"],
+	["oauth-redirect.googleusercontent.com", "gemini"],
 ];
 
 const hostOf = (url: string): string | null => {

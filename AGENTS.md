@@ -1,6 +1,6 @@
 # better-giving-connector
 
-Better Giving's connector for Claude and ChatGPT: an MCP server at `/mcp` that turns each `/connector/v1` action of a Better Giving deployment into a tool, plus the OAuth connect flow those chat apps start.
+Better Giving's connector for Claude, ChatGPT and Gemini: an MCP server at `/mcp` that turns each `/connector/v1` action of a Better Giving deployment into a tool, plus the OAuth connect flow those chat apps start.
 
 Read .agents/rules/kru.md for Kru seats, skills, MCPs, and verify gates.
 
@@ -43,7 +43,7 @@ Done means the CI checks above are all green: lint, typecheck, test, design regi
 Biome enforces the import walls:
 
 - `src/mcp/`: the only place that imports `@modelcontextprotocol/*`. `/mcp` registers one tool per `/connector/v1` action.
-- `src/auth/`: the only place that imports `better-auth` or `@better-auth/*`. OAuth sign-in for Claude and ChatGPT, including dynamic client registration. Routes under `/api/auth/*`.
+- `src/auth/`: the only place that imports `better-auth` or `@better-auth/*`. OAuth sign-in for the chat apps, including dynamic client registration. Routes under `/api/auth/*`.
 - `src/db/`: the only place that imports `@libsql/client`. Connection rows and the key cipher. `createDb` is the HTTP client, the only one the Worker bundle holds; `createLocalDb` (`local.ts`, libSQL's native client for `file:` and `:memory:`) is for dev, migrations and tests, and nothing the Worker imports reaches it. Schema changes are new numbered files in `migrations/`.
 - `src/deployment/`: the `/connector/v1` client. It imports nothing from `src/db/`, `src/auth/`, or `src/mcp/`.
 - `src/connect/`: the connect-flow pages, server-rendered with hono/jsx, mounted at `/connect`. `connect.css` is its stylesheet, light only.

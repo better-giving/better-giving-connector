@@ -182,7 +182,7 @@ export function buildAuth(
 				});
 			return {};
 		},
-		// per address; both chat apps call these from shared server addresses
+		// per address; the chat apps call these from shared server addresses
 		rateLimit: {
 			register: { window: 60, max: 60 },
 			token: { window: 60, max: 600 },
@@ -191,7 +191,7 @@ export function buildAuth(
 		},
 	});
 	// Client ID Metadata Documents, beside dynamic registration (DCR stays on
-	// for ChatGPT and older clients). Claude's directory sign-in takes this path:
+	// for ChatGPT, Gemini and older clients). Claude's directory sign-in takes this path:
 	// its `client_id` is the URL of a document the plugin fetches and validates.
 	// The plugin advertises `client_id_metadata_document_supported: true` into
 	// the authorization-server metadata, which with the `none` auth method is

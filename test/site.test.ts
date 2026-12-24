@@ -629,6 +629,28 @@ test("privacy and terms use the filled wording and the version", async () => {
 	expect(termsFlat.split('id="changelog"')[0]).not.toMatch(ownSite);
 });
 
+test("/llms.txt is served as plain text and names the server URL", async () => {
+	const res = await get("/llms.txt");
+	const text = await res.text();
+
+	expect(res.status).toBe(200);
+	expect(res.headers.get("content-type")).toBe("text/plain; charset=utf-8");
+	expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+	expect(text).toContain("https://app.connect.better.giving/mcp");
+});
+
+test("every connector page /llms.txt links to is served", async () => {
+	const text = await (await get("/llms.txt")).text();
+	const paths = [
+		...text.matchAll(/\]\(https:\/\/app\.connect\.better\.giving(\/[^)]*)\)/g),
+	].map((m) => m[1] ?? "");
+
+	expect(paths).toEqual(
+		expect.arrayContaining(["/docs", "/support", "/privacy", "/terms"]),
+	);
+	for (const path of paths) expect((await get(path)).status, path).toBe(200);
+});
+
 test("docs and support describe the connector and name the support address", async () => {
 	const docs = await (await get("/docs")).text();
 	const support = await (await get("/support")).text();
