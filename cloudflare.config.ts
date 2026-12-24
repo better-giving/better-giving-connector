@@ -7,7 +7,7 @@ export default defineConfig(() => ({
 		entrypoint,
 		compatibilityDate: "2026-12-10",
 		// fetch_redirect_error: without it, `redirect: "error"` throws before the
-		// request is sent (deployment exchange, photo download).
+		// request is sent.
 		// global_fetch_strictly_public: better.giving is a route on this Worker's
 		// own zone; without it, fetch skips that route's Worker.
 		compatibilityFlags: [
