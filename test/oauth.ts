@@ -33,6 +33,17 @@ export const CHATGPT_REDIRECT_URI =
 export const CHATGPT_CALLBACK_REDIRECT_URI =
 	"https://chatgpt.com/connector/oauth/AbC_12-x";
 
+// Gemini registers six callbacks at once and gets its codes at the first
+const GEMINI_APP = "user_bound_custom-mcp-52daa21ec0e98956d5f21956";
+export const GEMINI_REDIRECT_URI = `https://oauth-redirect.googleusercontent.com/r/${GEMINI_APP}`;
+export const GEMINI_SIBLING_REDIRECT_URIS = [
+	`https://oauth-redirect.googleusercontent.com/a/${GEMINI_APP}`,
+	`https://oauth-redirect-sandbox.googleusercontent.com/r/${GEMINI_APP}`,
+	`https://oauth-redirect-sandbox.googleusercontent.com/a/${GEMINI_APP}`,
+	`https://oauth-redirect-test.googleusercontent.com/r/${GEMINI_APP}`,
+	`https://oauth-redirect-test.googleusercontent.com/a/${GEMINI_APP}`,
+];
+
 export async function discover(call: Call, base: string): Promise<Endpoints> {
 	const prm = await getJson(
 		call,

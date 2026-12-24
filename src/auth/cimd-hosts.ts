@@ -2,8 +2,8 @@
 // is fetched from the `client_id` URL itself, so this list is what the server
 // is willing to reach out to. Claude's custom-connector sign-in sends
 // `https://claude.ai/oauth/mcp-oauth-client-metadata`; the other hosts cover
-// Claude's sibling domains. ChatGPT is not here: it registers through DCR and
-// publishes no CIMD host.
+// Claude's sibling domains. ChatGPT and Gemini are not here: they register
+// through DCR.
 const CIMD_CLIENT_ID_HOSTS: ReadonlySet<string> = new Set([
 	"claude.ai",
 	"claude.com",

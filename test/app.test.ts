@@ -58,6 +58,11 @@ test.each([
 		"/.well-known/oauth-authorization-server/api/auth",
 		{ issuer: `${BASE}/api/auth` },
 	],
+	// the path-appended form Google documents
+	[
+		"/api/auth/.well-known/oauth-authorization-server",
+		{ issuer: `${BASE}/api/auth`, code_challenge_methods_supported: ["S256"] },
+	],
 ])("serves OAuth metadata at %s", async (path, expected) => {
 	const res = await call(new Request(`${BASE}${path}`));
 

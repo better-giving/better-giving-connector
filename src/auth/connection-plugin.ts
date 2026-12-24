@@ -21,7 +21,7 @@ import {
 	parseAccessTokenAuthorization,
 } from "better-auth/oauth2";
 import { z } from "zod";
-import { isAllowedRedirectUri } from "./redirect-uris";
+import { areRegistrableRedirectUris } from "./redirect-uris";
 import { isReadOnly, OFFLINE_ACCESS_SCOPE, READ_ONLY_SCOPE } from "./scopes";
 
 // oauth-provider's default `storeTokens: "hashed"`
@@ -66,13 +66,7 @@ export const connectionPlugin = (opts: {
 				{
 					matcher: (ctx) => ctx.path === "/oauth2/register",
 					handler: createAuthMiddleware(async (ctx) => {
-						const uris: unknown = ctx.body?.redirect_uris;
-						const allowed =
-							Array.isArray(uris) &&
-							uris.every(
-								(u) => typeof u === "string" && isAllowedRedirectUri(u),
-							);
-						if (allowed) return;
+						if (areRegistrableRedirectUris(ctx.body?.redirect_uris)) return;
 						throw new APIError("BAD_REQUEST", {
 							error: "invalid_redirect_uri",
 							error_description: "redirect_uris must be an allowed callback",

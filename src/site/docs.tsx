@@ -255,6 +255,29 @@ export function DocsPage() {
 				<li>You return to your AI assistant, connected to that one account.</li>
 			</ol>
 
+			<h3>In Gemini</h3>
+			<p>
+				Google limits custom apps to people 18 or over in the US, in English,
+				with a personal Google Account and History turned on. See{" "}
+				<a href="https://support.google.com/gemini/answer/17209137">
+					Google's help page
+				</a>
+				.
+			</p>
+			<ol>
+				<li>
+					On a computer, open gemini.google.com, then Settings, then Connected
+					Apps. If it isn't there, open Personal Intelligence first.
+				</li>
+				<li>Under Custom apps, enter the server URL above and press Next.</li>
+				<li>When better.giving opens, sign in and press Allow.</li>
+				<li>Go back to Gemini and finish any step it still shows.</li>
+				<li>
+					To use it, enter @ in a chat and choose the app. This also works in
+					Gemini's mobile app.
+				</li>
+			</ol>
+
 			<h2>What it can do</h2>
 			<p>
 				Your AI assistant sees only the tools your Better Giving account
