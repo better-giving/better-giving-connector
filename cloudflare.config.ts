@@ -6,7 +6,15 @@ export default defineConfig(() => ({
 		name: "better-giving-connector",
 		entrypoint,
 		compatibilityDate: "2026-12-10",
-		compatibilityFlags: ["nodejs_compat"],
+		// fetch_redirect_error: without it, `redirect: "error"` throws before the
+		// request is sent.
+		// global_fetch_strictly_public: better.giving is a route on this Worker's
+		// own zone; without it, fetch skips that route's Worker.
+		compatibilityFlags: [
+			"nodejs_compat",
+			"fetch_redirect_error",
+			"global_fetch_strictly_public",
+		],
 		observability: { enabled: true },
 		previewUrls: true,
 		triggers: [triggers.scheduled({ schedule: "17 3 * * *" })],

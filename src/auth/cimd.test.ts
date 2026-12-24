@@ -348,14 +348,12 @@ const jsonDoc = (clientId: string) =>
 		headers: { "content-type": "application/json" },
 	});
 
-// The global fetch as Workers runs it, by `init.redirect`: "error" throws
-// unless the Worker sets the `fetch_redirect_error` compatibility flag, which
-// this one does not; "manual" returns a 3xx as served; "follow" (the default)
-// resolves its `location` through `serve` once and returns that response.
+const REDIRECTS = [301, 302, 303, 307, 308];
+// The global fetch as this Worker runs it, by `init.redirect`: on a redirect
+// status, "error" throws, "manual" returns it as served, and "follow" (the
+// default) resolves its `location` through `serve` once.
 function workersFetch(serve: (url: string) => Response) {
 	return vi.fn(async (input: Request | string | URL, init?: RequestInit) => {
-		if (init?.redirect === "error")
-			throw new TypeError('Invalid redirect value. Use "follow" or "manual".');
 		const url =
 			typeof input === "string"
 				? input
@@ -364,8 +362,9 @@ function workersFetch(serve: (url: string) => Response) {
 					: input.url;
 		const res = serve(url);
 		const location = res.headers.get("location");
-		if (init?.redirect === "manual" || res.status < 300 || res.status >= 400)
+		if (init?.redirect === "manual" || !REDIRECTS.includes(res.status))
 			return res;
+		if (init?.redirect === "error") throw new TypeError("redirect refused");
 		return location ? serve(new URL(location, url).href) : res;
 	});
 }
