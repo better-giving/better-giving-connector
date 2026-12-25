@@ -2,7 +2,11 @@
 // @vitest-environment happy-dom
 import type { AppBridge } from "@modelcontextprotocol/ext-apps/app-bridge";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CREATE, CREATED } from "../../../test/widget-host/fixtures";
+import {
+	CREATE,
+	CREATED,
+	CREATED_OPEN_END_DATE,
+} from "../../../test/widget-host/fixtures";
 import { THEMES } from "../../presets/themes";
 import { CampaignCreateData, type CreateResult } from "../model";
 import {
@@ -31,12 +35,17 @@ const answer = (result: CreateResult) => ({
 	structuredContent: result,
 });
 
+/** The chat app under the card mounted last. */
+let bridge: AppBridge;
+
 async function mountForm(
 	result: CreateResult,
 	reply: () => Promise<ReturnType<typeof answer>> = async () => answer(result),
 	data: CampaignCreateData = CREATE,
 ) {
-	const { bridge, host } = await startHost({ context: {} });
+	const started = await startHost({ context: {} });
+	const { host } = started;
+	bridge = started.bridge;
 	bridge.oncalltool = reply satisfies AppBridge["oncalltool"];
 	document.body.replaceChildren();
 	const root = document.createElement("div");
@@ -297,6 +306,39 @@ describe("the create card's outcome", () => {
 		);
 		expect(root.textContent).not.toContain("Draft created");
 		expect(root.textContent).not.toContain("Campaign created");
+	});
+
+	it("ticks the goal but not the end date when the date needs a time zone, and its button asks the chat to set the date", async () => {
+		const root = await createWith(CREATED_OPEN_END_DATE);
+
+		expect(
+			[...root.querySelectorAll(".check")].map((c) => c.textContent),
+		).toEqual([
+			"✓Done: Campaign created",
+			"✓Done: Goal set",
+			"✓Done: Campaign page filled in",
+			"○Not done: End date Dec 15, 2026 needs a time zone",
+		]);
+		const button = [...root.querySelectorAll("button")].find(
+			(b) => b.textContent === "Set end date",
+		);
+		bridge.onmessage = async () => ({ isError: true });
+		button?.click();
+		await vi.waitFor(() =>
+			expect(root.querySelector("[role=alert]")?.textContent).toContain(
+				"Couldn't ask the chat to set the end date.",
+			),
+		);
+		const asked = vi.fn(async () => ({}));
+		bridge.onmessage = asked;
+		button?.click();
+		await vi.waitFor(() => expect(asked).toHaveBeenCalledOnce());
+		expect(JSON.stringify(asked.mock.calls[0])).toContain(
+			"to 2026-12-15. First ask me which time zone it ends in.",
+		);
+		await vi.waitFor(() =>
+			expect(root.querySelector("[role=alert]")?.textContent).toBe(""),
+		);
 	});
 
 	it("says what was filled in on an existing draft", async () => {

@@ -223,6 +223,12 @@ export const CREATED: CreateResult = {
 	replayed: false,
 };
 
+/** The same from a site that takes the end date only with a time zone. */
+export const CREATED_OPEN_END_DATE: CreateResult = {
+	...CREATED,
+	openEndDate: "2026-12-15",
+};
+
 export const RESULTS_LIVE: CampaignResultsData = {
 	campaign: {
 		id: "c-winter",
@@ -441,9 +447,32 @@ export const FIXTURES: Partial<Record<WidgetName, Record<string, Fixture>>> = {
 			calls: { app_create_campaign: () => ({ structuredContent: CREATED }) },
 			click: ["Create draft"],
 		},
+		"created-open-end-date": {
+			result: { structuredContent: CREATE },
+			calls: {
+				app_create_campaign: () => ({
+					structuredContent: CREATED_OPEN_END_DATE,
+				}),
+			},
+			click: ["Create draft"],
+		},
 	},
 	"campaign-results": {
 		created: { result: { structuredContent: { card: SHOT_CREATED } } },
+		"created-open-end-date": {
+			result: {
+				structuredContent: {
+					card: {
+						...SHOT_CREATED,
+						campaign: { ...SHOT_CREATED.campaign, endDate: null },
+						readiness: readiness({ photo: false, story: false }).map((r) =>
+							r.id === "end_date" ? { ...r, done: false } : r,
+						),
+						publishSwitch: true,
+					},
+				},
+			},
+		},
 		"created-no-theme": {
 			result: {
 				structuredContent: {

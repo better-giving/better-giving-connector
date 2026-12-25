@@ -61,7 +61,7 @@
 		{
 			"name": "create_campaign",
 			"title": "Create a campaign",
-			"description": "Creates a new draft campaign with the given title. When the operator has given a goal and an end date, create it at once and ask nothing: send preset with their goal and end date, the theme closest to their words (or, when none is, the one recommend_campaign_presets suggests), and the suggested amounts recommend_campaign_presets returns for that theme. If they gave no name, use a plain one from their own words and the year, such as Year-end giving 2026, and don't name a kind of appeal they didn't mention. When they have given only one of the two, ask for the other, then do the same. Donors cannot see it until it is published. The draft comes back as a card with its Publish button, so don't write it out, and call show_campaign_results for it only after you change it. Say in one line that the draft was made or, if the result says a campaign by that name already exists, say that instead. Link only to URLs a Better Giving tool returned; never describe click-paths or invent URLs.",
+			"description": "Creates a new draft campaign with the given title. When the operator has given a goal and an end date, create it at once and ask nothing: send preset with their goal and end date, the theme closest to their words (or, when none is, the one recommend_campaign_presets suggests), and the suggested amounts recommend_campaign_presets returns for that theme. If they gave no name, use a plain one from their own words and the year, such as Year-end giving 2026, and don't name a kind of appeal they didn't mention. When they have given only one of the two, ask for the other, then do the same. Donors cannot see it until it is published. If the result says the end date needs a time zone, ask the operator which one. The draft comes back as a card with its Publish button, so don't write it out, and call show_campaign_results for it only after you change it. Say in one line that the draft was made or, if the result says a campaign by that name already exists, say that instead. Link only to URLs a Better Giving tool returned; never describe click-paths or invent URLs.",
 			"inputSchema": {
 				"type": "object",
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -329,6 +329,7 @@
 						]
 					},
 					"time_zone": {
+						"description": "The IANA time zone the end date's day ends in, such as America/New_York. Sent together with end_date; a campaign's first end date needs it. Ask the operator which one, and never choose it for them: it sets the hour the campaign closes.",
 						"type": ["string", "null"]
 					},
 					"sharing": {

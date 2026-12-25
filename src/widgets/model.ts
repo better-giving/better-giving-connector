@@ -169,6 +169,8 @@ export const CreateResult = z.object({
 	failedStep: CreateStep.nullable(),
 	/** A draft under this title already existed; absent from results that predate the field. */
 	replayed: z.boolean().optional(),
+	/** The chosen end date (YYYY-MM-DD) when it isn't set: the site takes it only with a time zone. */
+	openEndDate: z.string().optional(),
 });
 export type CreateResult = z.infer<typeof CreateResult>;
 

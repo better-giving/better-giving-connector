@@ -25,6 +25,8 @@ let rpcId = 0;
 
 async function serve(opts: {
 	platform: boolean;
+	/** On better.giving, a nonprofit whose own site it hosts. */
+	ownSite?: boolean;
 	actions?: readonly string[];
 	publishSwitch?: boolean;
 	/** The chat app's callback; Claude's unless told otherwise. */
@@ -34,6 +36,7 @@ async function serve(opts: {
 	deployment = fakeDeployment({
 		name: "Hope Shelter",
 		platform: opts.platform,
+		ownSite: opts.ownSite,
 		publishSwitch: opts.publishSwitch,
 	});
 	if (opts.actions) deployment.setActions(opts.actions);
@@ -91,7 +94,12 @@ const failNext = (
 	deployment.intercept((req) =>
 		req.method === method && path.test(new URL(req.url).pathname)
 			? Response.json(
-					{ title: code, code, detail: "Refused by the test." },
+					{
+						title: code,
+						code,
+						detail: "Refused by the test.",
+						errors: [{ path: "end_date", message: "Refused by the test." }],
+					},
 					{
 						status,
 						headers: { "content-type": "application/problem+json" },
@@ -111,12 +119,17 @@ const YEAR_END = {
 	},
 };
 
+// What the chat reads, without the JSON under it.
+const saidIn = (result: Result) =>
+	(result.content[0]?.text ?? "").split("\n").slice(0, -1).join("\n");
+
 // Read as the card itself reads it, so data it would refuse fails here.
 const cardOf = (result: Result) =>
 	ResultsAnswer.parse(result.structuredContent);
 
-const SITES = [
-	["better.giving", { platform: true }],
+// Every site but a plain better.giving account refuses a first end date sent
+// with no time zone.
+const ZONED_SITES = [
 	[
 		"a site with the publish switch",
 		{ platform: false, actions: CONTENT_ACTIONS, publishSwitch: true },
@@ -126,15 +139,23 @@ const SITES = [
 		{ platform: false, actions: CONTENT_ACTIONS },
 	],
 	["an older block site", { platform: false }],
+	[
+		"a nonprofit's own site on better.giving",
+		{ platform: true, ownSite: true, publishSwitch: true },
+	],
+] as const;
+const SITES = [
+	["better.giving", { platform: true }, true],
+	...ZONED_SITES.map(([name, site]) => [name, site, false] as const),
 ] as const;
 
-describe.each(SITES)("the created draft's card on %s", (_, site) => {
+describe.each(SITES)("the created draft's card on %s", (_, site, plain) => {
 	beforeEach(async () => {
 		await serve(site);
 		return () => db.close();
 	});
 
-	test("shows the operator's goal and end date with the theme's drawing, and its Publish puts the campaign live", async () => {
+	test("shows what the site saved with the theme's drawing, and its Publish puts the campaign live", async () => {
 		const created = await tool("create_campaign", YEAR_END);
 
 		const card = cardOf(created);
@@ -142,11 +163,12 @@ describe.each(SITES)("the created draft's card on %s", (_, site) => {
 			title: YEAR_END.title,
 			status: "draft",
 			goal: usd("12000.00"),
-			endDate: "2099-12-31",
+			endDate: plain ? "2099-12-31" : null,
 		});
 		expect(card.picture).toMatchObject({ url: null, theme: "year_end" });
 		expect(card.readiness.filter((r) => !r.done).map((r) => r.id)).toEqual([
 			"photo",
+			...(plain ? [] : ["end_date"]),
 			"page",
 		]);
 
@@ -162,7 +184,7 @@ describe.each(SITES)("the created draft's card on %s", (_, site) => {
 			campaign: {
 				status: "published",
 				goal: usd("12000.00"),
-				endDate: "2099-12-31",
+				endDate: plain ? "2099-12-31" : null,
 			},
 		});
 	});
@@ -181,7 +203,7 @@ describe.each(SITES)("the created draft's card on %s", (_, site) => {
 			listed.filter((name: string) => /^(show_|open_|app_)/.test(name)),
 		).toEqual([]);
 		expect(created.structuredContent).not.toHaveProperty("card");
-		const said = created.content[0]?.text.split("\n")[0];
+		const said = saidIn(created);
 		for (const part of [YEAR_END.title, "$12,000.00", "Dec 31, 2099"])
 			expect(said).toContain(part);
 	});
@@ -190,10 +212,8 @@ describe.each(SITES)("the created draft's card on %s", (_, site) => {
 		const presets = await tool("show_campaign_create");
 		const { readiness } = cardOf(await tool("create_campaign", YEAR_END));
 
-		expect(presets.structuredContent?.noGiftAmounts).toBe(
-			site.platform || undefined,
-		);
-		expect(readiness.some((r) => r.id === "form")).toBe(!site.platform);
+		expect(presets.structuredContent?.noGiftAmounts).toBe(plain || undefined);
+		expect(readiness.some((r) => r.id === "form")).toBe(!plain);
 	});
 
 	test("a create alone never publishes", async () => {
@@ -203,16 +223,88 @@ describe.each(SITES)("the created draft's card on %s", (_, site) => {
 			expect.stringMatching(/publish/),
 		);
 	});
-
-	test("a repeat keeps a goal the operator has since changed, and its card shows that one", async () => {
-		const { id } = cardOf(await tool("create_campaign", YEAR_END)).campaign;
-		await tool("update_campaign_settings", { id, goal: usd("15000.00") });
-
-		const again = await tool("create_campaign", YEAR_END);
-
-		expect(cardOf(again).campaign.goal).toEqual(usd("15000.00"));
-	});
 });
+
+const ZONE_ASKED =
+	"The end date, Dec 31, 2099, isn't set: the site needs the time zone that day ends in. Ask the operator which one, and never choose it for them, since it sets the hour the campaign closes. Then call update_campaign_settings with end_date 2099-12-31 and time_zone together.";
+
+describe.each(ZONED_SITES)(
+	"the end date a preset can't set on %s",
+	(_, site) => {
+		beforeEach(async () => {
+			await serve(site);
+			return () => db.close();
+		});
+
+		test("leaves the goal and story saved, sends no zone, and says what is left for the date", async () => {
+			const created = await tool("create_campaign", YEAR_END);
+
+			expect(created.structuredContent).toMatchObject({
+				failedStep: null,
+				openEndDate: "2099-12-31",
+				steps: [
+					{ step: "create", status: "done" },
+					{ step: "settings", status: "done" },
+					{ step: "form", status: "skipped" },
+					{ step: "page", status: "done" },
+				],
+			});
+			expect(saidIn(created).split("\n")).toEqual([
+				`Created a draft campaign "${YEAR_END.title}" for Hope Shelter from the year-end giving preset: goal $12,000.00 and a starter story for the operator to replace. Donors can't see it until it's published.`,
+				OWN_PAGE,
+				ZONE_ASKED,
+			]);
+			expect(created.content[1]?.text).toBe(
+				`Draft created: ${YEAR_END.title}, end date needs a time zone`,
+			);
+			const fromCard = await tool("app_create_campaign", {
+				title: "From the card",
+				theme: "year_end",
+				goal: YEAR_END.preset.goal,
+				endDate: YEAR_END.preset.end_date,
+				suggestedAmounts: YEAR_END.preset.suggested_amounts,
+			});
+			expect(fromCard.structuredContent).toMatchObject({
+				failedStep: null,
+				openEndDate: "2099-12-31",
+			});
+			expect(fromCard.content[1]?.text).toBe(
+				"Draft created: From the card, end date needs a time zone",
+			);
+			expect(JSON.stringify(writes())).not.toContain("time_zone");
+		});
+
+		test("is set by the call the answer names, on a tool that lists the time zone", async () => {
+			const { id } = cardOf(await tool("create_campaign", YEAR_END)).campaign;
+			const { tools } = (await rpc(await send("tools/list"))).result;
+			const settings = tools.find(
+				(t: { name: string }) => t.name === "update_campaign_settings",
+			);
+
+			const saved = await tool("update_campaign_settings", {
+				id,
+				end_date: "2099-12-31",
+				time_zone: "Asia/Manila",
+			});
+
+			expect(settings.inputSchema.properties).toHaveProperty("time_zone");
+			expect(saved.isError).toBeUndefined();
+			const shown = await tool("show_campaign_results", { id });
+			expect(shown.structuredContent).toMatchObject({
+				campaign: { endDate: "2099-12-31" },
+			});
+		});
+
+		test("is still named when the story after it is refused", async () => {
+			failNext("PATCH", /\/(blocks|content)$/);
+
+			const created = await tool("create_campaign", YEAR_END);
+
+			expect(created.structuredContent?.failedStep).toBe("page");
+			expect(saidIn(created)).toContain(ZONE_ASKED);
+		});
+	},
+);
 
 const OWN_PAGE =
 	"Donors give on the campaign's own page, so it needs no donation form, and its gift amounts can't be set from here.";
@@ -221,6 +313,15 @@ describe("on Platform", () => {
 	beforeEach(async () => {
 		await serve({ platform: true });
 		return () => db.close();
+	});
+
+	test("a repeat keeps a goal the operator has since changed, and its card shows that one", async () => {
+		const { id } = cardOf(await tool("create_campaign", YEAR_END)).campaign;
+		await tool("update_campaign_settings", { id, goal: usd("15000.00") });
+
+		const again = await tool("create_campaign", YEAR_END);
+
+		expect(cardOf(again).campaign.goal).toEqual(usd("15000.00"));
 	});
 
 	test("creates, sets the goal and end date and the starter page, each write on the version the one before returned, and makes no form", async () => {
@@ -402,6 +503,7 @@ describe("on Platform", () => {
 					`^Partly created "Flood relief" for Hope Shelter: the ${step} step failed\\.`,
 				),
 			);
+			expect(writes().filter((w) => path.test(w.path))).toHaveLength(1);
 			expect(
 				deployment.calls.some(
 					(c) => c.method === "POST" && c.path.endsWith("/end"),
@@ -495,6 +597,11 @@ describe("on Standalone", () => {
 				method: "PATCH",
 				path: "/connector/v1/campaigns/cmp_1/settings",
 				body: { goal: PRESET.goal, end_date: "2099-12-31" },
+			},
+			{
+				method: "PATCH",
+				path: "/connector/v1/campaigns/cmp_1/settings",
+				body: { goal: PRESET.goal },
 			},
 			{
 				method: "PATCH",

@@ -42,6 +42,8 @@ export type PresetCreated = {
 	failedStep: PresetStep | null;
 	/** The site answered the create with a draft an earlier call under this title made. */
 	replayed: boolean;
+	/** The preset's end date (YYYY-MM-DD) when it isn't set: the site takes it only with a time zone, which the operator chooses. */
+	openEndDate?: string;
 };
 
 export type DeploymentDeps = {
@@ -76,6 +78,13 @@ export function failureDetail(error: unknown): string {
 	return problem?.detail ?? problem?.title ?? "The site refused this step.";
 }
 
+// Standalone keeps the zone a campaign's end day ends in. It refuses a first
+// end date sent without one, and saves nothing else in that edit.
+const asksForTimeZone = (error: unknown): boolean =>
+	error instanceof DeploymentRejected &&
+	error.status === 422 &&
+	error.problem?.errors?.some((e) => e.path === "time_zone") === true;
+
 class StepSkipped extends Error {
 	override readonly name = "StepSkipped";
 }
@@ -89,9 +98,11 @@ const NO_FORM_NEEDED =
  * Creates a draft campaign and dresses it from `preset`, composing the
  * deployment's own writes: the create, the goal and end date, then the theme's
  * starter page. Each campaign write carries the version the one before it
- * returned. A failure on the create throws as a plain create's would; one after
- * it ends the run there and is reported in the result, the draft left as it
- * stands (donors can't see it).
+ * returned. Where the site asks which time zone the end date is in, the goal
+ * goes in without it and the date is reported as `openEndDate`, never sent with
+ * a zone chosen here. A failure on the create throws as a plain create's would;
+ * one after it ends the run there and is reported in the result, the draft left
+ * as it stands (donors can't see it).
  * A create the site replays onto a campaign that is no longer a draft throws
  * a ToolRefusal and writes nothing; onto a draft, it fills in only what that
  * draft still lacks.
@@ -125,7 +136,9 @@ export async function createCampaignWithPreset(
 		}
 	}
 
-	// A step resolves with a detail when it did only part of its write.
+	let openEndDate: string | undefined;
+	// A step resolves with a detail when it did only part of its write, except
+	// where the end date needs a time zone: `openEndDate` says that.
 	const run: Record<
 		Exclude<PresetStep, "create" | "form">,
 		() => Promise<string | undefined>
@@ -145,12 +158,24 @@ export async function createCampaignWithPreset(
 				throw new StepSkipped(
 					"The campaign already has a goal and an end date, so they were left as they are.",
 				);
-			const answer = await client.call(
-				connection,
-				"campaigns.update_settings",
-				{ id, ...unset, ...versioned(campaign) },
-			);
-			campaign = bodyOf(answer.body);
+			const save = async (settings: Body) => {
+				const answer = await client.call(
+					connection,
+					"campaigns.update_settings",
+					{ id, ...settings, ...versioned(campaign) },
+				);
+				campaign = bodyOf(answer.body);
+			};
+			try {
+				await save(unset);
+			} catch (error) {
+				// a site that asks for a zone never replays a create, so the goal is
+				// always still to be set there
+				if (!("goal" in unset) || !asksForTimeZone(error)) throw error;
+				await save({ goal: preset.goal });
+				openEndDate = preset.end_date;
+				return undefined;
+			}
 			if (!("goal" in unset))
 				return "Set the end date only: the campaign already had a goal.";
 			if (!("end_date" in unset))
@@ -210,6 +235,7 @@ export async function createCampaignWithPreset(
 		steps,
 		failedStep,
 		replayed,
+		...(openEndDate === undefined ? {} : { openEndDate }),
 	};
 }
 
@@ -304,14 +330,14 @@ const STEP_TOOLS: Record<Exclude<PresetStep, "create" | "form">, string> = {
 	page: "update_campaign_blocks or update_campaign_content",
 };
 
-/** What the chat reads of a preset create: what was made, and on a failure what is left to do and with which tool. */
+/** What the chat reads of a preset create: what was made, and after a failure or an end date that needs a time zone, what is left to do and with which tool. */
 export function presetCreatedText(
 	created: PresetCreated,
 	preset: Preset,
 	org: string,
 	locale: string,
 ): string {
-	const { campaign, steps, failedStep, replayed } = created;
+	const { campaign, steps, failedStep, replayed, openEndDate } = created;
 	const lines: string[] = [];
 	const exists = `A draft campaign "${campaign.title}" already exists for ${org}, so no new one was made.`;
 	if (failedStep === null) {
@@ -324,7 +350,9 @@ export function presetCreatedText(
 			...(done("settings")
 				? [
 						`goal ${formatMoney(preset.goal.amount, preset.goal.currency, locale)}`,
-						`ending ${formatDate(preset.end_date, locale)}`,
+						...(openEndDate === undefined
+							? [`ending ${formatDate(preset.end_date, locale)}`]
+							: []),
 					]
 				: []),
 			...(done("page") ? ["a starter story for the operator to replace"] : []),
@@ -376,6 +404,11 @@ export function presetCreatedText(
 			: `Partly created "${campaign.title}" for ${org}: the ${failedStep} step failed.`;
 		lines.push(
 			`${lead} ${failed?.detail ?? ""} The draft exists, donors can't see it, and nothing was undone. Finish it by setting the ${left.join(", then ")}.`,
+		);
+	}
+	if (openEndDate !== undefined) {
+		lines.push(
+			`The end date, ${formatDate(openEndDate, locale)}, isn't set: the site needs the time zone that day ends in. Ask the operator which one, and never choose it for them, since it sets the hour the campaign closes. Then call update_campaign_settings with end_date ${openEndDate} and time_zone together.`,
 		);
 	}
 	lines.push(JSON.stringify(created));

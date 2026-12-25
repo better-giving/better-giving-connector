@@ -247,7 +247,10 @@ describe.each(["older", "older-blocks"] as const)("an %s site", (site) => {
 	test("publishing a live campaign with a held edit sends it", async () => {
 		await serve(site);
 		const id = await seeded("published");
-		await tool("update_campaign_settings", { id, end_date: "2099-12-31" });
+		await tool("update_campaign_settings", {
+			id,
+			goal: { amount: "500.00", currency: "USD" },
+		});
 		expect(await heldOn(id)).toBe(true);
 		deployment.calls.length = 0;
 

@@ -20,6 +20,8 @@ import { memoryDrafts } from "../memory-drafts";
 const REPLAY =
 	"Already done: this matches an earlier call with the same details, so nothing new was recorded. The original result follows.";
 const UNKNOWN = "can't do this through the connector yet";
+// Platform's words for an action only a nonprofit's own site serves.
+const OWN_SITE_ONLY = "belongs to nonprofits with their own site";
 const REFUSED = "no longer accepts this connection";
 
 const MVP = new Set<string>(MVP_ACTIONS);
@@ -438,7 +440,8 @@ function outcomeOf(
 	isError: boolean | undefined,
 ): LiveRow["outcome"] {
 	if (text.split("\n").includes(REPLAY)) return "replay";
-	if (text.includes(UNKNOWN)) return "unknown_action";
+	if (text.includes(UNKNOWN) || text.includes(OWN_SITE_ONLY))
+		return "unknown_action";
 	if (text.includes(REFUSED)) return "key_refused";
 	if (isError === true) return "error";
 	return "ok";
