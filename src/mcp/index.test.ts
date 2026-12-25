@@ -892,7 +892,7 @@ const PROMPT_TEXTS = [
 		name: "start-campaign",
 		title: "Start a campaign",
 		description: "Set up a new campaign from recommended settings.",
-		text: "Start a new campaign for our nonprofit, with its goal, suggested amounts, run length and theme recommended from our past campaigns.",
+		text: "Start a new campaign for our nonprofit. Keep any goal, end date or name I've given, and recommend the rest (its goal, suggested amounts, run length and theme) from our past campaigns.",
 	},
 	{
 		name: "campaign-results",
@@ -941,7 +941,7 @@ const BETTER_GIVING_TEXT_FULL = `${MENU_HEAD}
 
 ${MENU_PICK}
 
-1. Start a campaign: "Start a new campaign for our nonprofit, with its goal, suggested amounts, run length and theme recommended from our past campaigns."
+1. Start a campaign: "Start a new campaign for our nonprofit. Keep any goal, end date or name I've given, and recommend the rest (its goal, suggested amounts, run length and theme) from our past campaigns."
 2. How is my campaign doing: "How is my campaign doing? Show me its status, its progress toward the goal and its results."
 3. Publish my campaign: "Publish my campaign. If I haven't said which one, ask me. Say what donors will see and wait for my explicit yes in this chat before calling publish_campaign."
 4. Year-end summary: "Write our year-end summary for this calendar year: the total raised, the number of gifts and donors, and how each campaign did. Say if anything looks incomplete."

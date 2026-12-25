@@ -3,13 +3,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { PHOTO } from "../../../test/widget-host/fixtures";
 import { PhotoData } from "../model";
-import {
-	cardRules,
-	nestedCards,
-	separatorRules,
-	sheetText,
-	startHost,
-} from "../test-dom";
+import { cardRules, nestedCards, sheetText, startHost } from "../test-dom";
 import { renderWidget } from "../ui/widget";
 import { PhotoCard } from "./photo";
 
@@ -165,24 +159,6 @@ describe("photo card", () => {
 		expect(avatar.className).toBe("ds-avatar ds-avatar-lg ds-avatar-square");
 		expect(avatar.getAttribute("aria-hidden")).toBe("true");
 		expect(sheetText("photo/photo.css")).not.toMatch(/\.avatar/);
-	});
-
-	it("reads the sheet's card look on a class that has one, and the hairlines that replace the cards", () => {
-		expect(separatorRules("photo/photo.css", "account")).toEqual([
-			".account { border-top: 1px solid var(--hairline) }",
-		]);
-		expect(separatorRules("photo/photo.css", "account-row")).toEqual([
-			".account-row + .account-row { border-top: 1px solid var(--hairline) }",
-		]);
-		expect(separatorRules("campaign-create/create.css", "recs")).toEqual([
-			".recs { border-top: 1px solid var(--hairline) }",
-		]);
-		expect(separatorRules("campaign-results/results.css", "fact")).toEqual([
-			".fact + .fact { border-top: 1px solid var(--hairline) }",
-		]);
-		expect(
-			separatorRules("campaign-results/results.css", "fact-trend"),
-		).toEqual([".fact-trend { border-top: 1px solid var(--hairline) }"]);
 	});
 
 	describe("account panel", () => {

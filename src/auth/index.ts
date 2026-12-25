@@ -80,7 +80,7 @@ export interface AuthFacade {
 	 * the token is missing, malformed, unknown, expired, revoked, issued for
 	 * another resource, or DPoP-bound without a matching proof. `readOnly` is
 	 * whether the token was granted `read_only`, and `client` the chat app it
-	 * was issued to (null for any other), both read from the verified token,
+	 * was issued to (null for any other), both known from the verified token,
 	 * never from the request.
 	 */
 	authenticateMcp(req: Request): Promise<{

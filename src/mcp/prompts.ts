@@ -23,7 +23,7 @@ export const PROMPTS: readonly PromptSpec[] = [
 		name: "start-campaign",
 		title: "Start a campaign",
 		description: "Set up a new campaign from recommended settings.",
-		text: "Start a new campaign for our nonprofit, with its goal, suggested amounts, run length and theme recommended from our past campaigns.",
+		text: "Start a new campaign for our nonprofit. Keep any goal, end date or name I've given, and recommend the rest (its goal, suggested amounts, run length and theme) from our past campaigns.",
 		needs: ["recommend_campaign_presets", "create_campaign"],
 	},
 	{

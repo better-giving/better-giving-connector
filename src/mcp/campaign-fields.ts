@@ -62,8 +62,8 @@ const unspaced = (text: string) => text.replace(/\s+/g, "");
 
 /**
  * The preset whose starter story the page still holds word for word, or null
- * once the operator has replaced any of it. No deployment stores the theme a
- * campaign was made from; the story is the one trace of it.
+ * when it has no story or the operator has replaced any of it. No deployment
+ * stores the theme a campaign was made from; the story is the one trace of it.
  */
 export function starterThemeOf(campaign: Body): ThemeName | null {
 	const text = unspaced(storyText(campaign));
