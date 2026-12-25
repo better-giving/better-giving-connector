@@ -59,7 +59,7 @@ function Header(props: { data: CampaignResultsData; id: string }) {
 	let sub: Child;
 	if (campaign.status === "draft")
 		sub = props.data.publishSwitch
-			? "Not published · donors can't see it"
+			? "Donors can't see it"
 			: "Not published · donors can't see it yet";
 	else if (campaign.status === "ended")
 		sub = ends ? <>Ended {ends}</> : "Ended";

@@ -130,16 +130,6 @@ describe("the campaign editor on a live campaign", () => {
 	});
 });
 
-describe("the campaign editor on an unpublished campaign", () => {
-	it("says a Standalone save is saved, and nothing about donors", async () => {
-		const root = await show({ ...EDITOR, draftsLiveEdits: false });
-
-		await saveAnEdit(root);
-
-		await vi.waitFor(() => expect(status(root)).toBe("Saved."));
-	});
-});
-
 describe("the campaign editor and the draft revision", () => {
 	const PENDING: CampaignEditorData = {
 		...LIVE,

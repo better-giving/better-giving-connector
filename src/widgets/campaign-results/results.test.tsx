@@ -325,7 +325,9 @@ describe("a campaign on a site with the publish switch", () => {
 			],
 		]);
 		expect(root.querySelector(".confirm")).toBeNull();
-		expect(root.textContent).toContain("Not published · donors can't see it");
+		expect(root.querySelector(".subtitle")?.textContent).toBe(
+			"Donors can't see it",
+		);
 		await vi.waitFor(() =>
 			expect(document.activeElement).toBe(root.querySelector("h2.title")),
 		);

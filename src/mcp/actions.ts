@@ -246,8 +246,8 @@ export const DESTRUCTIVE: Hints = {
 export const LIVE_EDITS_DRAFT =
 	"On a live campaign the change is saved as a draft donors don't see, and goes live when publish_campaign is called again.";
 // Standalone saves an edit to a live campaign itself. A site with the publish
-// switch shows donors at once; an older one holds it, and its answer says so
-// in has_unpublished_changes.
+// switch shows donors the edit at once; an older one holds it, and its answer
+// says so in has_unpublished_changes.
 export const LIVE_EDITS_SHOW =
 	"Donors can see an edit to a live campaign as soon as it is saved, so for a live one say what will change and get the operator's yes in the chat first. If the result has has_unpublished_changes true, donors see the edit once the campaign is published again.";
 const CONFIRMED =

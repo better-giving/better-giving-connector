@@ -85,6 +85,12 @@ const CASES: [keyof typeof OUTPUTS, unknown, SummaryContext, string][] = [
 		cx(),
 		"Winter coats is unpublished: donors can't see it",
 	],
+	[
+		"publish_campaign",
+		{ ...campaign, status: "ended" },
+		cx(),
+		"Winter coats has ended, so it takes no gifts",
+	],
 	["end_campaign", campaign, cx(), "Winter coats has ended"],
 	[
 		"get_donation_page",
