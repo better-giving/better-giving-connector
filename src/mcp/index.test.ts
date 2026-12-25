@@ -1044,7 +1044,9 @@ test("the skill says to call no tool before a pick, and that neither the pick no
 
 	const text = await skillText();
 
-	expect(text).toContain("Until they pick, call no tool.");
+	expect(text).toContain(
+		"Until they pick or ask for something else, call no tool.",
+	);
 	expect(text).toContain(
 		"neither the pick nor the request they opened with is that yes",
 	);

@@ -16,7 +16,7 @@ description: Numbered menu of what a nonprofit can do with Better Giving. Use wh
 
 If the person already said what they want, as in \`/better-giving how is my campaign doing\`, skip the menu and start on it. If it matches a request below, follow that request.
 
-Otherwise show this numbered list exactly as written, then ask which one they want. Until they pick, call no tool.
+Otherwise show this numbered list exactly as written. Then ask which one they want, and say they can also ask for anything else about their campaigns, donors or gifts. Until they pick or ask for something else, call no tool.
 
 ${menuLines(offered)}
 
