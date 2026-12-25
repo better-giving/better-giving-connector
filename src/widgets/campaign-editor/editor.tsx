@@ -16,17 +16,18 @@ function edited(page: Page, loaded: Page): Page {
 		pageKind: "content",
 		content: Object.fromEntries(
 			Object.entries(page.content).filter(
-				([key, value]) => value !== before[key],
+				([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key]),
 			),
 		),
 	};
 }
 
-/** Whether `page` holds something to save: a content edit typed and undone again leaves nothing, which the site refuses. */
+/** Whether `page` holds something to save: an edit typed and undone again leaves nothing. */
 function differs(page: Page, from: Page): boolean {
-	if (page === from) return false;
 	const rest = edited(page, from);
-	return rest.pageKind !== "content" || Object.keys(rest.content).length > 0;
+	return rest.pageKind === "content"
+		? Object.keys(rest.content).length > 0
+		: JSON.stringify(page) !== JSON.stringify(from);
 }
 
 export function CampaignEditor(props: { data: CampaignEditorData }) {
@@ -110,14 +111,15 @@ export function CampaignEditor(props: { data: CampaignEditorData }) {
 			id: campaign.id,
 			giftsGoTo: null,
 		});
-		setBusy(null);
 		if (!res.ok) {
+			setBusy(null);
 			setError(res.error);
 			return;
 		}
 		const refreshed = await callTool(host, "app_get_campaign_editor", {
 			id: campaign.id,
 		});
+		setBusy(null);
 		if (refreshed.ok) apply(refreshed.data, "Published.", sent);
 		else setStatus("Published.");
 	};

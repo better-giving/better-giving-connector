@@ -69,6 +69,9 @@ function RichText(props: {
 	const { value } = props;
 	// a ref: state would draw the box once before its new document arrives, and move the caret
 	const typed = useRef<{ doc: unknown; text: string } | null>(null);
+	// the document the site sent: text typed back to it keeps its formatting
+	const read = useRef(value);
+	if (typed.current?.doc !== value) read.current = value;
 	return (
 		<Text
 			label={props.label}
@@ -84,7 +87,10 @@ function RichText(props: {
 					: plainText(value)
 			}
 			onInput={(text) => {
-				const doc = richText(text);
+				const doc =
+					read.current && text === plainText(read.current)
+						? read.current
+						: richText(text);
 				typed.current = { doc, text };
 				props.onInput(doc);
 			}}
@@ -171,6 +177,12 @@ function Photo(props: {
 	const { host } = useSession();
 	const hintId = useId();
 	const [error, setError] = useState<string | null>(null);
+	const live = props.data.campaign.status === "published";
+	// a live better.giving campaign takes no photo while its edits wait as a draft
+	const first =
+		live && props.data.draftsLiveEdits
+			? "Publish your edits first"
+			: "Save your edits first";
 	const open = async () => {
 		setError(null);
 		const res = await callTool(host, "app_photo_upload_link", {
@@ -208,8 +220,9 @@ function Photo(props: {
 				</Button>
 			</div>
 			<p class="ds-field-help" id={hintId}>
-				Save your edits first, then upload on the one-time page this opens.
-				Reopen the editor before you edit again.
+				{live && "Donors see a new photo as soon as it's uploaded. "}
+				{first}, then upload on the one-time page this opens. Reopen the editor
+				before you edit again.
 			</p>
 			{error && (
 				<p class="error-line" role="alert">

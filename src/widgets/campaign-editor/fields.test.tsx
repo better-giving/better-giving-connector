@@ -1,7 +1,11 @@
 /** @jsxImportSource hono/jsx/dom */
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { CONTENT_EDITOR, EDITOR } from "../../../test/widget-host/fixtures";
+import {
+	blobImage,
+	CONTENT_EDITOR,
+	EDITOR,
+} from "../../../test/widget-host/fixtures";
 import { CampaignEditorData } from "../model";
 import { flush, startHost } from "../test-dom";
 import { renderWidget } from "../ui/widget";
@@ -18,12 +22,17 @@ beforeEach(() => {
 	opened.length = 0;
 });
 
-async function show(data: CampaignEditorData) {
+async function show(data: CampaignEditorData, linkRefusal?: string) {
 	const { bridge, host } = await startHost({ context: {} });
 	bridge.oncalltool = async ({ name, arguments: args = {} }) => {
 		if (name === "app_save_campaign_edit") saved.push(args);
 		if (name === "app_photo_upload_link") {
 			asked.push(args);
+			if (linkRefusal !== undefined)
+				return {
+					isError: true,
+					content: [{ type: "text", text: linkRefusal }],
+				};
 			return {
 				content: [{ type: "text", text: "ok" }],
 				structuredContent: { url: UPLOAD, expiresAt: "2030-01-01T00:00:00Z" },
@@ -152,6 +161,51 @@ describe("the editor's cover photo", () => {
 		expect(asked).toEqual([{ id: EDITOR.campaign.id }]);
 	});
 
+	it("says why when the site gives no upload page", async () => {
+		const root = await show(EDITOR, "Publish the draft edits first.");
+
+		button(root, "Replace photo")?.click();
+
+		await vi.waitFor(() =>
+			expect(root.querySelector('[role="alert"]')?.textContent).toBe(
+				"Publish the draft edits first.",
+			),
+		);
+		expect(opened).toEqual([]);
+	});
+
+	it("tells what to do with unsaved edits first, and when donors see the photo", async () => {
+		const hint = (root: HTMLElement) =>
+			document.getElementById(
+				button(root, "Replace photo")?.getAttribute("aria-describedby") ?? "",
+			)?.textContent;
+		const live = { ...EDITOR.campaign, status: "published" as const };
+
+		const draft = hint(await show(EDITOR));
+		expect(draft).toMatch(/^Save your edits first, then upload/);
+		expect(
+			hint(await show({ ...EDITOR, campaign: live, draftsLiveEdits: true })),
+		).toMatch(
+			/^Donors see a new photo as soon as it's uploaded\. Publish your edits first, then upload/,
+		);
+		expect(hint(await show(CONTENT_EDITOR))).toMatch(
+			/^Donors see a new photo as soon as it's uploaded\. Save your edits first, then upload/,
+		);
+	});
+
+	it("is shown on a Standalone page whose site gives its address", async () => {
+		const root = await show({
+			...CONTENT_EDITOR,
+			images: { storm: blobImage("storm") },
+		});
+
+		expect(
+			root
+				.querySelector('img[alt="Volunteers unloading food packs"]')
+				?.getAttribute("src"),
+		).toBe(blobImage("storm"));
+	});
+
 	it("draws no empty frame where the site gives no address for it", async () => {
 		const root = await show({ ...CONTENT_EDITOR, images: {} });
 
@@ -260,6 +314,64 @@ describe("a Standalone page in the editor", () => {
 		expect(help()).toContain("An edit here removes");
 		await type(root, "Story", "Plain");
 		await vi.waitFor(() => expect(help()).not.toContain("removes"));
+	});
+});
+
+describe("an edit typed and undone again", () => {
+	const bold = {
+		type: "doc",
+		content: [
+			{
+				type: "paragraph",
+				content: [{ type: "text", text: "Bold", marks: [{ type: "bold" }] }],
+			},
+		],
+	};
+
+	it.each([
+		["Title", EDITOR],
+		["Goal (USD)", EDITOR],
+		["Heading", CONTENT_EDITOR],
+		["Story", CONTENT_EDITOR],
+		["Photo description (alt text)", CONTENT_EDITOR],
+		["Amount 1 (USD)", CONTENT_EDITOR],
+		["What amount 1 buys", CONTENT_EDITOR],
+		["Question 1", CONTENT_EDITOR],
+		["Answer 1", CONTENT_EDITOR],
+	])("leaves nothing to save in %s", async (label, data) => {
+		const root = await show(data);
+		const before = field(root, label).value;
+
+		await type(root, label, "77");
+		expect(button(root, "Save")?.disabled).toBe(false);
+		await type(root, label, before);
+
+		expect(button(root, "Save")?.disabled).toBe(true);
+		expect(root.querySelector(".editor-saved")?.textContent).toBe("Saved");
+	});
+
+	it("keeps a story's formatting when another field is saved", async () => {
+		const root = await show({
+			...CONTENT_EDITOR,
+			page: {
+				pageKind: "content",
+				content: { heading: "Before", story: bold },
+			},
+		});
+
+		await type(root, "Story", "Bolder");
+		await type(root, "Story", "Bold");
+		expect(
+			document.getElementById(
+				field(root, "Story").getAttribute("aria-describedby") ?? "",
+			)?.textContent,
+		).toContain("An edit here removes");
+		await type(root, "Heading", "After");
+
+		expect(await savedPage(root)).toEqual({
+			pageKind: "content",
+			content: { heading: "After" },
+		});
 	});
 });
 

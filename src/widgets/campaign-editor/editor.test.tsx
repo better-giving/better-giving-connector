@@ -251,6 +251,7 @@ describe("campaign editor tier amounts", () => {
 		const [first] = await openAmounts(root);
 
 		type(first, "12.34");
+		expect(first?.validity.stepMismatch).toBe(false);
 		await clickButton(root, "Save");
 
 		await vi.waitFor(() => expect(saves()).toHaveLength(1));
@@ -356,19 +357,6 @@ describe("a Standalone edit undone again", () => {
 			? (CONTENT_EDITOR.page.content.heading ?? "")
 			: "";
 
-	it("leaves nothing to save", async () => {
-		const root = await show(CONTENT_EDITOR);
-
-		await editField(root);
-		await editField(root, HEADING);
-
-		const save = [...root.querySelectorAll("button")].find(
-			(b) => b.textContent === "Save",
-		);
-		expect(save?.disabled).toBe(true);
-		expect(root.querySelector(".editor-saved")?.textContent).toBe("Saved");
-	});
-
 	it("is saved again when the save before it held the edit", async () => {
 		const release: (() => void)[] = [];
 		const root = await show(
@@ -391,21 +379,38 @@ describe("a Standalone edit undone again", () => {
 	});
 });
 
-describe("the editor's buttons while a save runs", () => {
-	it("are all off, so a second press can't send the same version twice", async () => {
-		const root = await show(
-			{ ...LIVE, draftsLiveEdits: true, pendingDraft: true },
-			() => new Promise(() => {}),
+describe("the editor's buttons while a call runs", () => {
+	const PENDING = { ...LIVE, draftsLiveEdits: true, pendingDraft: true };
+	const enabled = (root: HTMLElement) =>
+		["Save", "Publish changes", "Discard draft edits"].filter(
+			(label) =>
+				[...root.querySelectorAll("button")].find(
+					(b) => b.textContent === label,
+				)?.disabled === false,
 		);
+
+	it("are all off, so a second press can't send the same version twice", async () => {
+		const root = await show(PENDING, () => new Promise(() => {}));
 
 		await saveAnEdit(root);
 
 		await vi.waitFor(() => expect(saves()).toHaveLength(1));
-		for (const label of ["Save", "Publish changes", "Discard draft edits"])
-			expect(
-				[...root.querySelectorAll("button")].find(
-					(b) => b.textContent === label,
-				)?.disabled,
-			).toBe(true);
+		expect(enabled(root)).toEqual([]);
+	});
+
+	it("stay off after a publish until the editor has read the result", async () => {
+		const root = await show(PENDING, ({ name }) =>
+			name === "app_get_campaign_editor"
+				? new Promise(() => {})
+				: answer(RESULTS_LIVE),
+		);
+
+		await clickButton(root, "Publish changes");
+		await vi.waitFor(() =>
+			expect(calls.at(-1)?.name).toBe("app_get_campaign_editor"),
+		);
+		await editField(root);
+
+		expect(enabled(root)).toEqual([]);
 	});
 });
