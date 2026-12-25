@@ -158,18 +158,28 @@ describe("the campaign editor and the draft revision", () => {
 		content: [{ type: "text", text: CHANGED }],
 	});
 
-	it("saves with the revision it was opened with, then with the one each save returned", async () => {
+	it("saves with the revision it was opened with, then with the version and revision the save before returned", async () => {
 		const root = await show(PENDING, () =>
-			answer({ ...PENDING, draftRevision: 4 }),
+			answer({
+				...PENDING,
+				campaign: { ...PENDING.campaign, version: "15" },
+				draftRevision: 4,
+			}),
 		);
 
 		await saveAnEdit(root);
 		await vi.waitFor(() => expect(status(root)).toBe("Saved as a draft."));
-		expect(saves()[0]?.args.draftRevision).toBe(3);
+		expect(saves()[0]?.args).toMatchObject({
+			expectedVersion: "14",
+			draftRevision: 3,
+		});
 
 		await saveAnEdit(root);
 		await vi.waitFor(() => expect(saves()).toHaveLength(2));
-		expect(saves()[1]?.args.draftRevision).toBe(4);
+		expect(saves()[1]?.args).toMatchObject({
+			expectedVersion: "15",
+			draftRevision: 4,
+		});
 	});
 
 	it("discards with the current revision", async () => {
@@ -266,7 +276,9 @@ describe("campaign editor tier amounts", () => {
 	async function openAmounts(root: HTMLElement) {
 		return vi.waitFor(() => {
 			const fields = [
-				...root.querySelectorAll<HTMLInputElement>('input[type="number"]'),
+				...root.querySelectorAll<HTMLInputElement>(
+					'input[inputmode="decimal"]',
+				),
 			];
 			expect(fields.length).toBeGreaterThan(0);
 			return fields;
@@ -284,7 +296,6 @@ describe("campaign editor tier amounts", () => {
 		const [first] = await openAmounts(root);
 
 		type(first, "12.34");
-		expect(first?.validity.stepMismatch).toBe(false);
 		await clickButton(root, "Save");
 
 		await vi.waitFor(() => expect(saves()).toHaveLength(1));
@@ -293,7 +304,55 @@ describe("campaign editor tier amounts", () => {
 		});
 	});
 
-	it("saves a whole yen amount but not a fractional one", async () => {
+	const describedBy = (field: HTMLInputElement | undefined) =>
+		document.getElementById(field?.getAttribute("aria-describedby") ?? "")
+			?.textContent;
+	const saveIsOff = (root: HTMLElement) =>
+		[...root.querySelectorAll("button")].find((b) => b.textContent === "Save")
+			?.disabled;
+
+	it.each(["", "0", "-5", "12.345", "5000,50", "ten"])(
+		"holds Save on %j, which is no amount, and says why beside it",
+		async (value) => {
+			const root = await show(CONTENT_EDITOR);
+			await editField(root);
+			await vi.waitFor(() => expect(saveIsOff(root)).toBe(false));
+			const [first] = await openAmounts(root);
+
+			type(first, value);
+			await flush();
+
+			expect(saveIsOff(root)).toBe(true);
+			expect(first?.value).toBe(value);
+			expect(first?.getAttribute("aria-invalid")).toBe("true");
+			expect(describedBy(first)).toBe(
+				"Enter an amount above zero, with at most 2 decimals, such as 25 or 12.50.",
+			);
+
+			type(first, "1,250.5");
+			await clickButton(root, "Save");
+			await vi.waitFor(() => expect(saves()).toHaveLength(1));
+			expect(saves()[0]?.args.page).toMatchObject({
+				content: { tiers: [{ amountMinor: 125050 }, { amountMinor: 5000 }] },
+			});
+		},
+	);
+
+	it.each(["12.0", "$12"])(
+		"leaves a half-typed %j as typed, so the rest can follow",
+		async (value) => {
+			const root = await show(CONTENT_EDITOR);
+			const [first] = await openAmounts(root);
+
+			type(first, value);
+			// Save turning on shows the field has been drawn again
+			await vi.waitFor(() => expect(saveIsOff(root)).toBe(false));
+
+			expect(first?.value).toBe(value);
+		},
+	);
+
+	it("saves a whole yen amount but holds a fractional one", async () => {
 		const tiers = [
 			{ amountMinor: 2500, buys: "A coat" },
 			{ amountMinor: 5000, buys: "Boots" },
@@ -304,11 +363,14 @@ describe("campaign editor tier amounts", () => {
 			page: { pageKind: "content", content: { tiers } },
 		});
 		const [first, second] = await openAmounts(root);
-		expect(first?.getAttribute("step")).toBe("1");
 
 		type(first, "1.5");
 		await flush();
 		type(second, "7");
+		await flush();
+		expect(saveIsOff(root)).toBe(true);
+		expect(describedBy(first)).toBe("Enter a whole amount above zero.");
+		type(first, "2500");
 		await clickButton(root, "Save");
 
 		await vi.waitFor(() => expect(saves()).toHaveLength(1));
@@ -325,16 +387,45 @@ describe("campaign editor tier amounts", () => {
 });
 
 describe("the campaign editor's Publish", () => {
+	const ASK_TO_PUBLISH =
+		"Save your edits, then ask in the chat to publish. The first publish sets where the gifts go.";
+
 	it("isn't there where publishing picks the fund, and the editor says where to publish", async () => {
 		const root = await show(EDITOR);
 
 		expect(buttons(root)).toContain("Save");
 		expect(buttons(root)).not.toContain("Publish");
-		expect(root.textContent).toContain("so you can choose where the gifts go");
+		expect(root.textContent).toContain(ASK_TO_PUBLISH);
 
 		const other = await show(DRAFT);
 		expect(buttons(other)).toContain("Publish");
 		expect(other.textContent).not.toContain("where the gifts go");
+	});
+
+	it("goes away when a save finds the campaign is now a draft whose publish picks the fund", async () => {
+		const root = await show({ ...LIVE, draftsLiveEdits: true }, () =>
+			answer(EDITOR),
+		);
+		expect(buttons(root)).toContain("Publish changes");
+
+		await saveAnEdit(root);
+
+		await vi.waitFor(() => expect(root.textContent).toContain(ASK_TO_PUBLISH));
+		expect(buttons(root).filter((b) => b?.startsWith("Publish"))).toEqual([]);
+	});
+
+	it("publishes without sending where the gifts go, which the editor never asks", async () => {
+		const root = await show(DRAFT, ({ name }) =>
+			answer(name === "app_publish_campaign" ? RESULTS_LIVE : DRAFT),
+		);
+
+		await clickButton(root, "Publish");
+
+		await vi.waitFor(() => expect(status(root)).toBe("Published."));
+		expect(calls[0]).toEqual({
+			name: "app_publish_campaign",
+			args: { id: DRAFT.campaign.id },
+		});
 	});
 
 	it("saves unsaved edits first", async () => {
@@ -364,6 +455,82 @@ describe("the campaign editor's Publish", () => {
 			expect(root.querySelector(".error-line")?.textContent).toBe("Nope"),
 		);
 		expect(calls.map((c) => c.name)).toEqual(["app_save_campaign_edit"]);
+	});
+});
+
+describe("after Publish, the editor", () => {
+	it("shows the campaign live", async () => {
+		const published = { ...DRAFT.campaign, status: "published" as const };
+		const root = await show(DRAFT, ({ name }) =>
+			answer(
+				name === "app_publish_campaign"
+					? RESULTS_LIVE
+					: { ...DRAFT, campaign: published },
+			),
+		);
+		expect(root.querySelector(".ds-badge")?.textContent).toBe("Draft");
+
+		await clickButton(root, "Publish");
+
+		await vi.waitFor(() =>
+			expect(root.querySelector(".ds-badge")?.textContent).toBe("Live"),
+		);
+		expect(buttons(root)).not.toContain("Publish");
+	});
+
+	it("says why a publish was refused in part, and can still save and publish what is left", async () => {
+		const pending: CampaignEditorData = {
+			...LIVE,
+			draftsLiveEdits: true,
+			pendingDraft: true,
+			draftRevision: 3,
+		};
+		// the part that went live moved the campaign's version and its draft's revision
+		const left: CampaignEditorData = {
+			...pending,
+			campaign: { ...pending.campaign, version: "15" },
+			draftRevision: 4,
+		};
+		const why = "The settings edits are live now, but the page edits aren't.";
+		const root = await show(pending, ({ name }) =>
+			name === "app_publish_campaign"
+				? { isError: true, content: [{ type: "text", text: why }] }
+				: answer(left),
+		);
+
+		await clickButton(root, "Publish changes");
+		await vi.waitFor(() =>
+			expect(root.querySelector(".error-line")?.textContent).toBe(why),
+		);
+		expect(status(root)).toBe("");
+		await clickButton(root, "Publish changes");
+		await vi.waitFor(() =>
+			expect(
+				calls.filter((c) => c.name === "app_publish_campaign"),
+			).toHaveLength(2),
+		);
+		await saveAnEdit(root);
+
+		await vi.waitFor(() => expect(saves()).toHaveLength(1));
+		expect(saves()[0]?.args).toMatchObject({
+			expectedVersion: "15",
+			draftRevision: 4,
+		});
+	});
+
+	it("announces nothing as published when the publish is refused and the campaign can't be read again", async () => {
+		const why = "The site didn't answer.";
+		const root = await show(DRAFT, () => ({
+			isError: true,
+			content: [{ type: "text", text: why }],
+		}));
+
+		await clickButton(root, "Publish");
+
+		await vi.waitFor(() =>
+			expect(root.querySelector(".error-line")?.textContent).toBe(why),
+		);
+		expect(status(root)).toBe("");
 	});
 });
 

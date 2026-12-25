@@ -1,6 +1,12 @@
 /** @jsxImportSource hono/jsx/dom */
 import type { Child } from "hono/jsx";
-import { useId, useRef, useState } from "hono/jsx/dom";
+import {
+	createContext,
+	useContext,
+	useId,
+	useRef,
+	useState,
+} from "hono/jsx/dom";
 import type { Block, CampaignEditorData, Page, PageContent } from "../model";
 import { Button } from "../ui/button";
 import { ImageWithPlaceholder } from "../ui/image";
@@ -9,6 +15,9 @@ import { useLocale, useSession } from "../ui/widget";
 import { hasFormatting, plainText, richText } from "./rich-text";
 
 const PARAGRAPHS = "Leave a blank line between paragraphs.";
+
+/** True on an ended campaign: its fields can be read and copied, not edited. */
+const ReadOnly = createContext(false);
 
 function Text(props: {
 	label: string;
@@ -19,16 +28,19 @@ function Text(props: {
 	onInput: (value: string) => void;
 }) {
 	const id = useId();
+	const readOnly = useContext(ReadOnly);
+	const hint = readOnly ? undefined : props.hint;
 	const hintId = `${id}-help`;
 	const errorId = `${id}-err`;
 	const described = [
 		props.error !== undefined && errorId,
-		props.hint && hintId,
+		hint && hintId,
 	].filter(Boolean);
 	const common = {
 		id,
 		class: "ds-field-input",
 		value: props.value,
+		readonly: readOnly,
 		"aria-invalid": props.error ? "true" : undefined,
 		"aria-describedby": described.length > 0 ? described.join(" ") : undefined,
 		onInput: (e: Event) =>
@@ -39,21 +51,23 @@ function Text(props: {
 			<label class="ds-label" for={id}>
 				{props.label}
 			</label>
-			{props.rows ? (
-				<textarea rows={props.rows} {...common} />
-			) : (
-				<input type="text" {...common} />
-			)}
-			{props.error !== undefined && (
-				<p class="ds-field-err" id={errorId}>
-					{props.error}
-				</p>
-			)}
-			{props.hint && (
-				<p class="ds-field-help" id={hintId}>
-					{props.hint}
-				</p>
-			)}
+			<div class="ds-field-body">
+				{props.rows ? (
+					<textarea rows={props.rows} {...common} />
+				) : (
+					<input type="text" {...common} />
+				)}
+				{props.error !== undefined && (
+					<p class="ds-field-err" id={errorId}>
+						{props.error}
+					</p>
+				)}
+				{hint && (
+					<p class="ds-field-help" id={hintId}>
+						{hint}
+					</p>
+				)}
+			</div>
 		</div>
 	);
 }
@@ -111,9 +125,36 @@ export const hasValidTitle = (page: Page) =>
 			type !== "title" || (typeof text === "string" && isTitle(text)),
 	);
 
-/** An amount above zero with at most two decimals, as better.giving takes a goal. */
-const isGoal = (amount: string) =>
-	/^\d{1,12}(\.\d{1,2})?$/.test(amount) && Number(amount) > 0;
+const STORY_MAX = 10_000;
+
+/** Whether better.giving refuses the story for its length. One as `read` from the site goes back unchanged, which it takes at any length. */
+const isLongStory = (text: string, read: Page) =>
+	text.length > STORY_MAX &&
+	!(
+		read.pageKind === "blocks" &&
+		read.blocks.some((block) => block.type === "story" && block.text === text)
+	);
+
+/** Whether the story is one better.giving takes. */
+export const hasValidStory = (page: Page, read: Page) =>
+	page.pageKind === "content" ||
+	!page.blocks.some(
+		({ type, text }) =>
+			type === "story" && typeof text === "string" && isLongStory(text, read),
+	);
+
+/** An amount above zero with at most `digits` decimals. */
+const isAmount = (amount: string, digits: number) =>
+	/^\d{1,12}(\.\d+)?$/.test(amount) &&
+	(amount.split(".")[1]?.length ?? 0) <= digits &&
+	Number(amount) > 0;
+
+/** What was typed, as a plain number. A comma goes only where it groups thousands: 5000,50 isn't 500050. */
+const plainAmount = (typed: string) =>
+	typed.replace(/[$\s]/g, "").replace(/,(?=\d{3}(?!\d))/g, "");
+
+/** A goal's two decimals, as better.giving takes it. */
+const isGoal = (amount: string) => isAmount(amount, 2);
 const goalOf = (block: Block) => {
 	const { goal } = block as { goal?: { amount?: unknown } | null };
 	return typeof goal?.amount === "string" ? goal.amount : "";
@@ -127,8 +168,17 @@ export const hasValidGoal = (page: Page) =>
 		return block.type !== "goal-bar" || amount === "" || isGoal(amount);
 	});
 
+/** Whether every gift amount, what it buys and every question holds something: Standalone takes none of them empty. */
+export const hasValidContent = (page: Page) =>
+	page.pageKind === "blocks" ||
+	((page.content.tiers ?? []).every(
+		({ amountMinor, buys }) => amountMinor > 0 && buys !== "",
+	) &&
+		(page.content.faq ?? []).every(({ question }) => question !== ""));
+
 function Goal(props: { block: Block; onChange: (block: Block) => void }) {
 	const id = useId();
+	const readOnly = useContext(ReadOnly);
 	const amount = goalOf(props.block);
 	const wrong = amount !== "" && !isGoal(amount);
 	return (
@@ -142,13 +192,11 @@ function Goal(props: { block: Block; onChange: (block: Block) => void }) {
 				type="text"
 				inputmode="decimal"
 				value={amount}
+				readonly={readOnly}
 				aria-invalid={wrong ? "true" : undefined}
 				aria-describedby={`${id}-err ${id}-help`}
 				onInput={(e: Event) => {
-					// a comma goes only where it groups thousands: 5000,50 isn't 500050
-					const typed = (e.target as HTMLInputElement).value
-						.replace(/[$\s]/g, "")
-						.replace(/,(?=\d{3}(?!\d))/g, "");
+					const typed = plainAmount((e.target as HTMLInputElement).value);
 					props.onChange({
 						...props.block,
 						goal: typed === "" ? null : { amount: typed, currency: "USD" },
@@ -161,7 +209,7 @@ function Goal(props: { block: Block; onChange: (block: Block) => void }) {
 					: ""}
 			</p>
 			<p class="ds-field-help" id={`${id}-help`}>
-				Leave it empty for no goal.
+				{readOnly ? "" : "Leave it empty for no goal."}
 			</p>
 		</div>
 	);
@@ -175,6 +223,7 @@ function Photo(props: {
 	alt: string;
 }) {
 	const { host } = useSession();
+	const readOnly = useContext(ReadOnly);
 	const hintId = useId();
 	const [error, setError] = useState<string | null>(null);
 	const live = props.data.campaign.status === "published";
@@ -199,6 +248,7 @@ function Photo(props: {
 			);
 		});
 	};
+	if (readOnly && props.src === null) return null;
 	return (
 		<div class="ds-field editor-photo">
 			<p class="ds-label">Cover photo</p>
@@ -210,20 +260,24 @@ function Photo(props: {
 						origins={props.data.imageOrigins}
 					/>
 				)}
-				<Button
-					variant="secondary"
-					full
-					describedBy={hintId}
-					onClick={() => void open()}
-				>
-					{props.has ? "Replace photo" : "Add photo"}
-				</Button>
+				{!readOnly && (
+					<Button
+						variant="secondary"
+						full
+						describedBy={hintId}
+						onClick={() => void open()}
+					>
+						{props.has ? "Replace photo" : "Add photo"}
+					</Button>
+				)}
 			</div>
-			<p class="ds-field-help" id={hintId}>
-				{live && "Donors see a new photo as soon as it's uploaded. "}
-				{first}, then upload on the one-time page this opens. Reopen the editor
-				before you edit again.
-			</p>
+			{!readOnly && (
+				<p class="ds-field-help" id={hintId}>
+					{live && "Donors see a new photo as soon as it's uploaded. "}
+					{first}, then upload on the one-time page this opens. Reopen the
+					editor before you edit again.
+				</p>
+			)}
 			{error && (
 				<p class="error-line" role="alert">
 					{error}
@@ -233,6 +287,9 @@ function Photo(props: {
 	);
 }
 
+const count = (n: number, locale: string) =>
+	new Intl.NumberFormat(locale).format(n);
+
 /** One part of better.giving's page: its title, story, cover or goal. Any other block is saved as it was read. */
 function BlockField(props: {
 	data: CampaignEditorData;
@@ -240,6 +297,7 @@ function BlockField(props: {
 	onChange: (block: Block) => void;
 }) {
 	const { block, onChange } = props;
+	const locale = useLocale();
 	const text = typeof block.text === "string" ? block.text : "";
 	const setText = (value: string) => onChange({ ...block, text: value });
 	switch (block.type) {
@@ -260,6 +318,11 @@ function BlockField(props: {
 					label="Story"
 					rows={10}
 					hint={PARAGRAPHS}
+					error={
+						isLongStory(text, props.data.page)
+							? `Shorten the story to ${count(STORY_MAX, locale)} characters or fewer. It has ${count(text.length, locale)}.`
+							: ""
+					}
 					value={text}
 					onInput={setText}
 				/>
@@ -282,50 +345,70 @@ function BlockField(props: {
 	}
 }
 
-/** Minor units per major unit of `currency` in `locale` (100 for USD, 1 for JPY). */
-function minorFactor(currency: string, locale: string): number {
-	const digits =
-		new Intl.NumberFormat(locale, {
-			style: "currency",
-			currency,
-		}).resolvedOptions().maximumFractionDigits ?? 2;
-	return 10 ** digits;
-}
+/** The decimals `currency` has (2 for USD, 0 for JPY). */
+const decimalsOf = (currency: string, locale: string): number =>
+	new Intl.NumberFormat(locale, {
+		style: "currency",
+		currency,
+	}).resolvedOptions().maximumFractionDigits ?? 2;
 
+/** A gift amount. Text that is no amount is handed up as 0, which holds Save. */
 function TierAmount(props: {
 	label: string;
 	amountMinor: number;
-	factor: number;
+	digits: number;
 	onInput: (amountMinor: number) => void;
 }) {
 	const id = useId();
-	const { factor } = props;
+	const readOnly = useContext(ReadOnly);
+	const { amountMinor, digits } = props;
+	const factor = 10 ** digits;
+	// the typed text is kept beside its amount, which prints "12.50" as 12.5
+	const typed = useRef<{ amountMinor: number; text: string } | null>(null);
+	const wrong = amountMinor === 0;
 	return (
 		<div class="ds-field">
 			<label class="ds-label" for={id}>
 				{props.label}
 			</label>
-			<input
-				id={id}
-				class="ds-field-input"
-				type="number"
-				step={factor === 1 ? "1" : "any"}
-				value={props.amountMinor / factor}
-				onInput={(e: Event) => {
-					const n = Number((e.target as HTMLInputElement).value);
-					if (!Number.isFinite(n)) return;
-					// no minor unit: a fraction stays unsaved, and step="1" marks the field
-					if (factor === 1 && !Number.isInteger(n)) return;
-					const minor = Math.round(n * factor);
-					if (minor > 0) props.onInput(minor);
-				}}
-			/>
+			<div class="ds-field-body">
+				<input
+					id={id}
+					class="ds-field-input"
+					type="text"
+					inputmode="decimal"
+					value={
+						typed.current?.amountMinor === amountMinor
+							? typed.current.text
+							: String(amountMinor / factor)
+					}
+					readonly={readOnly}
+					aria-invalid={wrong ? "true" : undefined}
+					aria-describedby={`${id}-err`}
+					onInput={(e: Event) => {
+						const text = (e.target as HTMLInputElement).value;
+						const plain = plainAmount(text);
+						const minor = isAmount(plain, digits)
+							? Math.round(Number(plain) * factor)
+							: 0;
+						typed.current = { amountMinor: minor, text };
+						props.onInput(minor);
+					}}
+				/>
+				<p class="ds-field-err" id={`${id}-err`}>
+					{wrong &&
+						(digits === 0
+							? "Enter a whole amount above zero."
+							: `Enter an amount above zero, with at most ${digits} decimals, such as 25 or ${(12.5).toFixed(digits)}.`)}
+				</p>
+			</div>
 		</div>
 	);
 }
 
 /** A named group of repeated fields. The first one comes from the chat. */
 function Group(props: { name: string; empty: boolean; children: Child }) {
+	if (useContext(ReadOnly) && props.empty) return null;
 	return (
 		<fieldset class="editor-group">
 			<legend>{props.name}</legend>
@@ -350,7 +433,7 @@ function ContentFields(props: {
 	const { data, content } = props;
 	const { hero, tiers = [], faq = [] } = content;
 	const currency = data.formAmounts[0]?.currency ?? "USD";
-	const factor = minorFactor(currency, useLocale());
+	const digits = decimalsOf(currency, useLocale());
 	const set = (patch: Partial<PageContent>) =>
 		props.onChange({ ...content, ...patch });
 	return (
@@ -392,13 +475,14 @@ function ContentFields(props: {
 						<TierAmount
 							label={`Amount ${i + 1} (${currency})`}
 							amountMinor={tier.amountMinor}
-							factor={factor}
+							digits={digits}
 							onInput={(amountMinor) =>
 								set({ tiers: patched(tiers, i, { amountMinor }) })
 							}
 						/>
 						<Text
 							label={`What amount ${i + 1} buys`}
+							error={tier.buys === "" ? "Enter what this amount buys." : ""}
 							value={tier.buys}
 							onInput={(buys) => set({ tiers: patched(tiers, i, { buys }) })}
 						/>
@@ -410,6 +494,7 @@ function ContentFields(props: {
 					<div key={i} class="stack">
 						<Text
 							label={`Question ${i + 1}`}
+							error={item.question === "" ? "Enter a question." : ""}
 							value={item.question}
 							onInput={(question) =>
 								set({ faq: patched(faq, i, { question }) })
@@ -436,28 +521,30 @@ export function PageFields(props: {
 }) {
 	const { data, page, onChange } = props;
 	return (
-		<div class="editor-fields">
-			{page.pageKind === "content" ? (
-				<ContentFields
-					data={data}
-					content={page.content}
-					onChange={(content) => onChange({ pageKind: "content", content })}
-				/>
-			) : (
-				page.blocks.map((block, i) => (
-					<BlockField
-						key={`${block.type}-${i}`}
+		<ReadOnly.Provider value={data.campaign.status === "ended"}>
+			<div class="editor-fields">
+				{page.pageKind === "content" ? (
+					<ContentFields
 						data={data}
-						block={block}
-						onChange={(next) =>
-							onChange({
-								pageKind: "blocks",
-								blocks: page.blocks.map((b, j) => (j === i ? next : b)),
-							})
-						}
+						content={page.content}
+						onChange={(content) => onChange({ pageKind: "content", content })}
 					/>
-				))
-			)}
-		</div>
+				) : (
+					page.blocks.map((block, i) => (
+						<BlockField
+							key={`${block.type}-${i}`}
+							data={data}
+							block={block}
+							onChange={(next) =>
+								onChange({
+									pageKind: "blocks",
+									blocks: page.blocks.map((b, j) => (j === i ? next : b)),
+								})
+							}
+						/>
+					))
+				)}
+			</div>
+		</ReadOnly.Provider>
 	);
 }

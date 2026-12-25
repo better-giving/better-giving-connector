@@ -124,10 +124,10 @@ export function mergeDraft(
  * version. Any other `expectedVersion` is refused as stale. With `rebase`
  * false, a draft the campaign has moved past is refused instead of moved: the
  * editor card shows the draft, never the site's change it would overwrite.
- * Given `draftRevision`, the edit lands only if the stored draft is at that
- * revision (null: only if there is none); omitted, on whichever is stored.
- * Such an edit comes from the editor, so its page's goal replaces the one in
- * the draft's settings.
+ * An edit with a `draftRevision` comes from the editor. It lands only while the
+ * stored draft is at that revision, or, where it is null, while there is no
+ * draft; and its page's goal replaces the one in the draft's settings. An edit
+ * without one lands on whatever draft is stored.
  */
 export async function saveLiveCampaignEdit(
 	deps: DraftDeps,

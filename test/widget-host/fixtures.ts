@@ -415,6 +415,7 @@ export const PHOTO: PhotoData = {
 	suggestedAlt: "Volunteers sorting winter coats into boxes",
 	uploadUrl: "https://give.harborfoodbank.org/photo-upload/tok",
 	canUpload: true,
+	live: true,
 	imageOrigins: IMAGE_ORIGINS,
 };
 
@@ -571,6 +572,15 @@ export const FIXTURES: Partial<Record<WidgetName, Record<string, Fixture>>> = {
 		},
 		content: {
 			result: { structuredContent: CONTENT_EDITOR },
+			displayMode: "fullscreen",
+		},
+		ended: {
+			result: {
+				structuredContent: {
+					...CONTENT_EDITOR,
+					campaign: { ...CONTENT_EDITOR.campaign, status: "ended" },
+				},
+			},
 			displayMode: "fullscreen",
 		},
 	},

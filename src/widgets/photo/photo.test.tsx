@@ -506,6 +506,23 @@ describe("photo card", () => {
 		});
 	});
 
+	it.each([
+		["set", PHOTO],
+		["uploaded", { ...PHOTO, canUpload: false }],
+		["uploaded", { ...PHOTO, file: null }],
+	])(
+		"says a live campaign's new photo shows as soon as it's %s, and nothing of it on a draft",
+		async (when, data) => {
+			const live = await show({ ...data, live: true });
+			expect(live.root.textContent).toContain(
+				`Donors see a new photo as soon as it's ${when}.`,
+			);
+
+			const draft = await show({ ...data, live: false });
+			expect(draft.root.textContent).not.toContain("Donors see");
+		},
+	);
+
 	it("offers the upload link where the host takes no file", async () => {
 		const { root } = await show({ ...PHOTO, canUpload: false });
 		expect(button(root, "Open upload link")).toBeTruthy();
