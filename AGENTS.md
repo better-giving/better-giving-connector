@@ -55,7 +55,7 @@ Biome enforces the import walls:
 - `src/presets/`: the campaign theme presets, shared by `src/mcp/` and `src/widgets/`.
 - `src/format.ts`: money and date formatting in the reader's locale, shared by `src/mcp/` and `src/widgets/`.
 - `src/log.ts`: the only place `console` is allowed. Each event is a closed set of fields (`kind`, and the fields that kind names). `errorName` is `err.name`, never a message.
-- `src/index.ts` and `src/worker.ts`: the Worker entry exports `{ fetch, scheduled }`; `createWorker` reads bindings from the handler's `env` argument on first use (never `process.env` at import; `test/worker-entry.test.ts` checks it) and builds the app. `scheduled` runs `runSweep` (`src/cron.ts`: the 50 s sweep budget, the 30-day idle draft cleanup).
+- `src/index.ts` and `src/worker.ts`: the Worker entry exports `{ fetch, scheduled }`; `createWorker` reads bindings from the handler's `env` argument on first use (never `process.env` at import; `test/worker-entry.test.ts` checks it) and builds the app. `scheduled` runs `runSweep` (`src/cron.ts`: the 50 s sweep budget, the 30-day idle draft cleanup, the daily check that drops a connection whose key was revoked).
 - `src/env.ts`: the only parse of the environment (`parseEnv(source, { allowFileUrl })`: zod, fails closed, names variables, never values; the Worker passes `allowFileUrl: false`, dev and tests `true`).
 - `src/secret.ts`: `Secret` holds a deployment's connector key. Printing, interpolating, or serializing it yields `[redacted]`; only `reveal()` reads it.
 - `test/`: integration tests and the harness (`test/harness.ts`, `test/fake-deployment.ts`).

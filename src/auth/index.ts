@@ -14,7 +14,11 @@ import { log } from "../log";
 import type { Secret } from "../secret";
 import { chatClientOf } from "./chat-client";
 import { isCimdClientIdAllowed } from "./cimd-hosts";
-import { connectionPlugin, storedToken } from "./connection-plugin";
+import {
+	CONNECTION_ENDED,
+	connectionPlugin,
+	storedToken,
+} from "./connection-plugin";
 import { libsqlDialect } from "./libsql-dialect";
 import { fetchClientMetadataResource } from "./metadata-fetch";
 import { isAllowedRedirectUri } from "./redirect-uris";
@@ -181,7 +185,7 @@ export function buildAuth(
 			if (ended)
 				throw new APIError("BAD_REQUEST", {
 					error: "invalid_grant",
-					error_description: "the connection has ended",
+					error_description: CONNECTION_ENDED,
 				});
 			return {};
 		},
@@ -390,12 +394,12 @@ export function createAuth(deps: AuthDeps): AuthFacade {
 		clearTimeout(timer);
 	}
 
-	// A chat app revoking its refresh token is done with the connection once no
-	// other refresh token is live. A revoked row alone doesn't prove this
-	// revoke marked it: another client revoking a token rotation already
-	// revoked finds that row, and only the live-token check keeps the
-	// connection. A failure here is logged, not thrown, as the revoke has
-	// already taken effect; the sweep finishes the drop.
+	// A chat app revoking its refresh token is done with the connection, even
+	// while another is live: Gemini holds two after refreshing twice with one
+	// (connection-plugin.ts). Another client's revoke leaves the row unrevoked,
+	// and a revoke of a replaced token is refused before this runs. A failure
+	// here is logged, not thrown, as the revoke has already taken effect; the
+	// sweep finishes the drop.
 	async function endIfRevokedByChatApp(token: string) {
 		try {
 			const row = await authDb
@@ -404,7 +408,6 @@ export function createAuth(deps: AuthDeps): AuthFacade {
 				.where("token", "=", storedToken(token))
 				.executeTakeFirst();
 			if (!row?.revoked || !row.userId) return;
-			if (await hasLiveRefreshToken(authDb, row.userId, new Date())) return;
 			await dropConnection(row.userId);
 		} catch (error) {
 			log({
@@ -558,17 +561,6 @@ type AuthDb = Kysely<AuthTables>;
 
 const authTables = (db: Db): AuthDb =>
 	new Kysely<AuthTables>({ dialect: libsqlDialect(db) });
-
-async function hasLiveRefreshToken(db: AuthDb, userId: string, now: Date) {
-	const live = await db
-		.selectFrom("oauthRefreshToken")
-		.select("id")
-		.where("userId", "=", userId)
-		.where("revoked", "is", null)
-		.where("expiresAt", ">", now.toISOString())
-		.executeTakeFirst();
-	return live !== undefined;
-}
 
 async function hasLiveSession(db: AuthDb, userId: string, now: Date) {
 	const live = await db

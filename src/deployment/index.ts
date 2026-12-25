@@ -86,6 +86,14 @@ export type DeploymentClient = {
 		action: ActionName,
 		input: Record<string, unknown>,
 	): Promise<CallAnswer>;
+	/**
+	 * Tries the connection's key, throwing KeyRefused when it was revoked. It
+	 * calls `memberships.list` because better.giving answers that itself, never
+	 * passing it on to a nonprofit's own site. Its `connector-key-check` header,
+	 * sent on no other request, asks better.giving not to count the check as use
+	 * of the key.
+	 */
+	checkKey(conn: DeploymentTarget): Promise<void>;
 	/** Revokes the connection's key at the deployment; a key already refused counts as done. */
 	disconnect(conn: DeploymentTarget): Promise<void>;
 };
@@ -226,11 +234,11 @@ export function deploymentClient(deps: {
 			if (conn.platform !== true || !isPerCallKeyed(action)) {
 				return succeeded(await attempt(conn, action, input));
 			}
-			const key = randomUUID();
+			const keyed = { "idempotency-key": randomUUID() };
 			let lostRetried = false;
 			for (let tries = 1; ; tries++) {
 				const final = tries === KEYED_TRIES;
-				const answer = await attempt(conn, action, input, key).catch(
+				const answer = await attempt(conn, action, input, keyed).catch(
 					(error: unknown) => {
 						if (error instanceof AnswerLost) return null;
 						throw error;
@@ -249,6 +257,11 @@ export function deploymentClient(deps: {
 				if (final || !inProgress(answer)) return succeeded(answer);
 				await sleep(retryWait(answer));
 			}
+		},
+
+		async checkKey(conn) {
+			const header = { "connector-key-check": "1" };
+			succeeded(await attempt(conn, "memberships.list", {}, header));
 		},
 
 		async disconnect(conn) {
@@ -280,7 +293,7 @@ export function deploymentClient(deps: {
 		conn: DeploymentTarget,
 		action: ActionName,
 		input: Record<string, unknown>,
-		perCallKey?: string,
+		ownHeaders: Record<string, string> = {},
 	): Promise<Answer> {
 		const { method, path } = ROUTES[action];
 		const rest = { ...input };
@@ -295,13 +308,13 @@ export function deploymentClient(deps: {
 			authorization: `Bearer ${conn.key.reveal()}`,
 			accept: "application/json",
 		};
-		// Derived from the validated input for the two writes that replay, or
-		// the call's own for a per-call keyed write. The value is a header,
-		// never a log field.
+		// Derived from the validated input for the two writes that replay; a
+		// per-call keyed write brings its own. The value is a header, never a
+		// log field.
 		if (isKeyedAction(action) && conn.userId !== undefined) {
 			headers["idempotency-key"] = idempotencyKey(conn.userId, action, input);
 		}
-		if (perCallKey !== undefined) headers["idempotency-key"] = perCallKey;
+		Object.assign(headers, ownHeaders);
 		let body: string | undefined;
 		if (method === "GET") {
 			for (const [name, value] of Object.entries(rest)) {

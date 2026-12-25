@@ -422,6 +422,29 @@ describe("call", () => {
 	});
 });
 
+test("only a key check asks better.giving not to count it as use, never a call for the same list", async () => {
+	const dep = fakeDeployment({ platform: true });
+	const client = deploymentClient({ fetch: dep.fetch });
+	const { key } = await client.exchange(dep.origin, dep.mintCode());
+	const conn = { origin: dep.origin, key, platform: true };
+	const sent: [string, string | null][] = [];
+	dep.intercept((req) => {
+		sent.push([
+			`${req.method} ${new URL(req.url).pathname}`,
+			req.headers.get("connector-key-check"),
+		]);
+		return undefined;
+	});
+
+	await client.checkKey(conn);
+	await client.call(conn, "memberships.list", {});
+
+	expect(sent).toEqual([
+		["GET /connector/v1/memberships", "1"],
+		["GET /connector/v1/memberships", null],
+	]);
+});
+
 describe("disconnect", () => {
 	test("posts the key as a bearer to the connection's /disconnect, with no body", async () => {
 		const dep = fakeDeployment();

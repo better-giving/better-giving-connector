@@ -301,6 +301,83 @@ test.each(["client_secret_basic", "client_secret_post"] as const)(
 	},
 );
 
+async function connectedGemini() {
+	const client = await registerGemini("client_secret_post");
+	const gemini = withSecret(client, "client_secret_post");
+	const { a, back } = await connect(
+		ORIGIN,
+		{ redirectUri: GEMINI_REDIRECT_URI },
+		KEY,
+		client.client_id,
+	);
+	const code = back.searchParams.get("code") ?? "";
+	const tokens = (await (
+		await exchangeCode(gemini, ep, a, code)
+	).json()) as Tokens;
+	const renew = (token: string, via = gemini) =>
+		refresh(via, ep, client.client_id, token);
+	return { client, tokens, renew };
+}
+
+test("Gemini stays connected when it renews again with the token it already used", async () => {
+	const { tokens, renew } = await connectedGemini();
+	const first = (await (await renew(tokens.refresh_token)).json()) as Tokens;
+	advance(MINUTE);
+
+	const again = await renew(tokens.refresh_token);
+
+	expect(again.status).toBe(200);
+	const second = (await again.json()) as Tokens;
+	for (const { access_token } of [first, second]) {
+		expect(
+			await auth.authenticateMcp(mcpRequest(`Bearer ${access_token}`)),
+		).not.toBeNull();
+	}
+	expect((await renew(first.refresh_token)).status).toBe(200);
+	expect((await renew(second.refresh_token)).status).toBe(200);
+});
+
+test("Gemini stays connected on the token it started with until 90 days pass without a refresh", async () => {
+	const { tokens, renew } = await connectedGemini();
+	await renew(tokens.refresh_token);
+
+	for (const day of [60, 120]) {
+		advance(60 * DAY);
+		expect((await renew(tokens.refresh_token)).status, `day ${day}`).toBe(200);
+	}
+	advance(91 * DAY);
+	await expectInvalidGrant(await renew(tokens.refresh_token));
+});
+
+// oauth-provider's own check, pinned: a replaced token of Gemini's may be made
+// live again only because it is useless without the secret.
+test("Gemini's used token is refused without the client's secret, and the connection stays", async () => {
+	const { tokens, renew } = await connectedGemini();
+	const next = (await (await renew(tokens.refresh_token)).json()) as Tokens;
+	advance(MINUTE);
+
+	const res = await renew(tokens.refresh_token, call);
+
+	expect(await res.json()).toMatchObject({ error: "invalid_client" });
+	expect((await renew(next.refresh_token)).status).toBe(200);
+});
+
+test("Gemini revoking its refresh token ends the connection, even after it renewed twice with one token", async () => {
+	const { client, tokens, renew } = await connectedGemini();
+	await renew(tokens.refresh_token);
+	advance(MINUTE);
+	const last = (await (await renew(tokens.refresh_token)).json()) as Tokens;
+
+	const res = await revokeVia(
+		withSecret(client, "client_secret_post"),
+		client.client_id,
+		last.refresh_token,
+	);
+
+	expect(res.status).toBe(200);
+	expect(await connectionRows(db)).toEqual(NO_CONNECTION_ROWS);
+});
+
 test("a code issued to Gemini is refused without the client's secret", async () => {
 	const client = await registerGemini();
 	const { a, back } = await connect(
@@ -483,6 +560,8 @@ async function connectedClient(
 		throw new Error(`token: ${res.status} ${await res.text()}`);
 	return { clientId: a.clientId, tokens: (await res.json()) as Tokens };
 }
+
+type Connected = Awaited<ReturnType<typeof connectedClient>>;
 
 const tokensFor = async (...args: Parameters<typeof connectedClient>) =>
 	(await connectedClient(...args)).tokens;
@@ -760,13 +839,18 @@ test("a refresh that names no scope keeps the read_only grant", async () => {
 	).toMatchObject({ readOnly: true });
 });
 
-const refreshForScope = (clientId: string, tokens: Tokens, scope: string) =>
+const refreshForScope = (
+	clientId: string,
+	tokens: Tokens,
+	scope: string,
+	grant = "refresh_token",
+) =>
 	call(
 		new Request(ep.token, {
 			method: "POST",
 			headers: { "content-type": "application/x-www-form-urlencoded" },
 			body: new URLSearchParams({
-				grant_type: "refresh_token",
+				grant_type: grant,
 				refresh_token: tokens.refresh_token,
 				client_id: clientId,
 				resource: ep.resource,
@@ -775,19 +859,34 @@ const refreshForScope = (clientId: string, tokens: Tokens, scope: string) =>
 		}),
 	);
 
-test("a refresh can't shed read_only by asking for offline_access alone", async () => {
-	const { clientId, tokens } = await connectedClient(ORIGIN, {
-		scope: `${OFFLINE_ACCESS_SCOPE} ${READ_ONLY_SCOPE}`,
-	});
+test.each(["refresh_token", " refresh_token"])(
+	"a refresh can't shed read_only by asking for offline_access alone (grant %j), and logs why",
+	async (grant) => {
+		const { clientId, tokens } = await connectedClient(ORIGIN, {
+			scope: `${OFFLINE_ACCESS_SCOPE} ${READ_ONLY_SCOPE}`,
+		});
+		const lines = captureConsole();
 
-	const res = await refreshForScope(clientId, tokens, OFFLINE_ACCESS_SCOPE);
+		const res = await refreshForScope(
+			clientId,
+			tokens,
+			OFFLINE_ACCESS_SCOPE,
+			grant,
+		);
 
-	expect(res.status).toBe(400);
-	expect(await res.json()).toMatchObject({ error: "invalid_scope" });
-	expect(await refreshTokenRow(tokens.refresh_token)).toMatchObject({
-		revoked: null,
-	});
-});
+		expect(res.status).toBe(400);
+		expect(await res.json()).toMatchObject({ error: "invalid_scope" });
+		expect(await refreshTokenRow(tokens.refresh_token)).toMatchObject({
+			revoked: null,
+		});
+		expect(lines()).toEqual([
+			[
+				"log",
+				JSON.stringify({ kind: "refresh_refused", reason: "invalid_scope" }),
+			],
+		]);
+	},
+);
 
 test("a full-access refresh that names offline_access still refreshes", async () => {
 	const { clientId, tokens } = await connectedClient(ORIGIN, {
@@ -821,21 +920,76 @@ test("a refresh answers with the refresh token it stored and revokes the one it 
 	expect(old?.revoked).not.toBeNull();
 });
 
-test("the refresh token a refresh returns refreshes again, the one it replaced is refused", async () => {
-	const { clientId, tokens } = await connectedClient();
-	const next = await refreshed(tokens, clientId);
+test.each([
+	["Claude", REDIRECT_URI],
+	["ChatGPT", CHATGPT_REDIRECT_URI],
+	["a Gemini client that holds no secret", GEMINI_REDIRECT_URI],
+])(
+	"%s renewing with a token replaced over 30 seconds ago loses the connection's tokens",
+	async (_, redirectUri) => {
+		const { clientId, tokens } = await connectedClient(ORIGIN, { redirectUri });
+		await refreshed(tokens, clientId);
+		// past refreshTokenReuseInterval, which replays the first answer to a
+		// chat app retrying a lost response
+		advance(MINUTE);
 
-	// the returned token first: replaying the old one revokes its whole family
-	expect((await refresh(call, ep, clientId, next.refresh_token)).status).toBe(
-		200,
-	);
-	// past mcp()'s 30s refreshTokenReuseInterval, which replays the old
-	// token's answer to a chat app retrying a lost response
-	advance(MINUTE);
-	await expectInvalidGrant(
-		await refresh(call, ep, clientId, tokens.refresh_token),
-	);
-});
+		await expectInvalidGrant(
+			await refresh(call, ep, clientId, tokens.refresh_token),
+		);
+
+		expect(await tokenRows()).toEqual({ refresh: [], access: [] });
+	},
+);
+
+const refusals: [string, (c: Connected) => Promise<unknown>][] = [
+	[
+		"unknown_token",
+		({ clientId }) => refresh(call, ep, clientId, "no-such-token"),
+	],
+	[
+		"expired",
+		({ clientId, tokens }) => {
+			advance(91 * DAY);
+			return refresh(call, ep, clientId, tokens.refresh_token);
+		},
+	],
+	[
+		"replaced_token",
+		async ({ clientId, tokens }) => {
+			await refreshed(tokens, clientId);
+			advance(MINUTE);
+			return refresh(call, ep, clientId, tokens.refresh_token);
+		},
+	],
+	[
+		"connection_ended",
+		async ({ clientId, tokens }) => {
+			await db.execute({
+				sql: 'UPDATE "session" SET "expiresAt" = ?',
+				args: [new Date(0).toISOString()],
+			});
+			return refresh(call, ep, clientId, tokens.refresh_token);
+		},
+	],
+	[
+		"invalid_scope",
+		({ clientId, tokens }) => refreshForScope(clientId, tokens, "admin"),
+	],
+];
+
+test.each(refusals)(
+	"a refresh refused as %s logs that reason and nothing else",
+	async (reason, act) => {
+		const connected = await connectedClient();
+		const lines = captureConsole();
+
+		await act(connected);
+
+		expect(lines()).toEqual([
+			["log", JSON.stringify({ kind: "refresh_refused", reason })],
+		]);
+	},
+);
 
 test("a chat app that keeps refreshing stays connected past a month", async () => {
 	let { clientId, tokens } = await connectedClient();

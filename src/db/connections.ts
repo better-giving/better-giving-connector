@@ -23,6 +23,11 @@ export interface Connections {
 		key: Secret;
 	}): Promise<void>;
 	get(userId: string): Promise<Connection | null>;
+	/**
+	 * Every connection's user, in a new random order each call: a sweep cut short
+	 * skips different ones each day.
+	 */
+	userIds(): Promise<string[]>;
 	delete(userId: string): Promise<void>;
 }
 
@@ -58,6 +63,12 @@ export function connections(db: Db, cipherSecret: string): Connections {
 				key: await cipher.open(String(row.key_ct), bindTo(userId, origin)),
 				createdAt: new Date(Number(row.created_at)),
 			};
+		},
+		async userIds() {
+			const { rows } = await db.execute(
+				"SELECT user_id FROM connection ORDER BY random()",
+			);
+			return rows.map((row) => String(row.user_id));
 		},
 		async delete(userId) {
 			await db.execute({

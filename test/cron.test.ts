@@ -1,17 +1,37 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createRuntime } from "../src/app";
-import { runSweep } from "../src/cron";
+import { runSweep, type SweepDeps } from "../src/cron";
 import { campaignDrafts, type Db } from "../src/db";
+import { Secret } from "../src/secret";
 import { type FakeDeployment, fakeDeployment } from "./fake-deployment";
 import { BASE, env, warmUp } from "./harness";
 import type { Call } from "./oauth";
 import { connectFlow } from "./operator";
-import { advance, countRows, DAY, freshDb, seedDeadUsers } from "./support";
+import {
+	advance,
+	connectionRows,
+	countRows,
+	DAY,
+	freshDb,
+	LIVE_CONNECTION_ROWS,
+	seedDeadUsers,
+} from "./support";
 
 let db: Db;
 let deployment: FakeDeployment;
 let call: Call;
 let sweep: () => ReturnType<typeof runSweep>;
+
+// a sweep that finds no stored connection to check
+const noConnections: Pick<SweepDeps, "connections" | "client"> = {
+	connections: { get: async () => null, userIds: async () => [] },
+	client: {
+		checkKey: async () => {
+			throw new Error("no key to check");
+		},
+	},
+};
+const dropConnection = async () => {};
 
 beforeEach(async () => {
 	db = await freshDb();
@@ -73,13 +93,63 @@ test("the sweep sweeps again while a batch comes back full", async () => {
 	expect(await countRows(db, "user")).toBe(0);
 });
 
+test("the sweep drops a connection whose key was revoked at better.giving, and keeps one whose key works", async () => {
+	const platform = fakeDeployment({ platform: true });
+	const runtime = createRuntime({
+		env,
+		db,
+		fetch: platform.fetch,
+		platformOrigin: platform.origin,
+	});
+	const flow = connectFlow(
+		async (req) => runtime.app.request(req),
+		platform,
+		BASE,
+	);
+	const userIds = async () =>
+		(await db.execute("SELECT user_id FROM connection")).rows.map(
+			(row) => row.user_id,
+		);
+	await flow.connect();
+	const [revoked] = await userIds();
+	platform.refuseKeys();
+	await flow.connect();
+	const lines = captureLines();
+
+	const result = await runtime.sweep();
+
+	expect(result).toEqual({ connections: 1, drafts: 0, failed: false });
+	expect(await connectionRows(db)).toEqual(LIVE_CONNECTION_ROWS);
+	expect(await userIds()).not.toContain(revoked);
+	expect(lines()).toMatchObject([{ kind: "sweep" }]);
+});
+
+test("the sweep keeps a connection whose site is behind a wall that answers 401", async () => {
+	await connectFlow(call, deployment, BASE).connect();
+	deployment.refuseKeys();
+	deployment.intercept(() => new Response("", { status: 401 }));
+	const lines = captureLines();
+
+	const result = await sweep();
+
+	expect(result).toEqual({ connections: 0, drafts: 0, failed: false });
+	expect(await connectionRows(db)).toEqual(LIVE_CONNECTION_ROWS);
+	expect(lines()).toContainEqual({
+		kind: "error",
+		where: "sweep",
+		errorName: "Unreachable",
+	});
+});
+
 // A batch that is always full; the call cap turns a missing budget check into
 // a failure instead of a hang.
 function fullBatches(stepMs: number) {
 	let now = 0;
 	let calls = 0;
 	const deps = {
+		...noConnections,
 		auth: {
+			dropConnection,
 			sweep: async () => {
 				if (++calls > 10) throw new Error("sweep never stopped");
 				now += stepMs;
@@ -117,7 +187,9 @@ test.each([
 		let calls = 0;
 
 		await runSweep({
+			...noConnections,
 			auth: {
+				dropConnection,
 				sweep: async () => {
 					if (++calls > 10) throw new Error("sweep never stopped");
 					now = calls === 1 ? stepMs : 1_000_000;
@@ -131,6 +203,46 @@ test.each([
 		expect(calls).toBe(batches);
 	},
 );
+
+test("the sweep checks five keys at a time and starts no more once 50 s have passed", async () => {
+	vi.spyOn(console, "log").mockImplementation(() => {});
+	let now = 0;
+	let checked = 0;
+	let inFlight = 0;
+	let peak = 0;
+
+	await runSweep({
+		auth: {
+			dropConnection,
+			sweep: async () => ({ connections: 0, more: false }),
+		},
+		connections: {
+			userIds: async () => Array.from({ length: 30 }, (_, i) => `u${i}`),
+			get: async (userId) => ({
+				userId,
+				origin: deployment.origin,
+				orgName: "Riverside Food Bank",
+				actions: null,
+				key: new Secret("key"),
+				createdAt: new Date(),
+			}),
+		},
+		client: {
+			checkKey: async () => {
+				checked++;
+				peak = Math.max(peak, ++inFlight);
+				await new Promise((resolve) => setImmediate(resolve));
+				inFlight--;
+				now += 5_000; // 25 s a batch
+			},
+		},
+		drafts: { deleteIdleSince: async () => 0 },
+		clock: () => now,
+	});
+
+	expect(peak).toBe(5);
+	expect(checked).toBe(10);
+});
 
 test("the sweep writes one log line, its counts and duration only", async () => {
 	await seedDeadUsers(db, 2);
@@ -164,7 +276,9 @@ test("the sweep whose auth sweep throws still drops idle drafts, logs both, and 
 	let draftsSwept = false;
 
 	const result = await runSweep({
+		...noConnections,
 		auth: {
+			dropConnection,
 			sweep: async () => {
 				throw new TypeError("store down: secret-1d9e");
 			},
@@ -189,7 +303,11 @@ test("the sweep whose draft sweep throws still logs the connections it dropped, 
 	const lines = captureLines();
 
 	const result = await runSweep({
-		auth: { sweep: async () => ({ connections: 3, more: false }) },
+		...noConnections,
+		auth: {
+			dropConnection,
+			sweep: async () => ({ connections: 3, more: false }),
+		},
 		drafts: {
 			deleteIdleSince: async () => {
 				throw new TypeError("store down: secret-1d9e");
@@ -213,16 +331,12 @@ test("the sweep whose database is down is failed, logged by error name only", as
 	expect(result.failed).toBe(true);
 	expect(lines()).toStrictEqual([
 		{ kind: "sweep", connections: 0, drafts: 0, ms: expect.any(Number) },
-		{
+		// one line per step: dead users, idle drafts, revoked keys
+		...Array(3).fill({
 			kind: "error",
 			where: "sweep",
 			errorName: expect.stringMatching(/^\w+$/),
-		},
-		{
-			kind: "error",
-			where: "sweep",
-			errorName: expect.stringMatching(/^\w+$/),
-		},
+		}),
 	]);
 });
 

@@ -32,8 +32,8 @@ export function TermsPage() {
 			<p>
 				You are responsible for your account, for your AI assistant, and for all
 				actions taken through your connection. Tell us promptly at
-				support@better.giving if you suspect unauthorized use, and disconnect
-				the Connector.
+				support@better.giving if you suspect unauthorized use, and revoke the
+				connection under Integrations in your Better Giving account.
 			</p>
 
 			<h2>3. Acceptable use</h2>
@@ -72,7 +72,7 @@ export function TermsPage() {
 			<p>
 				You connect a Better Giving account by signing in at better.giving.
 				Connections made earlier to another Better Giving site keep working
-				until you disconnect them. The{" "}
+				until you end them. The{" "}
 				<a href="https://github.com/better-giving/better-giving-connector">
 					Better Giving connector
 				</a>{" "}
@@ -96,10 +96,11 @@ export function TermsPage() {
 
 			<h2>8. Termination</h2>
 			<p>
-				You may stop using the Connector at any time by disconnecting it. We may
-				suspend or end your access if you breach these Terms or to protect the
-				service or others. On termination, stored connection data is deleted as
-				described in the Privacy Policy.
+				You may stop using the Connector at any time by ending your connection,
+				as described in Section 6 of the Privacy Policy. We may suspend or end
+				your access if you breach these Terms or to protect the service or
+				others. On termination, stored connection data is deleted as described
+				in the Privacy Policy.
 			</p>
 
 			<h2>9. Disclaimer</h2>
@@ -150,8 +151,11 @@ export function TermsPage() {
 			<ul>
 				<li>
 					Version {TERMS_VERSION.version}, effective {TERMS_VERSION.effective}:
-					new connections always go through better.giving; removes the option to
-					connect your own site's address.
+					says to end a connection by revoking it in your Better Giving account.
+				</li>
+				<li>
+					Version 1.1, effective 2026-10-28: new connections always go through
+					better.giving; removes the option to connect your own site's address.
 				</li>
 				<li>Version 1.0, effective 2026-10-25: first published version.</li>
 			</ul>

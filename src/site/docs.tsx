@@ -1,6 +1,7 @@
 import type { LocalToolName } from "../log";
 import { ACTIONS, type ToolName } from "../mcp/actions";
 import { LOCAL_TOOLS } from "../mcp/local";
+import { EndConnection } from "./end-connection";
 import { Page } from "./page";
 
 const TOOL_CLASSES = ["Read", "Write", "Sensitive write"] as const;
@@ -502,13 +503,7 @@ export function DocsPage() {
 				Still stuck? See <a href="/support">Support</a>.
 			</p>
 
-			<h2>Disconnect</h2>
-			<p>
-				Disconnect the connector in your AI assistant. That deletes the
-				connection stored here, including any unpublished campaign drafts, and
-				asks that account to revoke the key. If a tool says the account has
-				moved or no longer accepts the connection, connect again.
-			</p>
+			<EndConnection />
 
 			<h2>More</h2>
 			<ul>

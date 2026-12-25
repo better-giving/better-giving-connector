@@ -24,7 +24,7 @@ export const RATE_LIMIT_RETENTION = DAY;
  */
 export const REFRESH_TOKEN_REUSE_INTERVAL = 30;
 
-/** The words the privacy page uses for one of the lifetimes above. */
+/** The words the public pages use for one of the lifetimes above. */
 export function lifetimeLabel(seconds: number): string {
 	if (seconds === 365 * DAY) return "1 year";
 	if (seconds % DAY === 0) {
@@ -35,5 +35,5 @@ export function lifetimeLabel(seconds: number): string {
 		const hours = seconds / HOUR;
 		return hours === 1 ? "1 hour" : `${hours} hours`;
 	}
-	throw new Error(`no privacy-page label for ${seconds} seconds`);
+	throw new Error(`no page label for ${seconds} seconds`);
 }

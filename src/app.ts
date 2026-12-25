@@ -25,7 +25,7 @@ export type AppDeps = {
 
 export type Runtime = {
 	app: Hono;
-	/** The daily job: expired connections and idle drafts. */
+	/** The daily job: ended connections and idle drafts. */
 	sweep: () => Promise<SweepResult>;
 	/**
 	 * Settles once better-auth's database setup, which it starts at
@@ -120,7 +120,7 @@ export function createRuntime(deps: AppDeps): Runtime {
 	});
 	return {
 		app,
-		sweep: () => runSweep({ auth, drafts }),
+		sweep: () => runSweep({ auth, connections, client, drafts }),
 		// every auth.handler call awaits that setup before it routes
 		settled: () =>
 			auth
