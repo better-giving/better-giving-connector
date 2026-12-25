@@ -45,15 +45,17 @@ import {
 
 const widgetUri = (name: WidgetName) => WIDGETS[name].uri;
 
+/** What makes a tool's result open in a widget. */
+export const cardLink = (name: WidgetName) => ({
+	ui: { resourceUri: widgetUri(name), visibility: ["model", "app"] },
+	"openai/outputTemplate": widgetUri(name),
+});
+
 const renderMeta = (
 	name: WidgetName,
 	invoking: string,
 	invoked: string,
-): ToolMeta => ({
-	...statusLines(invoking, invoked),
-	ui: { resourceUri: widgetUri(name), visibility: ["model", "app"] },
-	"openai/outputTemplate": widgetUri(name),
-});
+): ToolMeta => ({ ...statusLines(invoking, invoked), ...cardLink(name) });
 
 const appMeta = (invoking: string, invoked: string): ToolMeta => ({
 	...statusLines(invoking, invoked),
@@ -91,7 +93,7 @@ const SHOW_CAMPAIGN_CREATE: LocalSpec = {
 	tool: RENDER_TOOLS["campaign-create"].tool,
 	title: "Show the campaign presets",
 	description:
-		"Shows the operator a card to start a campaign from a preset (emergency, year-end, capital or giving day), with values recommended from their past campaigns. Use it when they want a new campaign and haven't named the details. The card creates the draft itself.",
+		"Shows the operator a card to start a campaign from a preset (emergency, year-end, capital or giving day), with values recommended from their past campaigns. Use it when they want a new campaign and have named neither a goal nor an end date. The card creates the draft itself.",
 	input: z.strictObject({
 		theme: z
 			.enum(THEME_NAMES)

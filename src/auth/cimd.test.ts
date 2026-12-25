@@ -193,6 +193,7 @@ test("a URL client_id drives authorize, connect, code, a public-client token, an
 		mcpPost(INITIALIZE, `Bearer ${tokens.access_token}`),
 	);
 	expect((await store.get(who?.userId ?? ""))?.origin).toBe(ORIGIN);
+	expect(who?.client).toBe("claude");
 });
 
 test("a CIMD client stored before read_only existed connects asking for read_only while its document is still cached", async () => {

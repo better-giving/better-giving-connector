@@ -180,7 +180,10 @@ describe.each(MCP_VERSIONS)("over MCP %s", (version) => {
 
 		expect(result.isError).toBeUndefined();
 		expect(
-			deployment.calls.slice(before).map((c) => `${c.method} ${c.path}`),
-		).toEqual(["GET /connector/v1/hello", "POST /connector/v1/campaigns"]);
+			deployment.calls
+				.slice(before)
+				.filter((c) => c.method !== "GET")
+				.map((c) => c.path),
+		).toEqual(["/connector/v1/campaigns"]);
 	});
 });

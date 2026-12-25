@@ -624,7 +624,24 @@ test.each([
 			mcpRequest(`Bearer ${tokens.access_token}`),
 		);
 
-		expect(who).toEqual({ userId: expect.any(String), readOnly });
+		expect(who).toMatchObject({ userId: expect.any(String), readOnly });
+	},
+);
+
+test.each([
+	[GEMINI_REDIRECT_URI, "gemini"],
+	["https://claude.ai/api/mcp/auth_callback", "claude"],
+	["https://chatgpt.com/connector/oauth/abc123", "chatgpt"],
+])(
+	"authenticateMcp names the chat app a token was issued to by its callback %s",
+	async (redirectUri, client) => {
+		const tokens = await tokensFor(ORIGIN, { redirectUri });
+
+		const who = await auth.authenticateMcp(
+			mcpRequest(`Bearer ${tokens.access_token}`),
+		);
+
+		expect(who?.client).toBe(client);
 	},
 );
 

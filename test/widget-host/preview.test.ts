@@ -65,6 +65,8 @@ describe("widget preview", () => {
 				"campaign-create/presets",
 				"campaign-create/starting",
 				"campaign-editor/blocks",
+				"campaign-results/created",
+				"campaign-results/created-no-theme",
 				"campaign-results/draft",
 				"campaign-results/end-confirm",
 				"campaign-results/live",

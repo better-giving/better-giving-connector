@@ -63,6 +63,15 @@ export type ActionSpec<Tool extends string = string> = Common & {
 	 * usual. A throw is worded as this tool's own failure is.
 	 */
 	compose?: (call: LocalCall) => Promise<LocalAnswer | null>;
+	/**
+	 * What the tool's own card shows of a call that went through, sent in the
+	 * structured result as `card`. Set only where the chat app shows cards;
+	 * a failure to read it leaves the answer as it is, without one.
+	 */
+	card?: (
+		call: LocalCall,
+		structured: Record<string, unknown>,
+	) => Promise<Record<string, unknown>>;
 	/** Rewrites the deployment's body before it is answered. */
 	shape?: (
 		body: unknown,

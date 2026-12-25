@@ -2,7 +2,13 @@
 // @vitest-environment happy-dom
 import type { McpUiHostContext } from "@modelcontextprotocol/ext-apps/app-bridge";
 import { describe, expect, it, vi } from "vitest";
-import { FIXTURES, RESULTS_LIVE } from "../../../test/widget-host/fixtures";
+import {
+	blobImage,
+	FIXTURES,
+	IMAGE_ORIGINS,
+	RESULTS_LIVE,
+	SHOT_CREATED,
+} from "../../../test/widget-host/fixtures";
 import { CampaignResultsData } from "../model";
 import {
 	applyStyles,
@@ -35,6 +41,8 @@ async function show(data: CampaignResultsData, context: McpUiHostContext = {}) {
 	);
 	return { bridge, root };
 }
+
+const PICTURE = { url: null, theme: null, origins: IMAGE_ORIGINS };
 
 const endedNote = (root: HTMLElement) =>
 	[...root.querySelectorAll("p")].find((p) =>
@@ -231,8 +239,75 @@ describe("a draft on a site without the publish switch", () => {
 	it("draws no gift figures or export, even with gifts", async () => {
 		const { root } = await show(draft);
 
-		expect(root.querySelector(".facts")).toBeNull();
+		expect(root.textContent).not.toContain("Average gift");
 		expect(root.textContent).not.toContain("CSV");
+	});
+});
+
+describe("a draft fresh from its preset", () => {
+	it("shows its name, goal and end date with Publish", async () => {
+		const { root } = await show(SHOT_CREATED);
+
+		for (const part of ["Year-end giving 2026", "$12,000", "Dec 31, 2026"])
+			expect(root.textContent).toContain(part);
+		expect(button(root, "Publish").disabled).toBe(false);
+	});
+
+	it("draws the preset's own scene until a photo is added, then the photo", async () => {
+		const scene = async (theme: "year_end" | "capital" | null) =>
+			(
+				await show({ ...SHOT_CREATED, picture: { ...PICTURE, theme } })
+			).root.querySelector(".cover")?.innerHTML;
+
+		expect(await scene("year_end")).not.toBe(await scene("capital"));
+		expect(await scene(null)).toContain("ds-image-placeholder");
+
+		const url = blobImage("storm");
+		const { root } = await show({
+			...SHOT_CREATED,
+			picture: { ...PICTURE, url },
+		});
+		expect(root.querySelector(".cover img")?.getAttribute("src")).toBe(url);
+	});
+
+	it("lists what is left to do, and not the goal and end date it already shows", async () => {
+		const { root } = await show(SHOT_CREATED);
+		const checks = root.querySelector(".checks")?.textContent;
+
+		expect(checks).toContain("A photo is added");
+		expect(checks).toContain("The starter story is replaced");
+		expect(checks).not.toContain("goal");
+		expect(checks).not.toContain("end date");
+	});
+
+	it("says a photo is added when the site gives no address to draw it from", async () => {
+		const checks = async (url: string | null) =>
+			(
+				await show({
+					...SHOT_CREATED,
+					picture: { url, theme: null, origins: PICTURE.origins },
+					readiness: SHOT_CREATED.readiness.map((r) =>
+						r.id === "photo" ? { ...r, done: true } : r,
+					),
+				})
+			).root.querySelector(".checks")?.textContent;
+
+		expect(await checks(null)).toContain("A photo is added");
+		expect(await checks(blobImage("storm"))).not.toContain("A photo is added");
+	});
+
+	it("keeps a missing goal on the list", async () => {
+		const { root } = await show({
+			...SHOT_CREATED,
+			campaign: { ...SHOT_CREATED.campaign, goal: null },
+			readiness: SHOT_CREATED.readiness.map((r) =>
+				r.id === "goal" ? { ...r, done: false } : r,
+			),
+		});
+
+		expect(root.querySelector(".checks")?.textContent).toContain(
+			"A goal is set",
+		);
 	});
 });
 
@@ -325,9 +400,8 @@ describe("a campaign on a site with the publish switch", () => {
 			],
 		]);
 		expect(root.querySelector(".confirm")).toBeNull();
-		expect(root.querySelector(".subtitle")?.textContent).toBe(
-			"Donors can't see it",
-		);
+		for (const line of ["Donors can't see it", "Ends Dec 15, 2026"])
+			expect(root.textContent).toContain(line);
 		await vi.waitFor(() =>
 			expect(document.activeElement).toBe(root.querySelector("h2.title")),
 		);
@@ -355,13 +429,13 @@ describe("a campaign on a site with the publish switch", () => {
 	it("keeps an unpublished campaign's gift figures in view", async () => {
 		const { root } = await show(draft);
 
-		expect(root.querySelector(".facts")).not.toBeNull();
+		expect(root.textContent).toContain("Average gift");
 	});
 
 	it("draws no gift figures for a draft that has had no gifts", async () => {
 		const { root } = await show({ ...draft, giftCount: 0, donors: 0 });
 
-		expect(root.querySelector(".facts")).toBeNull();
+		expect(root.textContent).not.toContain("Average gift");
 	});
 
 	it("keeps the confirm open, with the reason and the focus, when unpublishing fails", async () => {

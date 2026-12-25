@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { formatDate, formatMoney } from "../format";
+import { endDateOf, goalOf } from "./campaign-fields";
 import type { SummaryContext, ToolOutput } from "./spec";
 
 // Each action tool's structured result: the body its deployment is known to
@@ -28,6 +29,9 @@ const campaignItem = z.looseObject({
 	slug: z.string().optional(),
 });
 const campaign = campaignItem.extend({
+	goal: money.nullable().optional(),
+	end_date: z.string().nullable().optional(),
+	// where a block release answers the two above
 	settings: z
 		.looseObject({
 			goal: money.nullable().optional(),
@@ -65,6 +69,8 @@ const campaignCreated = z.looseObject({
 		.enum(["create", "settings", "form", "page"])
 		.nullable()
 		.optional(),
+	// what the draft's card shows, where the chat app shows cards
+	card: z.looseObject({}).optional(),
 });
 const donationPage = z.looseObject({
 	public_url: z.string().nullable(),
@@ -125,16 +131,14 @@ const onePage = (n: string, more: string | null) =>
 const STATUS: Record<string, string> = { published: "live" };
 const statusOf = (status: string) => STATUS[status] ?? status;
 
-// ", goal $5,000.00, ends Dec 31, 2026": what is set of a campaign's settings.
-function goalAndEnd(
-	k: Pick<z.output<typeof campaign>, "settings">,
-	locale: string,
-): string {
+// ", goal $5,000.00, ends Dec 31, 2026": what is set of the two.
+function goalAndEnd(k: Record<string, unknown>, locale: string): string {
 	const parts: string[] = [];
-	const goal = k.settings?.goal;
-	if (goal) parts.push(`goal ${shown(goal, locale)}`);
-	const end = k.settings?.end_date;
-	if (end) parts.push(`ends ${formatDate(end, locale)}`);
+	const goal = money.safeParse(goalOf(k));
+	if (goal.success) parts.push(`goal ${shown(goal.data, locale)}`);
+	const end = endDateOf(k);
+	if (typeof end === "string" && end !== "")
+		parts.push(`ends ${formatDate(end, locale)}`);
 	return parts.map((part) => `, ${part}`).join("");
 }
 

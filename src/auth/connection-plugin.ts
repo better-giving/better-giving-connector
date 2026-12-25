@@ -6,7 +6,7 @@ import {
 	type OAuthOptions,
 	type Scope,
 } from "@better-auth/oauth-provider";
-import type { BetterAuthPlugin } from "better-auth";
+import type { AuthContext, BetterAuthPlugin } from "better-auth";
 import {
 	APIError,
 	createAuthEndpoint,
@@ -21,6 +21,8 @@ import {
 	parseAccessTokenAuthorization,
 } from "better-auth/oauth2";
 import { z } from "zod";
+import type { ChatClient } from "../deployment";
+import { chatClientOf } from "./chat-client";
 import { areRegistrableRedirectUris } from "./redirect-uris";
 import { isReadOnly, OFFLINE_ACCESS_SCOPE, READ_ONLY_SCOPE } from "./scopes";
 
@@ -45,6 +47,36 @@ function authorizeParameters(ctx: {
 	return method === "POST" && isAuthorize ? "body" : "query";
 }
 
+const MAX_KNOWN_CLIENTS = 1000;
+
+/**
+ * Which chat app a token's client is: a CIMD client by its own id, a
+ * registered one by its callbacks. A registered client keeps the callbacks it
+ * registered with, so its answer is kept in memory.
+ */
+function chatClients() {
+	const known = new Map<string, ChatClient | null>();
+	return async (
+		clientId: string,
+		adapter: Pick<AuthContext["adapter"], "findOne">,
+	): Promise<ChatClient | null> => {
+		if (clientId.startsWith("https://")) return chatClientOf(clientId, null);
+		const seen = known.get(clientId);
+		if (seen !== undefined) return seen;
+		const row = await adapter.findOne<{ redirectUris?: string[] | null }>({
+			model: "oauthClient",
+			where: [{ field: "clientId", value: clientId }],
+		});
+		const found =
+			row?.redirectUris
+				?.map((uri) => chatClientOf(null, uri))
+				.find((client) => client !== null) ?? null;
+		if (known.size >= MAX_KNOWN_CLIENTS) known.clear();
+		known.set(clientId, found);
+		return found;
+	};
+}
+
 // Server-only endpoints: never on the HTTP router, callable only as
 // `auth.api.*` from this module's facade.
 export const connectionPlugin = (opts: {
@@ -56,8 +88,9 @@ export const connectionPlugin = (opts: {
 	 * nonprofit's site.
 	 */
 	revoked: (token: string) => Promise<void>;
-}) =>
-	({
+}) => {
+	const chatClientFor = chatClients();
+	return {
 		id: "better-giving-connection",
 		// oauth-provider's `validateRedirectUri` guards authorize only; this
 		// refuses the client at registration too
@@ -239,10 +272,14 @@ export const connectionPlugin = (opts: {
 							return ctx.json(null);
 						}
 						// RFC 7662 `scope`: the space-delimited scopes the token was granted
-						const { scope } = payload;
+						const { scope, client_id: clientId } = payload;
 						return ctx.json({
 							userId: payload.sub,
 							readOnly: isReadOnly(typeof scope === "string" ? scope : null),
+							client:
+								typeof clientId === "string"
+									? await chatClientFor(clientId, ctx.context.adapter)
+									: null,
 						});
 					} catch (error) {
 						if (isAPIError(error) || isDpopBindingError(error)) {
@@ -253,4 +290,5 @@ export const connectionPlugin = (opts: {
 				},
 			),
 		},
-	}) satisfies BetterAuthPlugin;
+	} satisfies BetterAuthPlugin;
+};

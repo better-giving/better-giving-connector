@@ -63,7 +63,8 @@ type Campaign = {
 	version: string;
 	status: string;
 	blocks: Record<string, unknown>[];
-	settings: { goal: unknown; end_date: string | null };
+	goal: unknown;
+	end_date: string | null;
 };
 
 const usd = (amount: string) => ({ amount, currency: "USD" });
@@ -111,7 +112,7 @@ test("an edit to a live campaign's settings is kept as a draft and nothing is se
 	});
 	expect(result.content[0]?.text).toMatch(/saved as a draft/);
 	expect(writes()).toEqual([]);
-	expect((await get(k.id)).settings.goal).toEqual(usd("1000.00"));
+	expect((await get(k.id)).goal).toEqual(usd("1000.00"));
 });
 
 test("an edit to a live campaign's blocks is kept as a draft and nothing is sent", async () => {
@@ -161,7 +162,7 @@ test("an edit to a draft-status campaign goes straight through and keeps no draf
 
 	expect(settings.structuredContent).toMatchObject({
 		id: k.id,
-		settings: { goal: usd("2000.00") },
+		goal: usd("2000.00"),
 	});
 	expect(blocks.structuredContent).toMatchObject({ id: k.id });
 	expect(writes().map((w) => [w.method, w.path])).toEqual([
@@ -232,12 +233,12 @@ test("get_campaign shows the draft under pendingDraft, in the text's JSON and th
 	]);
 	expect(JSON.parse(lines.at(-1) ?? "")).toMatchObject({
 		id: k.id,
-		settings: { goal: usd("1000.00") },
+		goal: usd("1000.00"),
 		pendingDraft: pending,
 	});
 	expect(result.structuredContent).toMatchObject({
 		id: k.id,
-		settings: { goal: usd("1000.00") },
+		goal: usd("1000.00"),
 		pendingDraft: pending,
 	});
 	expect(result.content.at(-1)?.text).toMatch(/draft edits pending$/);
@@ -288,7 +289,7 @@ test("publishing a live campaign sends its settings at the draft's base version,
 	);
 	const read = await get(k.id);
 	expect(read.pendingDraft).toBeUndefined();
-	expect(read.settings.goal).toEqual(usd("5000.00"));
+	expect(read.goal).toEqual(usd("5000.00"));
 	expect(read.blocks).toContainEqual({
 		type: "story",
 		text: "Every coat counts.",
@@ -355,7 +356,7 @@ test("a page write that fails leaves the settings live and the page kept, on the
 		"Winter coats's draft settings edits are live now, but its page edits are still a draft: The story is too long. Read the campaign with get_campaign, fix the draft, and publish again, or drop it with discard_campaign_draft.",
 	);
 	const read = await get(k.id);
-	expect(read.settings.goal).toEqual(usd("5000.00"));
+	expect(read.goal).toEqual(usd("5000.00"));
 	expect(read.pendingDraft).toMatchObject({
 		settings: null,
 		page: withStory(k, "Every coat counts."),
@@ -462,7 +463,7 @@ test("discard_campaign_draft drops the draft and sends nothing; a second discard
 	expect(writes()).toEqual([]);
 	const read = await get(k.id);
 	expect(read.pendingDraft).toBeUndefined();
-	expect(read.settings.goal).toEqual(usd("1000.00"));
+	expect(read.goal).toEqual(usd("1000.00"));
 });
 
 test("a discard of a draft saved since it was read is refused, and the newer draft stays", async () => {
@@ -518,7 +519,7 @@ test("a draft the site moved past goes live once its edit is re-made against the
 		draft: { applied: ["settings", "page"], pending: [] },
 	});
 	const after = await get(k.id);
-	expect(after.settings).toMatchObject({
+	expect(after).toMatchObject({
 		goal: usd("5000.00"),
 		end_date: "2031-01-31",
 	});

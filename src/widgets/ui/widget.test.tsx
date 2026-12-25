@@ -44,4 +44,22 @@ describe("renderWidget", () => {
 			expect(root.querySelector(".name")?.textContent).toBe("Harbor"),
 		);
 	});
+
+	it("says a refusal in the site's own sentence, never its JSON", async () => {
+		const host = fakeHost((set) =>
+			set({
+				ok: false,
+				error:
+					'{"code":"invalid","detail":"The title is too long."}\n\nCheck the name.',
+			}),
+		);
+		const root = document.createElement("div");
+		document.body.replaceChildren(root);
+		renderWidget(root, host, z.object({}), () => <p />, "Loading…");
+		await vi.waitFor(() =>
+			expect(root.querySelector(".ds-state-card-body")?.textContent).toBe(
+				"The title is too long.\n\nCheck the name.",
+			),
+		);
+	});
 });

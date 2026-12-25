@@ -66,6 +66,16 @@ export const CampaignResultsData = z.object({
 		/** Platform's saved version; null where the deployment has none. */
 		version: z.string().nullable(),
 	}),
+	/** A draft's picture; left out once donors can see the campaign's page. */
+	picture: z
+		.object({
+			/** The campaign's photo. */
+			url: Url.nullable(),
+			/** The preset to draw while there is no photo; null when it isn't known. */
+			theme: Theme.nullable(),
+			origins: ImageOrigins,
+		})
+		.optional(),
 	raised: Money,
 	donors: z.int().nonnegative(),
 	giftCount: z.int().nonnegative(),
@@ -91,6 +101,12 @@ export const CampaignResultsData = z.object({
 	publishSwitch: z.boolean().optional(),
 });
 export type CampaignResultsData = z.infer<typeof CampaignResultsData>;
+
+/** What opens the results card: its own render tool's data, or a create's answer with the new draft's under `card`. */
+export const ResultsAnswer = z.union([
+	CampaignResultsData,
+	z.object({ card: CampaignResultsData }).transform(({ card }) => card),
+]);
 
 // show_campaign_create
 

@@ -1,8 +1,8 @@
 // Change only when the legal text changes; add an entry to that page's changelog section.
 export const PRIVACY_VERSION = {
-	version: "1.5",
-	effective: "2026-12-13",
-	lastUpdated: "2026-12-13",
+	version: "1.6",
+	effective: "2026-12-25",
+	lastUpdated: "2026-12-25",
 } as const;
 export const TERMS_VERSION = {
 	version: "1.1",

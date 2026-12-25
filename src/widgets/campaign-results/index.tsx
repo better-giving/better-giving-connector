@@ -1,6 +1,12 @@
 /** @jsxImportSource hono/jsx/dom */
-import { CampaignResultsData } from "../model";
+import { ResultsAnswer } from "../model";
 import { startWidget } from "../ui/widget";
 import { CampaignResults } from "./results";
 
-void startWidget(CampaignResultsData, CampaignResults, "Loading results…");
+// It also opens on a create whose draft was made but couldn't be read back.
+void startWidget(
+	ResultsAnswer,
+	CampaignResults,
+	"Loading campaign…",
+	"This card couldn't load the campaign. Ask to see your campaigns in a moment.",
+);

@@ -42,7 +42,7 @@
 		"app_photo_upload_link"
 	],
 	"createCampaignPreset": {
-		"description": "Sets up the new draft in the same call: its goal and end date, its donation form's suggested amounts (at most 6), and the theme's starter story for the operator to replace. recommend_campaign_presets suggests the values. Left out, only the draft is created.",
+		"description": "Sets up the new draft in the same call: its goal and end date, its donation form's suggested amounts (at most 6), and the theme's starter story for the operator to replace. recommend_campaign_presets suggests the values; a goal or end date the operator gave is sent as they gave it. Left out, only the draft is created.",
 		"type": "object",
 		"properties": {
 			"theme": {
@@ -215,6 +215,29 @@
 					},
 					"layout": {
 						"type": "string"
+					},
+					"goal": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {
+									"amount": {
+										"type": "string"
+									},
+									"currency": {
+										"type": "string"
+									}
+								},
+								"required": ["amount", "currency"],
+								"additionalProperties": {}
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"end_date": {
+						"type": ["string", "null"]
 					}
 				},
 				"required": ["id", "title", "status", "public_url"],
@@ -353,13 +376,46 @@
 								"type": "null"
 							}
 						]
+					},
+					"card": {
+						"type": "object",
+						"properties": {},
+						"additionalProperties": {}
+					},
+					"goal": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {
+									"amount": {
+										"type": "string"
+									},
+									"currency": {
+										"type": "string"
+									}
+								},
+								"required": ["amount", "currency"],
+								"additionalProperties": {}
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"end_date": {
+						"type": ["string", "null"]
 					}
 				},
 				"additionalProperties": {}
 			},
 			"_meta": {
 				"openai/toolInvocation/invoking": "Creating campaign\u2026",
-				"openai/toolInvocation/invoked": "Draft created"
+				"openai/toolInvocation/invoked": "Draft created",
+				"ui": {
+					"resourceUri": "ui://better-giving/campaign-results.html",
+					"visibility": ["model", "app"]
+				},
+				"openai/outputTemplate": "ui://better-giving/campaign-results.html"
 			}
 		},
 		"update_campaign_blocks": {
@@ -439,6 +495,29 @@
 					},
 					"layout": {
 						"type": "string"
+					},
+					"goal": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {
+									"amount": {
+										"type": "string"
+									},
+									"currency": {
+										"type": "string"
+									}
+								},
+								"required": ["amount", "currency"],
+								"additionalProperties": {}
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"end_date": {
+						"type": ["string", "null"]
 					}
 				},
 				"required": ["id", "title", "status", "public_url"],
@@ -526,6 +605,29 @@
 					},
 					"layout": {
 						"type": "string"
+					},
+					"goal": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {
+									"amount": {
+										"type": "string"
+									},
+									"currency": {
+										"type": "string"
+									}
+								},
+								"required": ["amount", "currency"],
+								"additionalProperties": {}
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"end_date": {
+						"type": ["string", "null"]
 					}
 				},
 				"required": ["id", "title", "status", "public_url"],
@@ -613,6 +715,29 @@
 					},
 					"layout": {
 						"type": "string"
+					},
+					"goal": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {
+									"amount": {
+										"type": "string"
+									},
+									"currency": {
+										"type": "string"
+									}
+								},
+								"required": ["amount", "currency"],
+								"additionalProperties": {}
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"end_date": {
+						"type": ["string", "null"]
 					}
 				},
 				"required": ["id", "title", "status", "public_url"],
@@ -700,6 +825,29 @@
 					},
 					"layout": {
 						"type": "string"
+					},
+					"goal": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {
+									"amount": {
+										"type": "string"
+									},
+									"currency": {
+										"type": "string"
+									}
+								},
+								"required": ["amount", "currency"],
+								"additionalProperties": {}
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"end_date": {
+						"type": ["string", "null"]
 					}
 				},
 				"required": ["id", "title", "status", "public_url"],
@@ -787,6 +935,29 @@
 					},
 					"layout": {
 						"type": "string"
+					},
+					"goal": {
+						"anyOf": [
+							{
+								"type": "object",
+								"properties": {
+									"amount": {
+										"type": "string"
+									},
+									"currency": {
+										"type": "string"
+									}
+								},
+								"required": ["amount", "currency"],
+								"additionalProperties": {}
+							},
+							{
+								"type": "null"
+							}
+						]
+					},
+					"end_date": {
+						"type": ["string", "null"]
 					}
 				},
 				"required": ["id", "title", "status", "public_url"],
@@ -1564,7 +1735,7 @@
 		{
 			"name": "recommend_campaign_presets",
 			"title": "Recommend campaign settings",
-			"description": "Recommends a new campaign's goal, suggested amounts, run length (endDays, days from publish to the end date) and theme from the nonprofit's ended campaigns and its gifts, each with a sentence of evidence. With little history, each is the theme's starting point and basedOnHistory is false. Use the values as create_campaign's preset, with end_date endDays after today.",
+			"description": "Recommends a new campaign's goal, suggested amounts, run length (endDays, days from publish to the end date) and theme from the nonprofit's ended campaigns and its gifts, each with a sentence of evidence. With little history, each is the theme's starting point and basedOnHistory is false. Use the values as create_campaign's preset, with end_date endDays after today, and never in place of a goal or an end date the operator gave.",
 			"inputSchema": {
 				"type": "object",
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -1687,7 +1858,7 @@
 		{
 			"name": "show_campaign_create",
 			"title": "Show the campaign presets",
-			"description": "Shows the operator a card to start a campaign from a preset (emergency, year-end, capital or giving day), with values recommended from their past campaigns. Use it when they want a new campaign and haven't named the details. The card creates the draft itself.",
+			"description": "Shows the operator a card to start a campaign from a preset (emergency, year-end, capital or giving day), with values recommended from their past campaigns. Use it when they want a new campaign and have named neither a goal nor an end date. The card creates the draft itself.",
 			"inputSchema": {
 				"type": "object",
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2154,6 +2325,41 @@
 							"url",
 							"version"
 						],
+						"additionalProperties": false
+					},
+					"picture": {
+						"type": "object",
+						"properties": {
+							"url": {
+								"anyOf": [
+									{
+										"type": "string",
+										"format": "uri"
+									},
+									{
+										"type": "null"
+									}
+								]
+							},
+							"theme": {
+								"anyOf": [
+									{
+										"type": "string",
+										"enum": ["emergency", "year_end", "capital", "giving_day"]
+									},
+									{
+										"type": "null"
+									}
+								]
+							},
+							"origins": {
+								"type": "array",
+								"items": {
+									"type": "string"
+								}
+							}
+						},
+						"required": ["url", "theme", "origins"],
 						"additionalProperties": false
 					},
 					"raised": {
@@ -3078,6 +3284,41 @@
 						],
 						"additionalProperties": false
 					},
+					"picture": {
+						"type": "object",
+						"properties": {
+							"url": {
+								"anyOf": [
+									{
+										"type": "string",
+										"format": "uri"
+									},
+									{
+										"type": "null"
+									}
+								]
+							},
+							"theme": {
+								"anyOf": [
+									{
+										"type": "string",
+										"enum": ["emergency", "year_end", "capital", "giving_day"]
+									},
+									{
+										"type": "null"
+									}
+								]
+							},
+							"origins": {
+								"type": "array",
+								"items": {
+									"type": "string"
+								}
+							}
+						},
+						"required": ["url", "theme", "origins"],
+						"additionalProperties": false
+					},
 					"raised": {
 						"type": "object",
 						"properties": {
@@ -3350,6 +3591,41 @@
 							"url",
 							"version"
 						],
+						"additionalProperties": false
+					},
+					"picture": {
+						"type": "object",
+						"properties": {
+							"url": {
+								"anyOf": [
+									{
+										"type": "string",
+										"format": "uri"
+									},
+									{
+										"type": "null"
+									}
+								]
+							},
+							"theme": {
+								"anyOf": [
+									{
+										"type": "string",
+										"enum": ["emergency", "year_end", "capital", "giving_day"]
+									},
+									{
+										"type": "null"
+									}
+								]
+							},
+							"origins": {
+								"type": "array",
+								"items": {
+									"type": "string"
+								}
+							}
+						},
+						"required": ["url", "theme", "origins"],
 						"additionalProperties": false
 					},
 					"raised": {

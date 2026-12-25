@@ -10,7 +10,11 @@ import { memoryDrafts } from "../../test/memory-drafts";
 import { PLATFORM_HELLO, PLATFORM_TOOLS } from "../../test/platform-hello";
 import { advance, freshDb, MINUTE } from "../../test/support";
 import { type Connections, connections, type Db } from "../db";
-import { type ActionName, deploymentClient } from "../deployment";
+import {
+	type ActionName,
+	type ChatClient,
+	deploymentClient,
+} from "../deployment";
 import type { Origin } from "../deployment/origin";
 import type { Secret } from "../secret";
 import { WIDGETS } from "../widgets/html";
@@ -30,6 +34,7 @@ let store: Connections;
 let signedInAs: string | null;
 // what the signed-in token was granted
 let readOnly: boolean;
+let signedInFrom: ChatClient | null;
 let dropped: string[];
 let route: ReturnType<typeof mcpRoute>;
 
@@ -61,11 +66,14 @@ beforeEach(async () => {
 	});
 	signedInAs = USER;
 	readOnly = false;
+	signedInFrom = null;
 	dropped = [];
 	route = mcpRoute({
 		auth: {
 			authenticateMcp: async () =>
-				signedInAs === null ? null : { userId: signedInAs, readOnly },
+				signedInAs === null
+					? null
+					: { userId: signedInAs, readOnly, client: signedInFrom },
 			dropConnection: async (userId) => {
 				dropped.push(userId);
 			},
@@ -542,7 +550,11 @@ test("a Platform hello answered from another origin leaves the connection Standa
 	let asked = 0;
 	const elsewhere = mcpRoute({
 		auth: {
-			authenticateMcp: async () => ({ userId: USER, readOnly: false }),
+			authenticateMcp: async () => ({
+				userId: USER,
+				readOnly: false,
+				client: null,
+			}),
 			dropConnection: async () => {},
 		},
 		connections: store,
@@ -808,12 +820,79 @@ test("a client that declares no MCP Apps support is offered no render tool and n
 	expect([...y2025].sort()).toEqual([...cards].sort());
 });
 
+test.each([undefined, MCP_APPS_CLIENT])(
+	"a connection signed in from Gemini is offered no card or button tool, whatever the request declares: %j",
+	async (capabilities) => {
+		await reconnect(null);
+		signedInFrom = "gemini";
+		const ask = (method: string, params?: Record<string, unknown>) =>
+			capabilities === undefined
+				? send(method, params)
+				: asClient(
+						{ name: "gemini", version: "1" },
+						method,
+						params,
+						capabilities,
+					);
+
+		const listed = (await rpc(await ask("tools/list"))).result.tools as {
+			name: string;
+			description: string;
+			_meta: Record<string, unknown>;
+		}[];
+		const names = listed.map((t) => t.name);
+
+		for (const tool of [...RENDER_TOOLS, ...APP_ONLY_TOOLS])
+			expect(names, tool).not.toContain(tool);
+		expect(names).toContain("create_campaign");
+		expect(names).toContain("publish_campaign");
+		expect(JSON.stringify(listed)).not.toContain("outputTemplate");
+		expect(JSON.stringify(listed)).not.toMatch(/show_campaign|app_/);
+	},
+);
+
+test("a connection signed in from Gemini is told to write text", async () => {
+	await reconnect(null);
+	signedInFrom = "gemini";
+
+	const text = await instructions();
+
+	expect(text).toContain(
+		"This client shows no cards: write what the tools return out as text",
+	);
+	expect(text).not.toContain(CARD_LINE);
+});
+
+test("on a connection signed in from Gemini a button's tool changes nothing, even when a kept tool list still names it", async () => {
+	await reconnect(null);
+	const create = await send("tools/call", {
+		name: "create_campaign",
+		arguments: { title: "Winter coats" },
+	});
+	const { id } = JSON.parse(
+		(await rpc(create)).result.content[0].text.split("\n").at(-1),
+	);
+	signedInFrom = "gemini";
+	deployment.calls.length = 0;
+
+	const { result } = await rpc(
+		await send("tools/call", {
+			name: "app_publish_campaign",
+			arguments: { id, giftsGoTo: null },
+		}),
+	);
+
+	expect(result.isError).toBe(true);
+	expect(result.content[0].text).toContain("shows no cards");
+	expect(deployment.calls).toEqual([]);
+});
+
 const PROMPT_TEXTS = [
 	{
 		name: "start-campaign",
 		title: "Start a campaign",
 		description: "Set up a new campaign from recommended settings.",
-		text: "Start a new campaign for our nonprofit, with its goal, suggested amounts, run length and theme recommended from our past campaigns.",
+		text: "Start a new campaign for our nonprofit. Keep any goal, end date or name I've given, and recommend the rest (its goal, suggested amounts, run length and theme) from our past campaigns.",
 	},
 	{
 		name: "campaign-results",
@@ -862,7 +941,7 @@ const BETTER_GIVING_TEXT_FULL = `${MENU_HEAD}
 
 ${MENU_PICK}
 
-1. Start a campaign: "Start a new campaign for our nonprofit, with its goal, suggested amounts, run length and theme recommended from our past campaigns."
+1. Start a campaign: "Start a new campaign for our nonprofit. Keep any goal, end date or name I've given, and recommend the rest (its goal, suggested amounts, run length and theme) from our past campaigns."
 2. How is my campaign doing: "How is my campaign doing? Show me its status, its progress toward the goal and its results."
 3. Publish my campaign: "Publish my campaign. If I haven't said which one, ask me. Say what donors will see and wait for my explicit yes in this chat before calling publish_campaign."
 4. Year-end summary: "Write our year-end summary for this calendar year: the total raised, the number of gifts and donors, and how each campaign did. Say if anything looks incomplete."
@@ -1083,7 +1162,11 @@ test("only Claude's editor and results resources ask for the side panel, and no 
 
 	expect(await read(CLAUDE, editorUri)).toEqual({
 		csp: {
-			resourceDomains: [ORIGIN, "https://*.public.blob.vercel-storage.com"],
+			resourceDomains: [
+				ORIGIN,
+				"https://cdn.better.giving",
+				"https://*.public.blob.vercel-storage.com",
+			],
 			connectDomains: [],
 		},
 		domain: CLAUDE_DOMAIN,
@@ -1092,7 +1175,11 @@ test("only Claude's editor and results resources ask for the side panel, and no 
 	});
 	expect(await read(CHATGPT, editorUri)).toEqual({
 		csp: {
-			resourceDomains: [ORIGIN, "https://*.public.blob.vercel-storage.com"],
+			resourceDomains: [
+				ORIGIN,
+				"https://cdn.better.giving",
+				"https://*.public.blob.vercel-storage.com",
+			],
 			connectDomains: [],
 		},
 		domain: ORIGIN,

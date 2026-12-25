@@ -70,7 +70,7 @@ export const RECOMMEND_CAMPAIGN_PRESETS: LocalSpec = {
 	tool: "recommend_campaign_presets",
 	title: "Recommend campaign settings",
 	description:
-		"Recommends a new campaign's goal, suggested amounts, run length (endDays, days from publish to the end date) and theme from the nonprofit's ended campaigns and its gifts, each with a sentence of evidence. With little history, each is the theme's starting point and basedOnHistory is false. Use the values as create_campaign's preset, with end_date endDays after today.",
+		"Recommends a new campaign's goal, suggested amounts, run length (endDays, days from publish to the end date) and theme from the nonprofit's ended campaigns and its gifts, each with a sentence of evidence. With little history, each is the theme's starting point and basedOnHistory is false. Use the values as create_campaign's preset, with end_date endDays after today, and never in place of a goal or an end date the operator gave.",
 	input: z.strictObject({
 		theme: z
 			.enum(THEME_NAMES)

@@ -13,6 +13,8 @@ import {
 	THEMES,
 	type ThemeName,
 } from "../presets/themes";
+import { endDateOf, goalOf, hasStory } from "./campaign-fields";
+import { type Body, bodyOf, isBody } from "./read-pages";
 import type { ToolConnection } from "./run-tool";
 import { ToolRefusal } from "./spec";
 
@@ -46,11 +48,6 @@ export type DeploymentDeps = {
 	connection: ToolConnection;
 	client: Pick<DeploymentClient, "call">;
 };
-
-type Body = Record<string, unknown>;
-const isBody = (value: unknown): value is Body =>
-	typeof value === "object" && value !== null && !Array.isArray(value);
-const bodyOf = (value: unknown): Body => (isBody(value) ? value : {});
 
 /** A campaign's version as Platform shows it (digits as a string), or undefined where the deployment shows none. */
 export const versionOf = (campaign: Body): string | undefined =>
@@ -133,10 +130,11 @@ export async function createCampaignWithPreset(
 				throw new StepSkipped(
 					"This site doesn't set a campaign's goal or end date through the connector.",
 				);
-			const settings = bodyOf(campaign.settings);
 			const unset = {
-				...(replayed && settings.goal ? {} : { goal: preset.goal }),
-				...(replayed && settings.end_date ? {} : { end_date: preset.end_date }),
+				...(replayed && goalOf(campaign) ? {} : { goal: preset.goal }),
+				...(replayed && endDateOf(campaign)
+					? {}
+					: { end_date: preset.end_date }),
 			};
 			if (Object.keys(unset).length === 0)
 				throw new StepSkipped(
@@ -215,18 +213,6 @@ export async function createCampaignWithPreset(
 		failedStep,
 		replayed,
 	};
-}
-
-// A story block with text, any text block, or a content story.
-function hasStory(campaign: Body): boolean {
-	const blocks = Array.isArray(campaign.blocks) ? campaign.blocks : [];
-	const inBlocks = blocks.some(
-		(b) =>
-			isBody(b) &&
-			(b.type === "text" ||
-				(b.type === "story" && typeof b.text === "string" && b.text !== "")),
-	);
-	return inBlocks || bodyOf(campaign.content).story != null;
 }
 
 // The campaign's own form (its campaign_id is the campaign's) takes the

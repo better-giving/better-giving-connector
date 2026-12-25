@@ -7,7 +7,15 @@ import {
 	fakeDeployment,
 	fakeNetwork,
 } from "./fake-deployment";
-import { BASE, env, MCP_VERSIONS, mcpRequest, rpc, warmUp } from "./harness";
+import {
+	BASE,
+	env,
+	MCP_APPS_CLIENT,
+	MCP_VERSIONS,
+	mcpRequest,
+	rpc,
+	warmUp,
+} from "./harness";
 import type { Call } from "./oauth";
 import { connectFlow } from "./operator";
 import { PLATFORM_ACTION_OF, PLATFORM_TOOLS } from "./platform-hello";
@@ -51,8 +59,11 @@ beforeEach(async () => {
 
 type Result = { isError?: boolean; content: { text: string }[] };
 
-const send = (method: string, params?: Record<string, unknown>) =>
-	call(mcpRequest(MCP_VERSIONS[0], bearer, method, params, ++rpcId));
+const send = (
+	method: string,
+	params?: Record<string, unknown>,
+	client: Record<string, unknown> = MCP_APPS_CLIENT,
+) => call(mcpRequest(MCP_VERSIONS[0], bearer, method, params, ++rpcId, client));
 
 const tool = async (
 	name: string,
@@ -865,17 +876,25 @@ describe("descriptions", () => {
 		}
 	});
 
-	test("create_campaign asks once for everything, then fills in the rest without asking again", async () => {
-		const tools: { name: string; description: string }[] = (
-			await rpc(await send("tools/list"))
-		).result.tools;
-		const create = tools.find((t) => t.name === "create_campaign")?.description;
+	test.each([
+		["opens the preset card", MCP_APPS_CLIENT, "call show_campaign_create"],
+		["asks once for everything, where no card shows", {}, "in one message"],
+	])(
+		"a bare create_campaign %s, then fills in the rest without asking again",
+		async (_, client, asks) => {
+			const tools: { name: string; description: string }[] = (
+				await rpc(await send("tools/list", undefined, client))
+			).result.tools;
+			const create = tools.find(
+				(t) => t.name === "create_campaign",
+			)?.description;
 
-		expect(create).toContain("in one message");
-		expect(create).toContain("update_campaign_settings");
-		expect(create).toContain("update_campaign_blocks");
-		expect(create).not.toContain("edit_url");
-	});
+			expect(create).toContain(asks);
+			expect(create).toContain("update_campaign_settings");
+			expect(create).toContain("update_campaign_blocks");
+			expect(create).not.toContain("edit_url");
+		},
+	);
 
 	test("list and get campaign name no edit_url; an empty filtered list reports counts", async () => {
 		const tools: { name: string; description: string }[] = (
@@ -902,7 +921,9 @@ test("every Platform tool's success is also a structured result with a summary l
 			name,
 			isError: undefined,
 		});
-		expect({ name, structured: result.structuredContent }).toEqual({
+		// what the card shows is for the card, not the text
+		const { card: _, ...structured } = result.structuredContent;
+		expect({ name, structured }).toEqual({
 			name,
 			structured: json(result),
 		});

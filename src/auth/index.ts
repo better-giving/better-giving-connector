@@ -79,12 +79,15 @@ export interface AuthFacade {
 	 * The user an `/mcp` request's access token was issued to, or null when
 	 * the token is missing, malformed, unknown, expired, revoked, issued for
 	 * another resource, or DPoP-bound without a matching proof. `readOnly` is
-	 * whether the token was granted `read_only`, read from the verified token,
+	 * whether the token was granted `read_only`, and `client` the chat app it
+	 * was issued to (null for any other), both known from the verified token,
 	 * never from the request.
 	 */
-	authenticateMcp(
-		req: Request,
-	): Promise<{ userId: string; readOnly: boolean } | null>;
+	authenticateMcp(req: Request): Promise<{
+		userId: string;
+		readOnly: boolean;
+		client: ChatClient | null;
+	} | null>;
 	/**
 	 * Ends a connection: asks its deployment to revoke the key, then deletes
 	 * its row and campaign drafts, then its user with every session, token
