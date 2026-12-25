@@ -103,7 +103,7 @@ export async function uploadLink(
 ): Promise<UploadLink | null> {
 	const { body } = await client.call(connection, "photos.upload_link", {
 		target: { kind: "campaign", id: campaignId },
-		slot: "hero",
+		slot: connection.platform ? "hero" : "cover",
 	});
 	const link: Body = isBody(body) ? body : {};
 	if (typeof link.url !== "string" || typeof link.expires_at !== "string")

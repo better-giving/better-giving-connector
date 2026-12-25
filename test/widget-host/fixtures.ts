@@ -339,27 +339,13 @@ export const EDITOR: CampaignEditorData = {
 	page: {
 		pageKind: "blocks",
 		blocks: [
-			{
-				type: "hero",
-				imageUrl: blobImage("storm"),
-				// one unbroken word, the way a camera's file name reads: underscores
-				// give no line-break opportunity, and it is short enough that summaryOf shows it whole
-				alt: "IMG_20241028_storm_damage_san_roque_hall.jpg",
-			},
+			{ type: "title", text: "Storm relief — Visayas" },
 			{
 				type: "story",
-				heading: "Storm relief — Visayas",
-				body: "Typhoon Ofel flooded Brgy. San Roque and Brgy. Malinao on Oct 28. 640 families lost food stocks and school supplies.\n\nYour gift puts a 5-day family food pack and clean water on a truck this week.",
-				// a boolean setting, so the shots and the preview draw a switch row
-				showDate: true,
+				text: "Typhoon Ofel flooded Brgy. San Roque and Brgy. Malinao on Oct 28. 640 families lost food stocks and school supplies.\n\nYour gift puts a 5-day family food pack and clean water on a truck this week.",
 			},
-			{ type: "goal" },
-			{ type: "donate" },
-			{
-				type: "faq",
-				heading: "Questions",
-				q1: "Where does my gift go?",
-			},
+			{ type: "hero", image_url: blobImage("storm") },
+			{ type: "goal-bar", goal: usd("12000.00") },
 		],
 	},
 	pendingDraft: false,
@@ -368,6 +354,49 @@ export const EDITOR: CampaignEditorData = {
 	formAmounts: [usd("25.00"), usd("50.00"), usd("100.00")],
 	imageOrigins: IMAGE_ORIGINS,
 	images: {},
+};
+
+const paragraphs = (...texts: string[]) => ({
+	type: "doc",
+	content: texts.map((text) => ({
+		type: "paragraph",
+		content: [{ type: "text", text }],
+	})),
+});
+
+/** A Standalone campaign's page, live on its site. */
+export const CONTENT_EDITOR: CampaignEditorData = {
+	...EDITOR,
+	campaign: {
+		...EDITOR.campaign,
+		status: "published",
+		version: null,
+		url: "https://give.bayanihan.org/campaigns/storm-relief",
+	},
+	draftsLiveEdits: false,
+	images: { storm: blobImage("storm") },
+	page: {
+		pageKind: "content",
+		content: {
+			heading: "Storm relief — Visayas",
+			lede: "640 families lost their food stocks on Oct 28.",
+			story: paragraphs(
+				"Typhoon Ofel flooded Brgy. San Roque and Brgy. Malinao.",
+				"Your gift puts a 5-day family food pack on a truck this week.",
+			),
+			hero: { imageId: "storm", alt: "Volunteers unloading food packs" },
+			tiers: [
+				{ amountMinor: 2500, buys: "A family food pack" },
+				{ amountMinor: 5000, buys: "Clean water for a week" },
+			],
+			faq: [
+				{
+					question: "Where does my gift go?",
+					answer: paragraphs("To food, water and school supplies."),
+				},
+			],
+		},
+	},
 };
 
 export const PHOTO: PhotoData = {
@@ -536,7 +565,10 @@ export const FIXTURES: Partial<Record<WidgetName, Record<string, Fixture>>> = {
 		blocks: {
 			result: { structuredContent: EDITOR },
 			displayMode: "fullscreen",
-			click: ["Title & story"],
+		},
+		content: {
+			result: { structuredContent: CONTENT_EDITOR },
+			displayMode: "fullscreen",
 		},
 	},
 	photo: {

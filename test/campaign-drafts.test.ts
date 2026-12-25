@@ -637,6 +637,51 @@ test("on Standalone, the editor's save to a live campaign is written through and
 	expect(await countRows(db, "campaign_draft")).toBe(0);
 });
 
+test("on Standalone, the editor's upload link is for the cover, as the site names that slot", async () => {
+	const standalone = await standaloneSession();
+	const k = await standalone.live();
+
+	const result = await standalone.tool("app_photo_upload_link", { id: k.id });
+
+	expect(result.isError).toBeUndefined();
+	expect(standalone.deployment.calls.at(-1)?.body).toMatchObject({
+		slot: "cover",
+	});
+});
+
+test("the editor opens on the goal a draft holds, and the goal it saves is the one that goes live", async () => {
+	const k = await live();
+	await tool("update_campaign_settings", { id: k.id, goal: usd("7000.00") });
+	const opened = (await tool("app_get_campaign_editor", { id: k.id }))
+		.structuredContent as {
+		page: { blocks: Record<string, unknown>[] };
+		draftRevision: number;
+	};
+	const { blocks } = opened.page;
+	expect(blocks).toContainEqual({ type: "goal-bar", goal: usd("7000.00") });
+
+	const saved = await tool("app_save_campaign_edit", {
+		id: k.id,
+		expectedVersion: k.version,
+		draftRevision: opened.draftRevision,
+		page: {
+			pageKind: "blocks",
+			blocks: blocks.map((b) =>
+				b.type === "goal-bar" ? { ...b, goal: usd("8000.00") } : b,
+			),
+		},
+	});
+	expect(saved.isError).toBeUndefined();
+	await tool("app_publish_campaign", { id: k.id, giftsGoTo: null });
+
+	const now = await get(k.id);
+	expect(now.goal).toEqual(usd("8000.00"));
+	expect(now.blocks).toContainEqual({
+		type: "goal-bar",
+		goal: usd("8000.00"),
+	});
+});
+
 test("the instructions say a live campaign's edits wait as a draft, and publishing still waits for a yes", async () => {
 	const opened = await rpc(await call(mcpOpen(MCP_VERSIONS[0], bearer)));
 

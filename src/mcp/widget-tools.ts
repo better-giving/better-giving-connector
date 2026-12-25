@@ -214,9 +214,9 @@ const OPEN_CAMPAIGN_EDITOR: LocalSpec = {
 	tool: RENDER_TOOLS["campaign-editor"].tool,
 	title: "Open a campaign's editor",
 	description:
-		"Opens the fullscreen editor for a campaign's page, with a live preview of the donation page. Edits to a live campaign are saved as a draft until it is published again.",
+		"Opens the fullscreen editor for what a campaign's page says: its title, story, cover photo and goal. The site picks how the page looks. Edits to a live campaign are saved as a draft until it is published again, except a new cover photo, which donors see as soon as it is uploaded.",
 	standaloneDescription:
-		"Opens the fullscreen editor for a campaign's page, with a live preview of the donation page. Its saves go to the site at once: donors can see a live campaign's edits as soon as they're saved.",
+		"Opens the fullscreen editor for what a campaign's page says: its heading, story, cover photo, gift amounts and questions. The site picks how the page looks. Its saves go to the site at once: donors can see a live campaign's edits as soon as they're saved.",
 	input: z.strictObject({ id }),
 	output: { schema: CampaignEditorData, summary: editorSummary },
 	annotations: READ,

@@ -214,7 +214,7 @@ export const CampaignEditorData = z.object({
 		id: z.string(),
 		title: z.string(),
 		status: CampaignStatus,
-		/** The saved version the header shows ("Saved · v14"). */
+		/** The saved version, which a save sends back so a change made since is refused. */
 		version: z.string().nullable(),
 		url: Url.nullable(),
 	}),

@@ -186,10 +186,38 @@ describe("campaign results card footer", () => {
 		]);
 	});
 
-	it("holds a draft's Preview and Publish in the footer", async () => {
+	it("holds a draft's Edit and Publish in the footer", async () => {
 		const { root } = await show(draft);
 
-		expect(footerButtons(root)).toEqual(["Preview", "Publish"]);
+		expect(footerButtons(root)).toEqual(["Edit", "Publish"]);
+	});
+
+	it("asks the chat to open a draft's editor on Edit, and says so when it can't", async () => {
+		const { bridge, root } = await show(draft);
+		const sent: unknown[] = [];
+		bridge.onmessage = async ({ content }) => {
+			sent.push(content);
+			return {};
+		};
+		button(root, "Edit").click();
+		await vi.waitFor(() =>
+			expect(sent).toEqual([
+				[
+					{
+						type: "text",
+						text: `Open the editor for the draft campaign "${draft.campaign.title}" (id ${draft.campaign.id}).`,
+					},
+				],
+			]),
+		);
+
+		bridge.onmessage = async () => ({ isError: true });
+		button(root, "Edit").click();
+		await vi.waitFor(() =>
+			expect(root.querySelector('[role="alert"]')?.textContent).toBe(
+				"Couldn't ask the chat to open it. Ask for the draft by name instead.",
+			),
+		);
 	});
 
 	it("has no footer on an ended campaign, and no way to end or share it", async () => {

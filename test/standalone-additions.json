@@ -2553,7 +2553,7 @@
 		{
 			"name": "open_campaign_editor",
 			"title": "Open a campaign's editor",
-			"description": "Opens the fullscreen editor for a campaign's page, with a live preview of the donation page. Its saves go to the site at once: donors can see a live campaign's edits as soon as they're saved.",
+			"description": "Opens the fullscreen editor for what a campaign's page says: its heading, story, cover photo, gift amounts and questions. The site picks how the page looks. Its saves go to the site at once: donors can see a live campaign's edits as soon as they're saved.",
 			"inputSchema": {
 				"type": "object",
 				"$schema": "https://json-schema.org/draft/2020-12/schema",

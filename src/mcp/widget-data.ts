@@ -8,7 +8,12 @@ import {
 	MAX_CAMPAIGNS,
 	type PhotoData,
 } from "../widgets/model";
-import { isLive, pendingDraft, readCampaign } from "./campaign-drafts";
+import {
+	isLive,
+	pendingDraft,
+	readCampaign,
+	withDraftGoal,
+} from "./campaign-drafts";
 import {
 	endDateOf,
 	goalOf,
@@ -316,11 +321,20 @@ export async function editorData(
 	const asBlocks = Array.isArray(campaign.blocks);
 	const page: CampaignEditorData["page"] =
 		draft?.page != null && draft.page_kind === "blocks"
-			? { pageKind: "blocks", blocks: draft.page as never }
+			? {
+					pageKind: "blocks",
+					blocks: withDraftGoal(draft.page, draft.settings) as never,
+				}
 			: draft?.page != null && draft.page_kind === "content"
 				? { pageKind: "content", content: draft.page as never }
 				: asBlocks
-					? { pageKind: "blocks", blocks: campaign.blocks as never }
+					? {
+							pageKind: "blocks",
+							blocks: withDraftGoal(
+								campaign.blocks,
+								draft?.settings ?? null,
+							) as never,
+						}
 					: { pageKind: "content", content: bodyOf(campaign.content) };
 	const form = serves(c, "forms.list") ? await findCampaignForm(c, id) : null;
 	const amounts = Array.isArray(form?.suggested_amounts)
