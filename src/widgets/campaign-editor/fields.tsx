@@ -151,7 +151,7 @@ function Goal(props: { block: Block; onChange: (block: Block) => void }) {
 			/>
 			<p class="ds-field-err" id={`${id}-err`}>
 				{wrong
-					? "Enter an amount above zero with at most two decimals, such as 5000 or 5000.50."
+					? "Enter an amount above zero, with at most two decimals, such as 5000 or 5000.50."
 					: ""}
 			</p>
 			<p class="ds-field-help" id={`${id}-help`}>
@@ -191,7 +191,7 @@ function Photo(props: {
 		<div class="ds-field editor-photo">
 			<p class="ds-label">Cover photo</p>
 			<div class="stack">
-				{props.has && (
+				{props.src !== null && (
 					<ImageWithPlaceholder
 						src={props.src}
 						alt={props.alt}
@@ -208,8 +208,8 @@ function Photo(props: {
 				</Button>
 			</div>
 			<p class="ds-field-help" id={hintId}>
-				Opens a one-time upload page. Reopen the editor afterwards to see the
-				new photo.
+				Save your edits first, then upload on the one-time page this opens.
+				Reopen the editor before you edit again.
 			</p>
 			{error && (
 				<p class="error-line" role="alert">
@@ -234,7 +234,9 @@ function BlockField(props: {
 			return (
 				<Text
 					label="Title"
-					error={isTitle(text) ? "" : "Enter a title of 1 to 200 characters."}
+					error={
+						isTitle(text) ? "" : "Enter a title between 1 and 200 characters."
+					}
 					value={text}
 					onInput={setText}
 				/>

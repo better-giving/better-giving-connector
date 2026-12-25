@@ -349,3 +349,63 @@ describe("text typed while a save runs", () => {
 		},
 	);
 });
+
+describe("a Standalone edit undone again", () => {
+	const HEADING =
+		CONTENT_EDITOR.page.pageKind === "content"
+			? (CONTENT_EDITOR.page.content.heading ?? "")
+			: "";
+
+	it("leaves nothing to save", async () => {
+		const root = await show(CONTENT_EDITOR);
+
+		await editField(root);
+		await editField(root, HEADING);
+
+		const save = [...root.querySelectorAll("button")].find(
+			(b) => b.textContent === "Save",
+		);
+		expect(save?.disabled).toBe(true);
+		expect(root.querySelector(".editor-saved")?.textContent).toBe("Saved");
+	});
+
+	it("is saved again when the save before it held the edit", async () => {
+		const release: (() => void)[] = [];
+		const root = await show(
+			CONTENT_EDITOR,
+			() =>
+				new Promise((done) => release.push(() => done(answer(CONTENT_EDITOR)))),
+		);
+		await saveAnEdit(root);
+		await vi.waitFor(() => expect(release).toHaveLength(1));
+		await editField(root, HEADING);
+		release[0]?.();
+
+		await clickButton(root, "Save");
+
+		await vi.waitFor(() => expect(saves()).toHaveLength(2));
+		expect(saves()[1]?.args.page).toEqual({
+			pageKind: "content",
+			content: { heading: HEADING },
+		});
+	});
+});
+
+describe("the editor's buttons while a save runs", () => {
+	it("are all off, so a second press can't send the same version twice", async () => {
+		const root = await show(
+			{ ...LIVE, draftsLiveEdits: true, pendingDraft: true },
+			() => new Promise(() => {}),
+		);
+
+		await saveAnEdit(root);
+
+		await vi.waitFor(() => expect(saves()).toHaveLength(1));
+		for (const label of ["Save", "Publish changes", "Discard draft edits"])
+			expect(
+				[...root.querySelectorAll("button")].find(
+					(b) => b.textContent === label,
+				)?.disabled,
+			).toBe(true);
+	});
+});

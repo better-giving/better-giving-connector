@@ -374,7 +374,8 @@ export const CONTENT_EDITOR: CampaignEditorData = {
 		url: "https://give.bayanihan.org/campaigns/storm-relief",
 	},
 	draftsLiveEdits: false,
-	images: { storm: blobImage("storm") },
+	// Standalone names its photos by id alone
+	images: {},
 	page: {
 		pageKind: "content",
 		content: {

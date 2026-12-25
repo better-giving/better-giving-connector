@@ -22,11 +22,18 @@ function edited(page: Page, loaded: Page): Page {
 	};
 }
 
+/** Whether `page` holds something to save: a content edit typed and undone again leaves nothing, which the site refuses. */
+function differs(page: Page, from: Page): boolean {
+	if (page === from) return false;
+	const rest = edited(page, from);
+	return rest.pageKind !== "content" || Object.keys(rest.content).length > 0;
+}
+
 export function CampaignEditor(props: { data: CampaignEditorData }) {
 	const { host } = useSession();
 	const [data, setData] = useState(props.data);
 	const [page, setPage] = useState<Page>(props.data.page);
-	// the page as last read from the site, and as the fields hold it now
+	// the page as last read or saved, and as the fields hold it now
 	const loaded = useRef<Page>(props.data.page);
 	const latest = useRef<Page>(props.data.page);
 	const [dirty, setDirty] = useState(false);
@@ -56,14 +63,18 @@ export function CampaignEditor(props: { data: CampaignEditorData }) {
 	const edit = (next: Page) => {
 		latest.current = next;
 		setPage(next);
-		setDirty(true);
+		setDirty(differs(next, loaded.current));
 		setStatus("");
 	};
 	const apply = (res: CampaignEditorData, message: string, sent: Page) => {
 		setData(res);
 		setStatus(message);
 		// typed while the call ran: it stays in the fields, still unsaved
-		if (latest.current !== sent) return;
+		if (latest.current !== sent) {
+			loaded.current = sent;
+			setDirty(differs(latest.current, sent));
+			return;
+		}
 		loaded.current = res.page;
 		latest.current = res.page;
 		setPage(res.page);
@@ -167,6 +178,7 @@ export function CampaignEditor(props: { data: CampaignEditorData }) {
 						<Button
 							variant="secondary"
 							busy={busy === "discard"}
+							disabled={busy !== null}
 							onClick={() => void discard()}
 						>
 							Discard draft edits
@@ -175,7 +187,7 @@ export function CampaignEditor(props: { data: CampaignEditorData }) {
 					<Button
 						variant="secondary"
 						busy={busy === "save"}
-						disabled={!dirty || !canSave}
+						disabled={busy !== null || !dirty || !canSave}
 						onClick={() => void save()}
 					>
 						Save
@@ -184,7 +196,11 @@ export function CampaignEditor(props: { data: CampaignEditorData }) {
 						<Button
 							variant="primary"
 							busy={busy === "publish"}
-							disabled={!canSave || (live && !dirty && !data.pendingDraft)}
+							disabled={
+								busy !== null ||
+								!canSave ||
+								(live && !dirty && !data.pendingDraft)
+							}
 							onClick={() => void publish()}
 						>
 							{live ? "Publish changes" : "Publish"}

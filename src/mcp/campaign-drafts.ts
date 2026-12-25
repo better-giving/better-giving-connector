@@ -126,6 +126,8 @@ export function mergeDraft(
  * editor card shows the draft, never the site's change it would overwrite.
  * Given `draftRevision`, the edit lands only if the stored draft is at that
  * revision (null: only if there is none); omitted, on whichever is stored.
+ * Such an edit comes from the editor, so its page's goal replaces the one in
+ * the draft's settings.
  */
 export async function saveLiveCampaignEdit(
 	deps: DraftDeps,
@@ -279,7 +281,15 @@ export async function publishLiveCampaignDraft(
 	try {
 		landed = await second.send(version);
 	} catch (error) {
-		const kept = { settings: null, page: draft.page, pageKind: draft.pageKind };
+		// the goal is live by now, so the page kept for the next publish holds it too
+		const kept = {
+			settings: null,
+			page: withDraftGoal(
+				draft.page,
+				isBody(draft.settings) ? draft.settings : null,
+			),
+			pageKind: draft.pageKind,
+		};
 		const settled = await settle(deps, draft, version, kept);
 		if (!isStepFailure(error)) throw error;
 		return {
@@ -358,7 +368,7 @@ async function write(
 
 // Platform's page repeats the goal in its goal bar, read when the page was
 // edited; the draft's settings hold the goal meant to go live with it, so the
-// page write doesn't put the old one back.
+// page write and the editor take the goal from there.
 export function withDraftGoal(page: unknown, settings: Body | null): unknown {
 	if (!Array.isArray(page) || !settings || !Object.hasOwn(settings, "goal"))
 		return page;

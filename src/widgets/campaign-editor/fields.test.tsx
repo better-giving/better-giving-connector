@@ -136,22 +136,27 @@ describe("better.giving's page in the editor", () => {
 			expect(
 				document.getElementById(box.getAttribute("aria-describedby") ?? "")
 					?.textContent,
-			).toBe("Enter a title of 1 to 200 characters.");
+			).toBe("Enter a title between 1 and 200 characters.");
 		},
 	);
 });
 
 describe("the editor's cover photo", () => {
 	it("is shown, and replaced through a one-time upload page", async () => {
-		const root = await show(CONTENT_EDITOR);
-		expect(
-			root.querySelector(`img[alt="${content.hero?.alt}"]`),
-		).not.toBeNull();
+		const root = await show(EDITOR);
+		expect(root.querySelector('img[alt="The cover now"]')).not.toBeNull();
 
 		button(root, "Replace photo")?.click();
 
 		await vi.waitFor(() => expect(opened).toEqual([UPLOAD]));
-		expect(asked).toEqual([{ id: CONTENT_EDITOR.campaign.id }]);
+		expect(asked).toEqual([{ id: EDITOR.campaign.id }]);
+	});
+
+	it("draws no empty frame where the site gives no address for it", async () => {
+		const root = await show({ ...CONTENT_EDITOR, images: {} });
+
+		expect(button(root, "Replace photo")).toBeDefined();
+		expect(root.querySelector(".ds-image-placeholder")).toBeNull();
 	});
 });
 

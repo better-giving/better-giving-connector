@@ -207,6 +207,14 @@ test.each([
 		[],
 	],
 	[
+		"a story emptied in the editor",
+		{
+			content: { story: { type: "doc", content: [{ type: "paragraph" }] } },
+		},
+		{ url: null, theme: null },
+		[],
+	],
+	[
 		"a story the operator has edited",
 		{ blocks: [{ type: "story", text: `${STARTER} We bought the land.` }] },
 		{ url: null, theme: null },

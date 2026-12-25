@@ -747,7 +747,7 @@ const PLATFORM_CHANGES: Partial<
 			"Changes a donation form. Only the fields sent are changed, in the shape get_form returns; send the updated_at get_form returned, so a change made since is refused rather than overwritten. On a live form, a change donors would see needs confirm set to true, and only after the operator agrees.",
 	},
 	create_photo_upload_link: {
-		description: `Returns a single-use link, good for 15 minutes, for adding a campaign's hero photo. The operator opens the link and chooses a JPEG, PNG or WebP of at most 4 MB; expires_at says when the link stops working. This connector does not upload the file. An ended campaign takes no new photo. The uploaded photo becomes the campaign's hero: read the campaign again with get_campaign before editing its blocks. ${LINKS_ONLY}`,
+		description: `Returns a single-use link, good for 15 minutes, for adding a campaign's hero photo. The operator opens the link and chooses a JPEG, PNG or WebP of at most 4 MB; expires_at says when the link stops working. This connector does not upload the file. Donors can see a live campaign's new cover as soon as it is uploaded, so for a live one get the operator's yes in the chat first. An ended campaign takes no new photo. The uploaded photo becomes the campaign's hero: read the campaign again with get_campaign before editing its blocks. ${LINKS_ONLY}`,
 		input: z.strictObject({
 			target: z.strictObject({ kind: z.literal("campaign"), id }),
 			slot: z
