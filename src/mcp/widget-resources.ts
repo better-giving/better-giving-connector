@@ -16,7 +16,8 @@ export const widgetMeta = (publicOrigin: string, domain: string) => ({
 			connectDomains: [],
 		},
 		domain,
-		prefersBorder: true,
+		// the widgets draw their own edges, so a host's frame would double them
+		prefersBorder: false,
 	},
 });
 

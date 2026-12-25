@@ -133,6 +133,15 @@ function applyTheme(theme: Theme | undefined) {
 	});
 }
 
+/** The edges the host may cover, as the lengths styles.css pads the body by. */
+function applySafeArea(insets: McpUiHostContext["safeAreaInsets"]) {
+	for (const side of ["top", "right", "bottom", "left"] as const)
+		document.documentElement.style.setProperty(
+			`--safe-${side}`,
+			`${insets?.[side] ?? 0}px`,
+		);
+}
+
 function currentOpenAi(): OpenAiGlobals | undefined {
 	const openai = (globalThis as { openai?: OpenAiGlobals }).openai;
 	return typeof openai === "object" && openai !== null ? openai : undefined;
@@ -187,6 +196,7 @@ export async function connectHost(
 		applyTheme(context().theme);
 		const variables = bridgeContext().styles?.variables;
 		if (variables) applyHostStyleVariables(variables);
+		applySafeArea(bridgeContext().safeAreaInsets);
 	};
 
 	app.addEventListener("toolinput", (params) => {
