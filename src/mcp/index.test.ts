@@ -1167,7 +1167,7 @@ test("only Claude's editor and results resources ask for the side panel, and no 
 			connectDomains: [],
 		},
 		domain: CLAUDE_DOMAIN,
-		prefersBorder: true,
+		prefersBorder: false,
 		preferredDisplayMode: "fullscreen",
 	});
 	expect(await read(CHATGPT, editorUri)).toEqual({
@@ -1180,7 +1180,7 @@ test("only Claude's editor and results resources ask for the side panel, and no 
 			connectDomains: [],
 		},
 		domain: ORIGIN,
-		prefersBorder: true,
+		prefersBorder: false,
 	});
 	expect(await read(CLAUDE, WIDGETS["campaign-results"].uri)).toMatchObject({
 		preferredDisplayMode: "fullscreen",

@@ -268,8 +268,11 @@ export function CampaignEditor(props: { data: CampaignEditorData }) {
 			? `Saved · v${campaign.version}`
 			: "Saved";
 
+	// fullscreen is the host's own surface; in the chat the editor needs an edge
+	const inline = host.context().displayMode === "inline";
+
 	return (
-		<div class="editor">
+		<div class={inline ? "ds-card editor" : "editor"}>
 			<header class="editor-head">
 				<Button variant="secondary" onClick={() => void host.exitFullscreen()}>
 					Close
