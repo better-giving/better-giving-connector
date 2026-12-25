@@ -651,6 +651,19 @@ test("every connector page /llms.txt links to is served", async () => {
 	for (const path of paths) expect((await get(path)).status, path).toBe(200);
 });
 
+test("/docs and /llms.txt link to Gemini with the server URL filled in", async () => {
+	for (const path of ["/docs", "/llms.txt"]) {
+		const text = await (await get(path)).text();
+		const link = text.match(
+			/https:\/\/gemini\.google\.com\/customize\/connectors\?[^\s"]+/,
+		)?.[0];
+
+		expect(link && new URL(link).searchParams.get("mcp_url"), path).toBe(
+			"https://app.connect.better.giving/mcp",
+		);
+	}
+});
+
 test("docs and support describe the connector and name the support address", async () => {
 	const docs = await (await get("/docs")).text();
 	const support = await (await get("/support")).text();

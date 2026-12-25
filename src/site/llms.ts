@@ -1,6 +1,7 @@
 // `/llms.txt`, in the llmstxt.org shape: what an AI assistant sent to this site
-// needs to tell its user. Each chat app's steps come from the help page linked
-// under them.
+// needs to tell its user. The Claude and ChatGPT steps come from the help page
+// linked under them. The Gemini steps follow Gemini's own screens: Google's help
+// page describes another route, so it backs only the limits.
 export const LLMS_TXT = `# Better Giving Connector
 
 > A remote MCP server that lets a nonprofit manage its Better Giving fundraising account from its AI assistant.
@@ -38,12 +39,17 @@ Source: [ChatGPT help](https://help.openai.com/articles/20001256)
 
 ### Connect in Gemini
 
-1. On a computer, open https://gemini.google.com, then Settings, then Connected Apps. If it isn't there, open Personal Intelligence first.
-2. Under Custom apps, enter the server URL and press Next.
-3. When better.giving opens, sign in and press Allow. Then finish any step Gemini still shows.
+1. On a computer, signed in to a personal Google Account, open this link, which fills in the server URL: https://gemini.google.com/customize/connectors?mcp_url=https%3A%2F%2Fapp.connect.better.giving%2Fmcp
+   Or open https://gemini.google.com, choose Customize, then Connectors, press + Custom, and paste the server URL into MCP Server URL.
+2. Press Next.
+3. Tick "I understand and accept the security and privacy risks of connecting this custom app." and press Connect.
+4. On the next screen, scroll down and press Agree and continue.
+5. better.giving opens. If it shows the sign-up page, press Login. Sign in, choose the nonprofit and press Allow.
+6. Back in Gemini, under "Save your custom app", press Connect.
+7. To use it, type @Better in a chat and choose Better Giving.
 
 Google limits custom apps to people 18 or over in the US, in English, with a personal Google Account and History turned on.
-Source: [Gemini help](https://support.google.com/gemini/answer/17209137)
+Source for these limits: [Gemini help](https://support.google.com/gemini/answer/17209137)
 
 ## Links
 
