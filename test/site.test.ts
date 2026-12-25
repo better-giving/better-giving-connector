@@ -345,9 +345,9 @@ test("privacy and terms use the filled wording and the version", async () => {
 	const support = await (await get("/support")).text();
 	const both = privacy + terms + support;
 
-	expect(privacy).toContain("Version 1.5");
-	expect(privacy).toContain("Effective date: 2026-12-13");
-	expect(privacy).toContain("Last updated: 2026-12-13");
+	expect(privacy).toContain("Version 1.6");
+	expect(privacy).toContain("Effective date: 2026-12-25");
+	expect(privacy).toContain("Last updated: 2026-12-25");
 	expect(terms).toContain("Version 1.1");
 	expect(terms).toContain("Effective date: 2026-10-28");
 	expect(both).not.toContain("[EFFECTIVE DATE]");
@@ -573,7 +573,7 @@ test("privacy and terms use the filled wording and the version", async () => {
 		"When we act as processor for a nonprofit (see &quot;Our role&quot; in Section 1), Cloudflare, Inc. is our sub-processor for hosting, and Turso / ChiselStrike is our sub-processor for the campaign drafts we store. Tool requests and results pass through Cloudflare only while a request runs and are not logged. Nonprofits can request our data processing agreement and current sub-processor list at support@better.giving.",
 	);
 	expect(flat).toContain(
-		"Campaign photos in the Connector&#39;s views load straight from image storage run by Vercel Inc. When your AI assistant&#39;s app shows a photo, your device requests it from Vercel, which receives your IP address and browser details, as any website does. The Connector itself sends no data to Vercel.",
+		"Campaign photos in the Connector&#39;s views load straight from image storage: Better Giving&#39;s own, hosted by Cloudflare, Inc., or storage run by Vercel Inc. When your AI assistant&#39;s app shows a photo, your device requests it from Cloudflare or Vercel, which receives your IP address and browser details, as any website does. The Connector itself sends no data to Vercel.",
 	);
 	expect(flat).toContain(
 		"<strong>Hosting request logs:</strong> Cloudflare, Inc. runs the Connector and records one entry for each request: the request method and full address, the request headers, the response status, and how long it took. Each entry includes your IP address, the approximate location Cloudflare works out from it (country, region, city, postal code, coordinates and time zone), your network provider, and your browser or client type and language. Cloudflare replaces the values of cookies and of sign-in, token and key headers with a placeholder. The address of a sign-in step can include a one-time code, which cannot be used again. Request and response bodies, which carry tool requests and results, are not recorded. Our application logs are stored in the same place.",
@@ -675,13 +675,10 @@ test("docs and support describe the connector and name the support address", asy
 	expect(docs).toContain('src="/demo.vtt"');
 	expect(docs).toContain("moves no money");
 	const docsFlat = docs.replace(/\s+/g, " ");
-	expect(docsFlat).toContain(
-		"images only from there and from photo storage run by Vercel. They",
-	);
+	expect(docsFlat).toContain("<code>https://cdn.better.giving</code>");
 	expect(docsFlat).toContain(
 		"Disconnect the connector in your AI assistant. That deletes the connection stored here, including any unpublished campaign drafts, and asks that account to revoke the key. If a",
 	);
-	expect(docsFlat).not.toContain("Better Giving&#39;s photo storage");
 	expect(support.replace(/\s+/g, " ")).toContain(
 		"Disconnect Better Giving in your AI assistant&#39;s connector settings. That deletes the connection stored here, including any unpublished campaign drafts, and asks that account to revoke the key. If a tool tells you to reconnect, the account refused the key or moved: connect again.",
 	);

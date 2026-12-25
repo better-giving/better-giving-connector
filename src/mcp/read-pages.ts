@@ -8,6 +8,7 @@ const MAX_PAGES = 5;
 export type Body = Record<string, unknown>;
 export const isBody = (value: unknown): value is Body =>
 	typeof value === "object" && value !== null && !Array.isArray(value);
+export const bodyOf = (value: unknown): Body => (isBody(value) ? value : {});
 
 /** Every item of a paged list the schema accepts, up to MAX_PAGES pages; an item it refuses is left out. */
 export async function readPages<T>(

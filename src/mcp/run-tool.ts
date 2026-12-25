@@ -22,6 +22,7 @@ import {
 	isActionSpec,
 	isAppOnly,
 	type LocalAnswer,
+	type LocalCall,
 	loggedName,
 	type SummaryContext,
 	ToolRefusal,
@@ -133,17 +134,17 @@ async function settle(
 			publicOrigin: ctx.publicOrigin,
 			fetch: ctx.fetch,
 		};
-		const answered = ({ text, structured, replayed }: LocalAnswer) =>
+		const answered = async ({ text, structured, replayed }: LocalAnswer) =>
 			ok(
-				present(spec, text, structured, {
+				present(spec, text, await withCard(spec, call, structured), {
 					locale,
 					input,
 					replayed: replayed ?? false,
 				}),
 			);
-		if (!isActionSpec(spec)) return answered(await spec.run(call));
+		if (!isActionSpec(spec)) return await answered(await spec.run(call));
 		const composed = await spec.compose?.(call);
-		if (composed) return answered(composed);
+		if (composed) return await answered(composed);
 		const called = await ctx.client.call(connection, spec.action, input);
 		// the text the chat reads carries the shaped body too
 		const body = spec.shape?.(called.body, ctx) ?? called.body;
@@ -153,13 +154,32 @@ async function settle(
 		const replayed = isKeyedAction(spec.action) && answer.status === 200;
 		const text = await answerText(spec, connection, input, answer, ctx, locale);
 		const cx = { locale, input, replayed };
-		return ok(present(spec, text, answer.body, cx, capped ?? undefined));
+		const shown = await withCard(spec, call, answer.body);
+		return ok(present(spec, text, shown, cx, capped ?? undefined));
 	} catch (error) {
 		// A throw out of here would reach the chat as its message, so whatever
 		// `failure` can't word (its own drop included) is answered by `unexpected`.
 		return await failure(error, spec, connection, ctx).catch((thrown) =>
 			unexpected(thrown, spec, connection),
 		);
+	}
+}
+
+// The call has gone through by now, so nothing the card's own reads meet may
+// turn it into a failure.
+async function withCard<Structured>(
+	spec: ToolSpec,
+	call: LocalCall,
+	structured: Structured,
+): Promise<Structured | (Structured & { card: unknown })> {
+	if (!isActionSpec(spec) || !spec.card || !isObject(structured))
+		return structured;
+	try {
+		return { ...structured, card: await spec.card(call, structured) };
+	} catch (error) {
+		const errorName = error instanceof Error ? error.name : "unknown";
+		log({ kind: "error", where: "mcp", errorName });
+		return structured;
 	}
 }
 

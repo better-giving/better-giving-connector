@@ -21,7 +21,7 @@ const TOOL_DOCS: Record<ToolName, ToolDoc> = {
 	create_campaign: {
 		class: "Write",
 		effects:
-			"Creates a draft campaign. Donors cannot see it until it is published. The same title sent again returns the earlier result and makes nothing new.",
+			"Creates a draft campaign, with a goal, end date, suggested amounts, and starter story when you give a goal and an end date. Donors cannot see it until it is published. The same title sent again makes no second campaign; it only fills in what that draft still lacks.",
 	},
 	update_campaign_blocks: {
 		class: "Sensitive write",
@@ -303,8 +303,9 @@ export function DocsPage() {
 			<ul>
 				<li>
 					List and read campaigns and their content, and create a draft
-					campaign. Donors cannot see a draft until it is published. For the
-					amount raised, use fundraising results.
+					campaign. Give a goal and an end date, and the draft is set up in one
+					step. Donors cannot see a draft until it is published. For the amount
+					raised, use fundraising results.
 				</li>
 				<li>
 					Edit a campaign page's title, story, and cover photo, and change its
@@ -371,7 +372,7 @@ export function DocsPage() {
 			<ul>
 				<li>Show me my published campaigns.</li>
 				<li>How much have we raised this month?</li>
-				<li>Create a draft campaign called Spring Food Drive.</li>
+				<li>Start a year-end campaign: $12,000 by Dec 31.</li>
 				<li>Show me the gifts we received last week.</li>
 				<li>List our donors and how much each has given.</li>
 				<li>Write our year-end summary.</li>
@@ -433,12 +434,15 @@ export function DocsPage() {
 			<h3>Cards in the chat</h3>
 			<p>
 				In your AI assistant, some answers open a card: presets for a new
-				campaign, your campaigns with progress, a campaign's results, an editor
-				with a live preview of the donor page, and a photo card. The cards are
-				served from <code>https://app.connect.better.giving</code> and load
-				images only from there and from photo storage run by Vercel. They reach
-				your account only through the tools above, and unpublishing or ending a
-				campaign from a card asks you to confirm first.
+				campaign, a new draft with its Publish button, your campaigns with
+				progress, a campaign's results, an editor with a live preview of the
+				donor page, and a photo card. Gemini shows no cards, so it answers in
+				text. The cards are served from{" "}
+				<code>https://app.connect.better.giving</code> and load images only from
+				there, from <code>https://cdn.better.giving</code>, and from photo
+				storage run by Vercel. They reach your account only through the tools
+				above, and unpublishing or ending a campaign from a card asks you to
+				confirm first.
 			</p>
 			<p>
 				Where your AI assistant lets a card save files, a campaign's results

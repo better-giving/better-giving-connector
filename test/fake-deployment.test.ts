@@ -543,11 +543,12 @@ describe("Standalone's content release", () => {
 		const { send, id } = await contentRelease();
 
 		const read = (await (await send("GET", `/campaigns/${id}`)).json()) as {
-			settings: { sharing: unknown };
+			sharing: unknown;
 		};
 
 		expect(read).toMatchObject({ layout: "card", content: { heading: "" } });
 		expect(read).not.toHaveProperty("blocks");
-		expect(read.settings.sharing).toEqual({ message: null });
+		expect(read).not.toHaveProperty("settings");
+		expect(read.sharing).toEqual({ message: null });
 	});
 });

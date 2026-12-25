@@ -68,6 +68,17 @@ const CASES: [keyof typeof OUTPUTS, unknown, SummaryContext, string][] = [
 		cx({ locale: "de-DE" }),
 		"Winter coats: live, goal 5.000,00 $, ends 31.12.2026",
 	],
+	[
+		"get_campaign",
+		{
+			...campaign,
+			settings: undefined,
+			goal: usd("5000.00"),
+			end_date: "2026-12-31",
+		},
+		cx(),
+		"Winter coats: live, goal $5,000.00, ends Dec 31, 2026",
+	],
 	["create_campaign", draft, cx(), "Draft created: Winter coats"],
 	[
 		"create_campaign",

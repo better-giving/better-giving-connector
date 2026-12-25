@@ -792,8 +792,10 @@ describe.each(MCP_VERSIONS)("over MCP %s", (v) => {
 				name,
 				probe: RESULT,
 			});
-			// The same JSON as the structured result, and a summary line after the text.
-			expect({ name, structured: result.structuredContent }).toEqual({
+			// The same JSON as the structured result, but for what its card shows,
+			// and a summary line after the text.
+			const { card: _, ...structured } = result.structuredContent ?? {};
+			expect({ name, structured }).toEqual({
 				name,
 				structured: answer,
 			});

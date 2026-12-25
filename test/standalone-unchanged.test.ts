@@ -23,8 +23,8 @@ import { freshDb } from "./support";
 // changes, and `git diff d1a35fb -- test/standalone-tools.json` shows exactly
 // that. standalone-additions.json is what was added on top, each piece named:
 // an outputSchema and _meta on every tool, six overwriting tools no longer
-// destructiveHint, create_campaign's optional preset, and the tools
-// added since. Those may be re-dumped when a tool is added.
+// destructiveHint, create_campaign's optional preset and the card it answers
+// with, and the tools added since. Those may be re-dumped when a tool is added.
 
 let db: Db;
 let deployment: FakeDeployment;

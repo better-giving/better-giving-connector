@@ -281,10 +281,11 @@ export function PrivacyPage() {
 			</p>
 			<p>
 				Campaign photos in the Connector's views load straight from image
-				storage run by Vercel Inc. When your AI assistant's app shows a photo,
-				your device requests it from Vercel, which receives your IP address and
-				browser details, as any website does. The Connector itself sends no data
-				to Vercel.
+				storage: Better Giving's own, hosted by Cloudflare, Inc., or storage run
+				by Vercel Inc. When your AI assistant's app shows a photo, your device
+				requests it from Cloudflare or Vercel, which receives your IP address
+				and browser details, as any website does. The Connector itself sends no
+				data to Vercel.
 			</p>
 			<p>
 				When we act as processor for a nonprofit (see "Our role" in Section 1),
@@ -465,8 +466,12 @@ export function PrivacyPage() {
 			<ul>
 				<li>
 					Version {PRIVACY_VERSION.version}, effective{" "}
-					{PRIVACY_VERSION.effective}: lists campaign drafts, the unpublished
-					campaign edits we store, and when they are deleted.
+					{PRIVACY_VERSION.effective}: says campaign photos may also load from
+					Better Giving's own image storage, hosted by Cloudflare, Inc.
+				</li>
+				<li>
+					Version 1.5, effective 2026-12-13: lists campaign drafts, the
+					unpublished campaign edits we store, and when they are deleted.
 				</li>
 				<li>
 					Version 1.4, effective 2026-12-12: moves hosting and request logs from

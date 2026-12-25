@@ -58,6 +58,40 @@
 	overflow-wrap: anywhere;
 }
 
+/* the preset drawings keep every figure whole down to 2:1 */
+.pictured > .cover {
+	aspect-ratio: 2 / 1;
+}
+
+.pictured > .cover > * {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+
+/* beside the details where there is room, so the whole draft and its Publish fit in one view */
+@media (min-width: 560px) {
+	.results.pictured {
+		display: grid;
+		grid-template-columns: minmax(0, 9fr) minmax(0, 11fr);
+	}
+
+	.results.pictured > .cover {
+		aspect-ratio: auto;
+		border-block-end-width: 0;
+		border-inline-end-width: 1px;
+	}
+
+	.pictured > .ds-card-footer {
+		grid-column: 1 / -1;
+	}
+
+	.results.pictured .checks {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
 .pending {
 	padding: 8px 12px;
 	background: var(--warning-subtle);
@@ -164,6 +198,15 @@
 	font-weight: 600;
 }
 
+.checks-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	color: var(--gray-11);
+	font-size: var(--text-sm);
+	font-variant-numeric: tabular-nums;
+}
+
 .foot-actions {
 	display: flex;
 	flex-wrap: wrap;
@@ -234,5 +277,17 @@
 	.confirm .row {
 		flex-direction: column;
 		align-items: stretch;
+	}
+}
+
+/* two short facts fit one line on a phone */
+@media (max-width: 480px) {
+	.pictured .facts {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.pictured .fact + .fact {
+		padding-top: 0;
+		border-top: 0;
 	}
 }

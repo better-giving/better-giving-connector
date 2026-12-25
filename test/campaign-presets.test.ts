@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { createApp } from "../src/app";
 import type { Db } from "../src/db";
 import { storyDocument, THEMES } from "../src/presets/themes";
+import { ResultsAnswer } from "../src/widgets/model";
 import {
 	CONTENT_ACTIONS,
 	type FakeDeployment,
@@ -9,7 +10,7 @@ import {
 	fakeNetwork,
 } from "./fake-deployment";
 import { BASE, env, MCP_VERSIONS, mcpRequest, rpc, warmUp } from "./harness";
-import type { Call } from "./oauth";
+import { type Call, GEMINI_REDIRECT_URI } from "./oauth";
 import { connectFlow } from "./operator";
 import { freshDb } from "./support";
 
@@ -22,11 +23,18 @@ let call: Call;
 let bearer: string;
 let rpcId = 0;
 
-async function serve(opts: { platform: boolean; actions?: readonly string[] }) {
+async function serve(opts: {
+	platform: boolean;
+	actions?: readonly string[];
+	publishSwitch?: boolean;
+	/** The chat app's callback; Claude's unless told otherwise. */
+	redirectUri?: string;
+}) {
 	db = await freshDb();
 	deployment = fakeDeployment({
 		name: "Hope Shelter",
 		platform: opts.platform,
+		publishSwitch: opts.publishSwitch,
 	});
 	if (opts.actions) deployment.setActions(opts.actions);
 	const app = createApp({
@@ -37,7 +45,7 @@ async function serve(opts: { platform: boolean; actions?: readonly string[] }) {
 	});
 	call = async (req) => app.request(req);
 	await warmUp(call);
-	bearer = `Bearer ${(await connectFlow(call, deployment, BASE).connect()).access_token}`;
+	bearer = `Bearer ${(await connectFlow(call, deployment, BASE).connect(opts.redirectUri)).access_token}`;
 	// hello is asked on the connection's first request; only the tool is under test
 	await send("tools/list");
 	deployment.calls.length = 0;
@@ -67,8 +75,10 @@ const PRESET = {
 };
 const STORY = THEMES.emergency.story;
 
+// What a create sent, up to its last write; the reads after that are its card's.
 const writes = () =>
 	deployment.calls
+		.slice(0, deployment.calls.findLastIndex((c) => c.method !== "GET") + 1)
 		.filter((c) => c.method !== "GET" || c.path.endsWith("/forms"))
 		.map((c) => ({ method: c.method, path: c.path, body: c.body }));
 
@@ -89,6 +99,110 @@ const failNext = (
 				)
 			: undefined,
 	);
+
+// What the assistant sends when the operator names only a goal and an end date.
+const YEAR_END = {
+	title: "Year-end giving 2026",
+	preset: {
+		theme: "year_end",
+		goal: usd("12000.00"),
+		end_date: "2026-12-31",
+		suggested_amounts: [usd("50.00"), usd("100.00")],
+	},
+};
+
+// Read as the card itself reads it, so data it would refuse fails here.
+const cardOf = (result: Result) =>
+	ResultsAnswer.parse(result.structuredContent);
+
+const SITES = [
+	["better.giving", { platform: true }],
+	[
+		"a site with the publish switch",
+		{ platform: false, actions: CONTENT_ACTIONS, publishSwitch: true },
+	],
+	[
+		"a site without the publish switch",
+		{ platform: false, actions: CONTENT_ACTIONS },
+	],
+	["an older block site", { platform: false }],
+] as const;
+
+describe.each(SITES)("the created draft's card on %s", (_, site) => {
+	beforeEach(async () => {
+		await serve(site);
+		return () => db.close();
+	});
+
+	test("shows the operator's goal and end date with the theme's drawing, and its Publish puts the campaign live", async () => {
+		const created = await tool("create_campaign", YEAR_END);
+
+		const card = cardOf(created);
+		expect(card.campaign).toMatchObject({
+			title: YEAR_END.title,
+			status: "draft",
+			goal: usd("12000.00"),
+			endDate: "2026-12-31",
+		});
+		expect(card.picture).toMatchObject({ url: null, theme: "year_end" });
+		expect(card.readiness.filter((r) => !r.done).map((r) => r.id)).toEqual([
+			"photo",
+			"page",
+		]);
+
+		const published = await tool("app_publish_campaign", {
+			id: card.campaign.id,
+			giftsGoTo: null,
+		});
+		expect(published.isError).toBeUndefined();
+		const after = await tool("show_campaign_results", {
+			id: card.campaign.id,
+		});
+		expect(after.structuredContent).toMatchObject({
+			campaign: {
+				status: "published",
+				goal: usd("12000.00"),
+				endDate: "2026-12-31",
+			},
+		});
+	});
+
+	test("signed in from Gemini, the answer is text naming the campaign, its goal and end date, with no card", async () => {
+		db.close();
+		await serve({ ...site, redirectUri: GEMINI_REDIRECT_URI });
+
+		const listed = (await rpc(await send("tools/list"))).result.tools.map(
+			(t: { name: string }) => t.name,
+		);
+		const created = await tool("create_campaign", YEAR_END);
+
+		expect(listed).toContain("create_campaign");
+		expect(
+			listed.filter((name: string) => /^(show_|open_|app_)/.test(name)),
+		).toEqual([]);
+		expect(created.structuredContent).not.toHaveProperty("card");
+		const said = created.content[0]?.text.split("\n")[0];
+		for (const part of [YEAR_END.title, "$12,000.00", "Dec 31, 2026"])
+			expect(said).toContain(part);
+	});
+
+	test("a create alone never publishes", async () => {
+		await tool("create_campaign", YEAR_END);
+
+		expect(deployment.calls.map((c) => c.path)).not.toContainEqual(
+			expect.stringMatching(/publish/),
+		);
+	});
+
+	test("a repeat keeps a goal the operator has since changed, and its card shows that one", async () => {
+		const { id } = cardOf(await tool("create_campaign", YEAR_END)).campaign;
+		await tool("update_campaign_settings", { id, goal: usd("15000.00") });
+
+		const again = await tool("create_campaign", YEAR_END);
+
+		expect(cardOf(again).campaign.goal).toEqual(usd("15000.00"));
+	});
+});
 
 describe("on Platform", () => {
 	beforeEach(async () => {
@@ -155,6 +269,7 @@ describe("on Platform", () => {
 			],
 			failedStep: null,
 			replayed: false,
+			card: expect.any(Object),
 		});
 		expect(result.content[0]?.text).toMatch(
 			/^Created a draft campaign "Flood relief" for Hope Shelter/,
@@ -293,6 +408,23 @@ describe("on Platform", () => {
 			expect(listed.structuredContent?.data).toHaveLength(1);
 		},
 	);
+
+	test("a step that failed is still on the card's list, and a card that can't be read leaves the create's answer", async () => {
+		failNext("PATCH", /\/settings$/);
+		const partly = await tool("create_campaign", {
+			title: "Flood relief",
+			preset: PRESET,
+		});
+		expect(cardOf(partly).readiness).toContainEqual(
+			expect.objectContaining({ id: "goal", done: false }),
+		);
+
+		failNext("GET", /\/results$/, 500, "server_error");
+		const bare = await tool("create_campaign", { title: "Winter coats" });
+		expect(bare.isError).toBeUndefined();
+		expect(bare.structuredContent).toMatchObject({ title: "Winter coats" });
+		expect(bare.structuredContent).not.toHaveProperty("card");
+	});
 
 	test("a refused create is today's error, with nothing else tried", async () => {
 		failNext("POST", /\/campaigns$/);

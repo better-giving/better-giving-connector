@@ -221,6 +221,20 @@ export const RESULTS_LIVE: CampaignResultsData = {
 	pendingDraft: false,
 };
 
+const readiness = (done: { photo: boolean; story: boolean }) => [
+	{ id: "photo", label: "A photo is added", done: done.photo },
+	{ id: "goal", label: "A goal is set", done: true },
+	{ id: "end_date", label: "An end date is set", done: true },
+	{
+		id: "page",
+		label: done.story
+			? "The page has its story"
+			: "The starter story is replaced",
+		done: done.story,
+	},
+	{ id: "form", label: "A donation form is ready", done: true },
+];
+
 // The states the screenshots show, with the approved mockup's numbers.
 const SHOT_DAILY = [
 	400, 500, 450, 600, 520, 687, 600, 600, 640, 700, 720, 760, 780, 760,
@@ -252,14 +266,24 @@ const SHOT_DRAFT: CampaignResultsData = {
 	averageGift: null,
 	medianGift: null,
 	daily: SHOT_DAILY.map((d) => ({ ...d, total: usd("0.00") })),
-	readiness: [
-		{ id: "photo", label: "Cover photo", done: true },
-		{ id: "story", label: "Story", done: true },
-		{ id: "goal", label: "Goal & end date", done: true },
-		{ id: "amounts", label: "Gift amounts", done: true },
-	],
+	picture: { url: blobImage("storm"), theme: null, origins: IMAGE_ORIGINS },
+	readiness: readiness({ photo: true, story: true }),
 	programs: [{ id: "p-disaster", name: "Disaster response fund" }],
 	giftsGoTo: "p-disaster",
+};
+
+/** A draft fresh from its preset: no photo yet, the starter story still in place. */
+export const SHOT_CREATED: CampaignResultsData = {
+	...SHOT_DRAFT,
+	campaign: {
+		...SHOT_DRAFT.campaign,
+		id: "c-year-end",
+		title: "Year-end giving 2026",
+		goal: usd("12000.00"),
+		endDate: "2026-12-31",
+	},
+	picture: { url: null, theme: "year_end", origins: IMAGE_ORIGINS },
+	readiness: readiness({ photo: false, story: false }),
 };
 
 export const EDITOR: CampaignEditorData = {
@@ -376,6 +400,15 @@ export const FIXTURES: Partial<Record<WidgetName, Record<string, Fixture>>> = {
 		},
 	},
 	"campaign-results": {
+		created: { result: { structuredContent: { card: SHOT_CREATED } } },
+		"created-no-theme": {
+			result: {
+				structuredContent: {
+					...SHOT_CREATED,
+					picture: { url: null, theme: null, origins: IMAGE_ORIGINS },
+				},
+			},
+		},
 		draft: { result: { structuredContent: SHOT_DRAFT } },
 		live: { result: { structuredContent: SHOT_LIVE } },
 		"live-flat": {

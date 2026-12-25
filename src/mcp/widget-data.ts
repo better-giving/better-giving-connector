@@ -9,9 +9,23 @@ import {
 	type PhotoData,
 } from "../widgets/model";
 import { isLive, pendingDraft, readCampaign } from "./campaign-drafts";
+import {
+	endDateOf,
+	goalOf,
+	hasPhoto,
+	hasStory,
+	photoUrlOf,
+	starterThemeOf,
+} from "./campaign-fields";
 import { findCampaignForm, versionOf } from "./campaign-presets";
 import { publishModel } from "./publish-switch";
-import { type Body, isBody, readPages, readPagesCapped } from "./read-pages";
+import {
+	type Body,
+	bodyOf,
+	isBody,
+	readPages,
+	readPagesCapped,
+} from "./read-pages";
 import { readHistory } from "./recommend-tool";
 import { recommend } from "./recommendations";
 import type { LocalCall } from "./spec";
@@ -23,16 +37,18 @@ import type { LocalCall } from "./spec";
 const DAY_MS = 86_400_000;
 const DEFAULT_CURRENCY = "USD";
 
-/** Where a widget's `<img>` may load from: this service, and Vercel Blob. */
-export const blobOrigin = "https://*.public.blob.vercel-storage.com";
+/**
+ * Where a widget's `<img>` may load from: this service, and the stores that
+ * hold campaign photos, Platform's own and Vercel Blob.
+ */
 export const imageOrigins = (call: Pick<LocalCall, "publicOrigin">) => [
 	call.publicOrigin,
-	blobOrigin,
+	"https://cdn.better.giving",
+	"https://*.public.blob.vercel-storage.com",
 ];
 
 const str = (value: unknown): string | null =>
 	typeof value === "string" ? value : null;
-const bodyOf = (value: unknown): Body => (isBody(value) ? value : {});
 const money = (value: unknown) => {
 	const parsed = z
 		.object({ amount: z.string(), currency: z.string().length(3) })
@@ -100,8 +116,7 @@ export async function campaignsData(
 				call(c, "campaigns.get", { id }),
 				call(c, "results.summary", { campaign_id: id }),
 			]);
-			const settings = bodyOf(full.settings);
-			const goal = money(settings.goal);
+			const goal = money(goalOf(full));
 			const raised =
 				money(results.total) ?? zero(goal?.currency ?? DEFAULT_CURRENCY);
 			const donors =
@@ -113,8 +128,8 @@ export async function campaignsData(
 				goal,
 				raised,
 				donors,
-				endDate: day(settings.end_date),
-				imageUrl: url(full.image_url ?? bodyOf(full.hero).url),
+				endDate: day(endDateOf(full)),
+				imageUrl: url(photoUrlOf(full)),
 				url: status(item) === "draft" ? null : url(item.public_url),
 			};
 		}),
@@ -142,8 +157,8 @@ export async function resultsData(
 		c.connection.platform ? null : publishModel(c, campaign),
 		call(c, "results.summary", { campaign_id: id }),
 	]);
-	const settings = bodyOf(campaign.settings);
-	const goal = money(settings.goal);
+	const goal = money(goalOf(campaign));
+	const endDate = day(endDateOf(campaign));
 	const currency =
 		money(results.total)?.currency ?? goal?.currency ?? DEFAULT_CURRENCY;
 	const raised = money(results.total) ?? zero(currency);
@@ -189,17 +204,21 @@ export async function resultsData(
 	const forms = serves(c, "forms.list")
 		? await findCampaignForm(c, id)
 		: undefined;
-	const hasPage =
-		(Array.isArray(campaign.blocks) && campaign.blocks.length > 0) ||
-		Object.keys(bodyOf(campaign.content)).length > 0;
+	const photo = hasPhoto(campaign);
+	const starter = starterThemeOf(campaign);
 	const readiness = [
+		{ id: "photo", label: "A photo is added", done: photo },
 		{ id: "goal", label: "A goal is set", done: goal !== null },
+		{ id: "end_date", label: "An end date is set", done: endDate !== null },
 		{
-			id: "end_date",
-			label: "An end date is set",
-			done: day(settings.end_date) !== null,
+			id: "page",
+			// the starter story is prompts in brackets, and donors would read them
+			label:
+				starter === null
+					? "The page has its story"
+					: "The starter story is replaced",
+			done: starter === null && hasStory(campaign),
 		},
-		{ id: "page", label: "The page has its story", done: hasPage },
 		...(forms === undefined
 			? []
 			: [
@@ -219,10 +238,17 @@ export async function resultsData(
 			title: String(campaign.title ?? ""),
 			status: status(campaign),
 			goal,
-			endDate: day(settings.end_date),
+			endDate,
 			url: status(campaign) === "draft" ? null : url(campaign.public_url),
 			version: version(campaign),
 		},
+		...(status(campaign) === "draft" && {
+			picture: {
+				url: url(photoUrlOf(campaign)),
+				theme: photo ? null : starter,
+				origins: imageOrigins(c),
+			},
+		}),
 		raised,
 		donors: typeof results.donor_count === "number" ? results.donor_count : 0,
 		giftCount,
@@ -335,7 +361,7 @@ export async function photoData(
 	const campaign = await readCampaign(c, id);
 	const title = String(campaign.title ?? "");
 	const hero = bodyOf(campaign.hero);
-	const current = url(campaign.image_url ?? hero.url);
+	const current = url(photoUrlOf(campaign));
 	return {
 		campaign: { id, title },
 		current: current === null ? null : { url: current, alt: str(hero.alt) },

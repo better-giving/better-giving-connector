@@ -961,12 +961,27 @@ function deploymentApp(state: State) {
 				!state.actions.has(retired) && state.actions.has(replacement),
 		);
 	const campaignView = (k: Campaign) => {
-		const { blocks, content, holdsEdits, ...rest } = k;
+		const { id, title, status, created_at, version, blocks, content } = k;
+		const { goal, end_date, time_zone, sharing } = k.settings;
 		const view: Record<string, unknown> = {
-			...rest,
+			id,
+			title,
+			status,
+			created_at,
+			version,
 			public_url: publicUrl(`/campaigns/${k.id}`),
 		};
 		if (!contentRelease()) view.blocks = blocks;
+		// Only the block release keeps these under `settings`.
+		if (state.platform) Object.assign(view, { goal, end_date });
+		else if (contentRelease())
+			Object.assign(view, {
+				goal,
+				end_date,
+				time_zone,
+				sharing: { message: sharing.message },
+			});
+		else view.settings = k.settings;
 		if (state.actions.has("campaigns.update_content")) {
 			view.layout = layoutOf(content);
 			view.content = content;
@@ -979,16 +994,10 @@ function deploymentApp(state: State) {
 			view.slug = slugOf(k.title);
 			if (k.status === "draft" || !state.nonprofitSlug) view.public_url = null;
 		}
-		if (contentRelease()) {
-			view.settings = {
-				...k.settings,
-				sharing: { message: k.settings.sharing.message },
-			};
-		}
 		if (state.publishSwitch) {
 			if (k.status === "draft") view.public_url = null;
 		} else if (!state.platform) {
-			view.has_unpublished_changes = holdsEdits;
+			view.has_unpublished_changes = k.holdsEdits;
 		}
 		return view;
 	};

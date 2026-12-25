@@ -12,7 +12,8 @@ import { callTool } from "../ui/tools";
 import { useLocale, useSession } from "../ui/widget";
 import { Export } from "./export";
 import { LiveConfirm } from "./live-confirm";
-import { Facts, Totals } from "./stats";
+import { Picture } from "./picture";
+import { DraftFacts, Facts, Totals } from "./stats";
 import "./results.css";
 
 const GENERAL = "";
@@ -49,6 +50,12 @@ function Updated() {
 	);
 }
 
+/** A draft unpublished after it took gifts: its figures lead the card, not its picture. */
+const wasLive = (data: CampaignResultsData) =>
+	data.campaign.status === "draft" &&
+	data.publishSwitch === true &&
+	data.giftCount > 0;
+
 function Header(props: { data: CampaignResultsData; id: string }) {
 	const { campaign } = props.data;
 	const locale = useLocale();
@@ -60,7 +67,7 @@ function Header(props: { data: CampaignResultsData; id: string }) {
 	if (campaign.status === "draft")
 		sub = props.data.publishSwitch
 			? "Donors can't see it"
-			: "Not published · donors can't see it yet";
+			: "Donors can't see it yet";
 	else if (campaign.status === "ended")
 		sub = ends ? <>Ended {ends}</> : "Ended";
 	else if (ends)
@@ -82,6 +89,7 @@ function Header(props: { data: CampaignResultsData; id: string }) {
 					{campaign.title}
 				</h2>
 				<p class="subtitle">{sub}</p>
+				{ends && wasLive(props.data) && <p class="subtitle">Ends {ends}</p>}
 			</div>
 			<span class="ds-card-status">
 				<StatusBadge status={campaign.status} />
@@ -212,11 +220,19 @@ export function CampaignResults(props: { data: CampaignResultsData }) {
 	};
 
 	if (campaign.status === "draft") {
-		const done = data.readiness.filter((r) => r.done).length;
+		const picture = wasLive(data) ? undefined : data.picture;
+		// what the card shows already needs no tick; a photo it can't draw does
+		const shown = ["goal", "end_date"];
+		if (picture?.url) shown.push("photo");
+		const checks = data.readiness.filter(
+			(r) => !(r.done && shown.includes(r.id)),
+		);
+		const done = checks.filter((r) => r.done).length;
 		return (
 			<Card
-				class="results"
+				class={picture ? "results pictured" : "results"}
 				label="Campaign results"
+				media={picture && <Picture picture={picture} />}
 				footer={
 					<div class="ds-card-footer card-foot">
 						{!data.publishSwitch && (
@@ -277,25 +293,32 @@ export function CampaignResults(props: { data: CampaignResultsData }) {
 				}
 			>
 				<Header data={data} id={titleId} />
-				<Totals data={data} />
-				{data.publishSwitch && data.giftCount > 0 && (
+				{wasLive(data) ? (
 					<>
+						<Totals data={data} />
 						<Facts data={data} />
 						<Export campaignId={campaign.id} onError={setError} />
 					</>
+				) : (
+					<DraftFacts campaign={campaign} />
 				)}
-				<section aria-label="Ready to publish">
-					<h3 class="ds-eyebrow">
-						Ready to publish · {done} of {data.readiness.length}
-					</h3>
-					<ul class="checks">
-						{data.readiness.map((r) => (
-							<Check key={r.id} state={r.done ? "done" : "todo"}>
-								{r.label}
-							</Check>
-						))}
-					</ul>
-				</section>
+				{checks.length > 0 && (
+					<section aria-label="Ready to publish">
+						<div class="checks-head">
+							<h3 class="ds-eyebrow">Ready to publish</h3>
+							<span>
+								{done} of {checks.length}
+							</span>
+						</div>
+						<ul class="checks">
+							{checks.map((r) => (
+								<Check key={r.id} state={r.done ? "done" : "todo"}>
+									{r.label}
+								</Check>
+							))}
+						</ul>
+					</section>
+				)}
 				{errorLine}
 				{statusLine}
 			</Card>

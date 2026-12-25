@@ -4,7 +4,7 @@ import type { CampaignResultsData } from "../model";
 import { scaled, scaleOf, unscaled } from "../ui/decimal";
 import { ProgressBar, percentOf } from "../ui/progress";
 import { Sparkline, weekOverWeek } from "../ui/sparkline";
-import { useWholeMoney } from "../ui/text";
+import { DateText, useWholeMoney } from "../ui/text";
 import { useLocale } from "../ui/widget";
 
 export function Totals(props: { data: CampaignResultsData }) {
@@ -43,6 +43,33 @@ export function Totals(props: { data: CampaignResultsData }) {
 							: "Goal reached"}
 					</span>
 				</p>
+			)}
+		</div>
+	);
+}
+
+/** What a draft sets out to raise and by when; one it lacks is on the checklist instead. */
+export function DraftFacts(props: {
+	campaign: CampaignResultsData["campaign"];
+}) {
+	const money = useWholeMoney();
+	const { goal, endDate } = props.campaign;
+	if (!goal && !endDate) return null;
+	return (
+		<div class="facts">
+			{goal && (
+				<dl class="fact">
+					<dt>Goal</dt>
+					<dd class="fact-figure">{money(goal)}</dd>
+				</dl>
+			)}
+			{endDate && (
+				<dl class="fact">
+					<dt>Ends</dt>
+					<dd class="fact-figure">
+						<DateText iso={endDate} />
+					</dd>
+				</dl>
 			)}
 		</div>
 	);

@@ -861,7 +861,12 @@ describe.each(MCP_VERSIONS)("over MCP %s", (v) => {
 			const result = await tool(name, args(ids));
 
 			expect(result.isError).toBeUndefined();
-			expect(deployment.calls.at(-1)).toMatchObject({
+			// the card a create answers with is read after its write
+			const ran =
+				name === "create_campaign"
+					? deployment.calls.findLast((c) => c.method !== "GET")
+					: deployment.calls.at(-1);
+			expect(ran).toMatchObject({
 				method,
 				path: `/connector/v1${path(ids)}`,
 				authorization: `Bearer ${deployment.issuedKeys[0]}`,
@@ -1109,7 +1114,13 @@ describe.each(MCP_VERSIONS)("over MCP %s", (v) => {
 
 			await tool(name, args);
 
-			expect(deployment.calls.length).toBe(before + 1);
+			const sent = deployment.calls.slice(before);
+			// a create also reads what its card shows
+			const ran =
+				name === "create_campaign"
+					? sent.filter((c) => c.method !== "GET")
+					: sent;
+			expect(ran).toHaveLength(1);
 		},
 	);
 
@@ -2277,7 +2288,7 @@ describe.each(MCP_VERSIONS)("over MCP %s", (v) => {
 				errors: [{ path: "sharing.channels" }],
 			});
 			expect(message.isError).toBeUndefined();
-			expect(json(message).settings.sharing).toEqual({ message: "Hello" });
+			expect(json(message).sharing).toEqual({ message: "Hello" });
 		});
 
 		test("a photo link names a slot, and a full campaign or the donation page is refused", async () => {

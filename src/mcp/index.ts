@@ -17,11 +17,12 @@ import {
 	ConnectionKeyUnreadable,
 	type Connections,
 } from "../db";
-import type { ActionName, DeploymentClient } from "../deployment";
+import type { ActionName, ChatClient, DeploymentClient } from "../deployment";
 import { localeOf } from "../format";
-import { log } from "../log";
+import { log, type ToolOutcome } from "../log";
 import { RENDER_TOOLS, type WidgetName } from "../widgets/model";
 import {
+	ASKS_FIRST,
 	actionsFor,
 	LINKS_ONLY,
 	LIVE_EDITS_DRAFT,
@@ -31,10 +32,13 @@ import iconPng from "./assets/icon.png";
 import { type Caller, callerOf, claudeDomain } from "./host";
 import { LOCAL_TOOLS } from "./local";
 import { promptsFor, registerPrompts } from "./prompts";
+import { bodyOf } from "./read-pages";
 import { type RunToolContext, runTool, type ToolConnection } from "./run-tool";
 import { menuSkill } from "./skill";
-import { isAppOnly, loggedName, type ToolSpec } from "./spec";
+import { isActionSpec, isAppOnly, loggedName, type ToolSpec } from "./spec";
+import { resultsData } from "./widget-data";
 import { registerWidgetResources } from "./widget-resources";
+import { cardLink } from "./widget-tools";
 
 export type McpDeps = {
 	auth: Pick<AuthFacade, "authenticateMcp" | "dropConnection">;
@@ -106,6 +110,7 @@ export function mcpRoute(deps: McpDeps): Hono {
 						dropConnection: deps.auth.dropConnection,
 					},
 					caller,
+					who.client,
 					deps.resource.href,
 				),
 			{ onerror: logError },
@@ -183,13 +188,19 @@ function connectionServer(
 	readOnly: boolean,
 	ctx: RunToolContext,
 	caller: Caller,
+	client: ChatClient | null,
 	serverUrl: string,
 ): McpServer {
+	// Gemini shows no card and lists every tool to its model, the buttons' own
+	// among them. Its requests don't say who sent them, so the app the
+	// connection was signed in from does.
+	const gemini = client === "gemini";
 	// A client that declared no MCP Apps support gets no cards: its model
 	// writes the answer as text.
-	const cards = caller.rendersApps !== false;
+	const cards = !gemini && caller.rendersApps !== false;
 	const served = servedSpecs(connection, cards);
-	const specs = readOnly ? served.filter(isRead) : served;
+	const allowed = readOnly ? served.filter(isRead) : served;
+	const specs = gemini ? allowed.filter((s) => !isCardTool(s)) : allowed;
 	const prompts = promptsFor(
 		new Set(specs.map((spec) => spec.tool)),
 		connection.platform,
@@ -225,17 +236,21 @@ function connectionServer(
 			caller.host === "claude",
 		);
 	if (readOnly)
-		refuseWrites(
+		refuseTools(
 			server,
 			served.filter((s) => !isRead(s)),
+			"read_only",
+			readOnlyRefusal,
 		);
+	// A button's tool acts on its press alone, so a chat that kept an older
+	// tool list must not publish or end a campaign through one.
+	if (gemini)
+		refuseTools(server, allowed.filter(isCardTool), "rejected", cardRefusal);
 	server.server.setRequestHandler("tools/list", () => {
 		// the same `cards` the instructions use: a client that declared no MCP
 		// Apps support is listed no render tool and no button's tool, which stay
 		// registered, so a call to one still works
-		const shown = cards
-			? specs
-			: specs.filter((spec) => !isAppOnly(spec) && !rendersCard(spec));
+		const shown = cards ? specs : specs.filter((spec) => !isCardTool(spec));
 		return { tools: shown.map(listed) };
 	});
 	return server;
@@ -263,7 +278,7 @@ function servedSpecs(connection: ToolConnection, cards: boolean): ToolSpec[] {
 					},
 		),
 	];
-	return cards ? pointDataToolsAtCards(specs) : specs;
+	return cards ? showCreatedDraft(pointDataToolsAtCards(specs)) : specs;
 }
 
 // What each card is for, in the words the instructions use for when to call
@@ -281,7 +296,10 @@ const CARD_FOR: Record<WidgetName, { when: string; readOnly: string | null }> =
 			readOnly: "one campaign's status, goal, progress and results",
 		},
 		"campaign-editor": { when: "editing a campaign page", readOnly: null },
-		"campaign-create": { when: "starting a campaign", readOnly: null },
+		"campaign-create": {
+			when: "starting a campaign when the operator has named neither a goal nor an end date",
+			readOnly: null,
+		},
 		photo: { when: "a cover photo", readOnly: null },
 	};
 
@@ -314,6 +332,34 @@ function pointDataToolsAtCards(specs: ToolSpec[]): ToolSpec[] {
 	});
 }
 
+// create_campaign answers with the results card itself, so the draft shows
+// however the model words its reply. The card reads what show_campaign_results
+// does, so it is linked only where that tool is served.
+function showCreatedDraft(specs: ToolSpec[]): ToolSpec[] {
+	if (!isRegistered(specs, "campaign-results")) return specs;
+	return specs.map((spec) => {
+		if (spec.tool !== "create_campaign" || !isActionSpec(spec)) return spec;
+		const results = RENDER_TOOLS["campaign-results"].tool;
+		const presets = RENDER_TOOLS["campaign-create"].tool;
+		const asks = isRegistered(specs, "campaign-create")
+			? spec.description.replace(
+					ASKS_FIRST,
+					`When they have given neither, call ${presets} instead.`,
+				)
+			: spec.description;
+		return {
+			...spec,
+			description: beforeLinksOnly(
+				{ ...spec, description: asks },
+				`The draft comes back as a card with its Publish button, so don't write it out, and call ${results} for it only after you change it. Say in one line that the draft was made or, if the result says a campaign by that name already exists, say that instead.`,
+			),
+			_meta: { ...spec._meta, ...cardLink("campaign-results") },
+			card: (call, { id, campaign }) =>
+				resultsData(call, String(id ?? bodyOf(campaign).id)),
+		};
+	});
+}
+
 // Throws rather than dropping the pointer when the description no longer ends
 // with LINKS_ONLY, so a reworded description fails every /mcp request.
 function beforeLinksOnly(spec: ToolSpec, sentence: string): string {
@@ -325,6 +371,9 @@ function beforeLinksOnly(spec: ToolSpec, sentence: string): string {
 // A render tool: the tool whose result a widget shows, its resource linked
 // from its `_meta`.
 const rendersCard = (spec: ToolSpec) => "openai/outputTemplate" in spec._meta;
+
+// A tool only a card has a use for: one that shows it, or one its buttons call.
+const isCardTool = (spec: ToolSpec) => isAppOnly(spec) || rendersCard(spec);
 
 const isRead = (spec: ToolSpec) => spec.annotations.readOnlyHint;
 
@@ -350,21 +399,26 @@ function listed(spec: ToolSpec) {
 }
 
 // McpServer answers a call to a tool it doesn't have with a bare "not found".
-// So a read-only token's writes are registered, each answering with why it
-// can't run, and left out of tools/list.
-function refuseWrites(server: McpServer, writes: readonly ToolSpec[]): void {
-	for (const spec of writes) {
+// So the tools this connection can't use are registered, each answering with
+// why it can't run, and left out of tools/list.
+function refuseTools(
+	server: McpServer,
+	refused: readonly ToolSpec[],
+	outcome: ToolOutcome,
+	refusal: (tool: string) => string,
+): void {
+	for (const spec of refused) {
 		// no inputSchema: the arguments are never read, so never logged
 		server.registerTool(spec.tool, { title: spec.title }, () => {
 			log({
 				kind: "tool",
 				tool: loggedName(spec),
-				outcome: "read_only",
+				outcome,
 				ms: 0,
 			});
 			return {
 				isError: true,
-				content: [{ type: "text", text: readOnlyRefusal(spec.tool) }],
+				content: [{ type: "text", text: refusal(spec.tool) }],
 			};
 		});
 	}
@@ -372,6 +426,9 @@ function refuseWrites(server: McpServer, writes: readonly ToolSpec[]): void {
 
 const readOnlyRefusal = (tool: string) =>
 	`This connection to Better Giving is read-only, so ${tool} can't be used. To make changes, reconnect Better Giving in your AI assistant's connector settings without read-only access.`;
+
+const cardRefusal = (tool: string) =>
+	`This chat app shows no cards, so ${tool} can't be used and nothing was changed. Use the other Better Giving tools, and write what they return out as text for the operator.`;
 
 // The name only: the SDK's messages quote the request.
 const logError = (error: Error) =>

@@ -32,13 +32,31 @@ export function useLocale(): string {
 const UNREADABLE =
 	"This card couldn't read what Better Giving sent. Ask again in a moment.";
 
+/**
+ * A failed call's text for a person: the site's problem, which the model reads
+ * as a line of JSON, becomes its own sentence.
+ */
+function readable(error: string): string {
+	const lines = error.split("\n").map((line) => {
+		if (!line.startsWith("{")) return line;
+		try {
+			const { detail, title } = JSON.parse(line);
+			return String(detail ?? title ?? "");
+		} catch {
+			return "";
+		}
+	});
+	return lines.join("\n").trim() || UNREADABLE;
+}
+
 function WidgetRoot<S extends z.ZodType>(props: {
 	host: Host;
 	schema: S;
 	loading: string;
+	unreadable?: string;
 	View: FC<{ data: z.output<S> }>;
 }) {
-	const { host, schema, View } = props;
+	const { host, schema, View, unreadable = UNREADABLE } = props;
 	const [, setVersion] = useState(0);
 	useEffect(() => {
 		const off = host.subscribe(() => setVersion((v) => v + 1));
@@ -57,13 +75,13 @@ function WidgetRoot<S extends z.ZodType>(props: {
 	const outcome = host.toolResult();
 	let body: Child;
 	if (!outcome) body = <LoadingState label={props.loading} />;
-	else if (!outcome.ok) body = <ErrorState message={outcome.error} />;
+	else if (!outcome.ok) body = <ErrorState message={readable(outcome.error)} />;
 	else {
 		const parsed = schema.safeParse(outcome.data);
 		body = parsed.success ? (
 			<View data={parsed.data} />
 		) : (
-			<ErrorState message={UNREADABLE} />
+			<ErrorState message={unreadable} />
 		);
 	}
 	return (
@@ -75,7 +93,8 @@ function WidgetRoot<S extends z.ZodType>(props: {
 
 /**
  * Renders `View` with the render tool's result parsed by `schema`, again on
- * every update from the host; loading and error states come for free.
+ * every update from the host; loading and error states come for free, and
+ * `unreadable` words a result `schema` refuses.
  */
 export function renderWidget<S extends z.ZodType>(
 	root: HTMLElement,
@@ -83,9 +102,16 @@ export function renderWidget<S extends z.ZodType>(
 	schema: S,
 	View: FC<{ data: z.output<S> }>,
 	loading: string,
+	unreadable?: string,
 ) {
 	render(
-		<WidgetRoot host={host} schema={schema} View={View} loading={loading} />,
+		<WidgetRoot
+			host={host}
+			schema={schema}
+			View={View}
+			loading={loading}
+			unreadable={unreadable}
+		/>,
 		root,
 	);
 }
@@ -97,6 +123,7 @@ export async function startWidget<S extends z.ZodType>(
 	schema: S,
 	View: FC<{ data: z.output<S> }>,
 	loading: string,
+	unreadable?: string,
 ) {
 	const root = document.getElementById("root") as HTMLElement;
 	let host: Host;
@@ -106,5 +133,5 @@ export async function startWidget<S extends z.ZodType>(
 		render(<ErrorState message={NO_HOST} />, root);
 		return;
 	}
-	renderWidget(root, host, schema, View, loading);
+	renderWidget(root, host, schema, View, loading, unreadable);
 }
