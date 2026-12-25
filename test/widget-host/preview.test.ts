@@ -73,6 +73,7 @@ describe("widget preview", () => {
 				"campaigns/empty",
 				"campaigns/error",
 				"campaigns/five",
+				"campaigns/one",
 				"photo/account",
 				"photo/account-long",
 				"photo/account-single",

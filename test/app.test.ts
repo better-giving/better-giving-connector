@@ -123,6 +123,28 @@ test("a signed-in chat app initializes and lists tools, told whose site it acts 
 	).toContain("list_campaigns");
 });
 
+// Claude shows only an inline PNG or JPEG of 64 to 128px under 10 KB, and
+// drops the whole server info past about 16,000 characters.
+test("the server info carries an icon Claude can show", async () => {
+	const bearer = `Bearer ${(await flow.connect()).access_token}`;
+
+	const { result } = await rpc(await call(mcpPost(INITIALIZE, bearer)));
+
+	const [icon] = result.serverInfo.icons;
+	const png = Buffer.from(icon.src.split(",")[1], "base64");
+	const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)];
+	expect(icon).toEqual({
+		src: expect.stringMatching(/^data:image\/png;base64,/),
+		mimeType: "image/png",
+		sizes: [`${width}x${height}`],
+	});
+	expect(png.length).toBeLessThan(10_000);
+	expect(width).toBe(height);
+	expect(width).toBeGreaterThanOrEqual(64);
+	expect(width).toBeLessThanOrEqual(128);
+	expect(JSON.stringify(result.serverInfo).length).toBeLessThan(16_000);
+});
+
 test("a bearer whose connection row is gone asks the chat app to sign in again, and its refresh fails", async () => {
 	const at = await flow.toReturn();
 	const tokens = await flow.finish(at);

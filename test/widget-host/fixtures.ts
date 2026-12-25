@@ -343,6 +343,15 @@ const accountWith = (rows: ReturnType<typeof nonprofit>[]): Fixture => ({
 export const FIXTURES: Partial<Record<WidgetName, Record<string, Fixture>>> = {
 	campaigns: {
 		five: { result: { structuredContent: CAMPAIGNS }, column: 1040 },
+		one: {
+			displayMode: "fullscreen",
+			result: {
+				structuredContent: {
+					...CAMPAIGNS,
+					campaigns: CAMPAIGNS.campaigns.slice(0, 1),
+				},
+			},
+		},
 		empty: {
 			result: {
 				structuredContent: { ...CAMPAIGNS, campaigns: [] },

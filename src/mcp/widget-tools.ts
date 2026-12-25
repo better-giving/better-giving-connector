@@ -124,7 +124,7 @@ const SHOW_CAMPAIGN_CREATE: LocalSpec = {
 
 const SHOW_CAMPAIGNS: LocalSpec = {
 	tool: RENDER_TOOLS.campaigns.tool,
-	title: "Show campaigns",
+	title: "Campaigns",
 	description:
 		"Shows the operator their campaigns as cards with status and progress toward each goal (up to eight). Use it to browse campaigns; the cards open each campaign's results or editor.",
 	input: z.strictObject({
