@@ -14,6 +14,7 @@ import {
 	composePublish,
 	SETTINGS_EDIT,
 } from "./draft-tools";
+import { composePublishSwitch } from "./publish-switch";
 import {
 	type ActionSpec,
 	type Hints,
@@ -244,6 +245,11 @@ export const DESTRUCTIVE: Hints = {
 // Platform applies an edit to a live campaign at once, so the connector keeps it.
 export const LIVE_EDITS_DRAFT =
 	"On a live campaign the change is saved as a draft donors don't see, and goes live when publish_campaign is called again.";
+// Standalone saves an edit to a live campaign itself. A site with the publish
+// switch shows donors the edit at once; an older one holds it, and its answer
+// says so in has_unpublished_changes.
+export const LIVE_EDITS_SHOW =
+	"Donors can see an edit to a live campaign as soon as it is saved, so for a live one say what will change and get the operator's yes in the chat first. If the result has has_unpublished_changes true, donors see the edit once the campaign is published again.";
 const CONFIRMED =
 	"Donors see this immediately, so the operator confirms it in the chat first.";
 // Ends every campaign tool's description: a chat app otherwise guesses a
@@ -260,6 +266,8 @@ const DRAWN_FROM_CONTENT =
 // Two page models: a site serves either the block tools or the content ones.
 const CONTENT_SITES = "on sites with get_content_catalog";
 const BLOCK_SITES = "on sites with get_block_catalog";
+
+const publishInput = { id, gifts_go_to: z.string().nullable().optional() };
 
 /** One tool per `/connector/v1` action; a server registers the ones its connection's deployment serves. */
 export const ACTIONS = toolSpecs([
@@ -313,7 +321,7 @@ export const ACTIONS = toolSpecs([
 		tool: "update_campaign_content",
 		action: "campaigns.update_content",
 		title: "Edit a campaign's page",
-		description: `Edits the content of a campaign's page: its heading, lede, story, cover photo (hero), photos beside the cover, gift tiers, and questions (faq). Send only the keys to change: a key left out stays as it is, and null clears it. Each key's shape is in get_content_catalog, and get_campaign returns the current content. Donors see the change once the campaign is published. ${DRAWN_FROM_CONTENT} ${LINKS_ONLY}`,
+		description: `Edits the content of a campaign's page: its heading, lede, story, cover photo (hero), photos beside the cover, gift tiers, and questions (faq). Send only the keys to change: a key left out stays as it is, and null clears it. Each key's shape is in get_content_catalog, and get_campaign returns the current content. ${LIVE_EDITS_SHOW} ${DRAWN_FROM_CONTENT} ${LINKS_ONLY}`,
 		input: z
 			.strictObject({ id, ...campaignContent })
 			.refine(
@@ -332,7 +340,7 @@ export const ACTIONS = toolSpecs([
 		tool: "update_campaign_settings",
 		action: "campaigns.update_settings",
 		title: "Change a campaign's settings",
-		description: `Sets a campaign's goal, end date, time zone, or the message shown when it is shared. A field left out stays as it is. Null clears a field; sharing is cleared with {"message": null}. Page content goes through update_campaign_content or update_campaign_blocks. ${LINKS_ONLY}`,
+		description: `Sets a campaign's goal, end date, time zone, or the message shown when it is shared. A field left out stays as it is. Null clears a field; sharing is cleared with {"message": null}. Page content goes through update_campaign_content or update_campaign_blocks. ${LIVE_EDITS_SHOW} ${LINKS_ONLY}`,
 		input: z.strictObject({
 			id,
 			goal: money.nullable().optional(),
@@ -363,16 +371,20 @@ export const ACTIONS = toolSpecs([
 	{
 		tool: "publish_campaign",
 		action: "campaigns.publish",
-		title: "Publish a campaign",
-		description: `Puts a draft campaign live at its public link. The first publish requires gifts_go_to: ask the operator where the gifts go, then send a program id, or null for the general fund. ${CONFIRMED} ${LINKS_ONLY}`,
+		title: "Publish or unpublish a campaign",
+		description: `Puts a campaign live at its public link, or takes a live one down so donors can't see it until it is published again. A site that can't unpublish yet refuses it, and nothing changes. Only when get_campaign returns has_unpublished_changes does a campaign's first publish take gifts_go_to: ask the operator where the gifts go, then send a program id, or null for the general fund. On any other site leave it out, and don't ask. ${CONFIRMED} ${LINKS_ONLY}`,
 		input: z.strictObject({
-			id,
-			gifts_go_to: z.string().nullable().optional(),
+			...publishInput,
+			published: z
+				.boolean()
+				.optional()
+				.describe("True, or left out, to publish; false to unpublish."),
 		}),
 		output: OUTPUTS.publish_campaign,
 		annotations: DESTRUCTIVE,
-		_meta: statusLines("Publishing the campaign…", "Campaign published"),
+		_meta: statusLines("Updating the campaign…", "Campaign updated"),
 		checkWith: "get_campaign",
+		compose: composePublishSwitch,
 	},
 	{
 		tool: "end_campaign",
@@ -410,7 +422,7 @@ export const ACTIONS = toolSpecs([
 		tool: "update_donation_page_content",
 		action: "donation_page.update_content",
 		title: "Edit the donation page",
-		description: `Edits the heading of the site's main donation page, the only content it holds; the rest of the page is the same on every site. An empty heading, or null, shows "Donate to" and the organization's name. get_donation_page returns the current heading. The edit goes to the page's draft: donors see it once the operator publishes the donation page in the Better Giving dashboard, and no tool here publishes it. ${DRAWN_FROM_CONTENT}`,
+		description: `Edits the heading of the site's main donation page, the only content it holds; the rest of the page is the same on every site. An empty heading, or null, shows "Donate to" and the organization's name. get_donation_page returns the current heading. Donors can see the new heading as soon as it is saved, so the operator confirms it in the chat first. If the result has has_unpublished_changes true, donors see it once the operator publishes the donation page in the Better Giving dashboard. ${DRAWN_FROM_CONTENT}`,
 		input: z.strictObject({
 			heading: z
 				.string()
@@ -595,7 +607,7 @@ export const ACTIONS = toolSpecs([
 		tool: "create_photo_upload_link",
 		action: "photos.upload_link",
 		title: "Make a photo upload link",
-		description: `Returns a short-lived, single-use link for adding a photo to a campaign, or to the donation page ${BLOCK_SITES}. The operator opens the link and chooses the photo. This connector does not upload the file. On sites with get_content_catalog, a campaign holds a cover photo and at most ${PHOTOS_MAX} photos beside it; when all ${PHOTOS_MAX} are taken, ask the operator which one the new photo replaces. ${LINKS_ONLY}`,
+		description: `Returns a short-lived, single-use link for adding a photo to a campaign, or to the donation page ${BLOCK_SITES}. The operator opens the link and chooses the photo. This connector does not upload the file. On sites with get_content_catalog, a campaign holds a cover photo and at most ${PHOTOS_MAX} photos beside it; when all ${PHOTOS_MAX} are taken, ask the operator which one the new photo replaces. Donors can see a photo added to a live campaign as soon as it is uploaded, so for a live one get the operator's yes in the chat first. ${LINKS_ONLY}`,
 		input: z.strictObject({
 			target: z.discriminatedUnion("kind", [
 				z.strictObject({ kind: z.literal("campaign"), id }),
@@ -687,8 +699,11 @@ const PLATFORM_CHANGES: Partial<
 		compose: composeLiveEdit(SETTINGS_EDIT),
 	},
 	publish_campaign: {
+		title: "Publish a campaign",
 		description: `Puts a draft campaign live at its public link. The first publish requires gifts_go_to: ask the operator where the gifts go, then send a program id, or null for the general fund. On a campaign that is already live, it sends the edits saved as its draft instead, and nothing else. ${CONFIRMED} ${LINKS_ONLY}`,
+		input: z.strictObject(publishInput),
 		output: PLATFORM_OUTPUTS.publish_campaign,
+		_meta: statusLines("Publishing the campaign…", "Campaign published"),
 		compose: composePublish,
 	},
 	create_form: {

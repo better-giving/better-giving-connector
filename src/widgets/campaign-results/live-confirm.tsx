@@ -1,38 +1,35 @@
 /** @jsxImportSource hono/jsx/dom */
+import type { Child } from "hono/jsx";
 import { useEffect, useId } from "hono/jsx/dom";
 import { Button } from "../ui/button";
-import { useLocale } from "../ui/widget";
 
 /**
- * The inline confirm for ending a campaign. Focus starts on "Keep it live";
- * only the filled red button ends the campaign.
+ * The inline confirm for taking a live campaign down. Focus starts on "Keep it
+ * live"; only the filled button acts, red when it can't be undone.
  */
-export function EndConfirm(props: {
+export function LiveConfirm(props: {
 	title: string;
-	donors: number;
+	children: Child;
+	action: string;
+	destructive?: boolean;
 	busy: boolean;
 	onKeep: () => void;
-	onEnd: () => void;
+	onConfirm: () => void;
 }) {
 	const id = useId();
-	const locale = useLocale();
 	useEffect(() => {
 		document.getElementById(`${id}-keep`)?.focus();
 	}, [id]);
-	const who =
-		props.donors === 1
-			? "1 donor"
-			: `${new Intl.NumberFormat(locale).format(props.donors)} donors`;
 	return (
 		<section
 			class="confirm"
 			aria-labelledby={`${id}-title`}
 			aria-describedby={`${id}-body`}
 			onKeyDown={(event: KeyboardEvent) => {
-				if (event.key === "Escape") props.onKeep();
+				if (event.key === "Escape" && !props.busy) props.onKeep();
 			}}
 		>
-			<span class="confirm-tone">
+			<span class={`confirm-tone${props.destructive ? " destructive" : ""}`}>
 				<svg
 					aria-hidden="true"
 					viewBox="0 0 24 24"
@@ -48,28 +45,28 @@ export function EndConfirm(props: {
 				</svg>
 			</span>
 			<h3 id={`${id}-title`} class="confirm-title">
-				End “{props.title}” for good?
+				{props.title}
 			</h3>
 			<p id={`${id}-body`} class="confirm-body">
-				The donation page stops taking gifts immediately. <b>{who}</b> have
-				given so far. This can't be undone.
+				{props.children}
 			</p>
 			<div class="row">
 				<Button
 					id={`${id}-keep`}
 					variant="secondary"
 					disabled={props.busy}
+					keepFocus
 					onClick={props.onKeep}
 				>
 					Keep it live
 				</Button>
 				<Button
-					variant="destructive"
+					variant={props.destructive ? "destructive" : "primary"}
 					busy={props.busy}
-					onClick={props.onEnd}
-					class="confirm-end"
+					keepFocus
+					onClick={props.onConfirm}
 				>
-					End campaign
+					{props.action}
 				</Button>
 			</div>
 		</section>

@@ -94,6 +94,39 @@ describe("the CSV buttons", () => {
 		expect(root.textContent).not.toContain("CSV");
 	});
 
+	it("stay on a campaign that was unpublished after it took gifts", async () => {
+		const { root } = await show(
+			{},
+			{
+				result: {
+					structuredContent: {
+						...RESULTS_LIVE,
+						campaign: { ...RESULTS_LIVE.campaign, status: "draft", url: null },
+						publishSwitch: true,
+					},
+				},
+			},
+		);
+		expect(root.textContent).toContain("Download gifts (CSV)");
+	});
+
+	it("are not there on an unpublished campaign with no gifts", async () => {
+		const { root } = await show(
+			{},
+			{
+				result: {
+					structuredContent: {
+						...RESULTS_LIVE,
+						campaign: { ...RESULTS_LIVE.campaign, status: "draft", url: null },
+						publishSwitch: true,
+						giftCount: 0,
+					},
+				},
+			},
+		);
+		expect(root.textContent).not.toContain("CSV");
+	});
+
 	it("save the campaign's gifts, a typed formula made inert", async () => {
 		const { root, log } = await show({
 			list_donations: () =>

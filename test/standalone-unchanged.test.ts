@@ -149,12 +149,6 @@ describe("a refusal is the problem alone, with no Platform advice before it", ()
 			args: { id: "frm_1", name: "Main" },
 			code: "confirm_required",
 		},
-		{ name: "publish_campaign", args: { id: "cmp_1" }, code: "campaign_ended" },
-		{
-			name: "publish_campaign",
-			args: { id: "cmp_1" },
-			code: "already_published",
-		},
 		{
 			name: "create_form",
 			args: { name: "Gala" },
@@ -175,6 +169,34 @@ describe("a refusal is the problem alone, with no Platform advice before it", ()
 			{ type: "text", text: JSON.stringify(problem) },
 		]);
 	});
+
+	// publish_campaign reads the site before it posts, so only the post is refused.
+	test.each(["campaign_ended", "already_published"])(
+		"publish_campaign answered 409 %s",
+		async (code) => {
+			const id = deployment.seedCampaign("Winter Coats", "draft");
+			const problem = { title: "Refused", code };
+			deployment.intercept((req) =>
+				req.method === "POST"
+					? Response.json(problem, {
+							status: 409,
+							headers: { "content-type": "application/problem+json" },
+						})
+					: undefined,
+			);
+
+			const result = await tool("publish_campaign", { id });
+
+			expect(result.content).toEqual([
+				{ type: "text", text: JSON.stringify(problem) },
+			]);
+			expect(
+				deployment.calls.filter((c) => c.path.endsWith("/publish")),
+			).toMatchObject([
+				{ method: "POST", path: `/connector/v1/campaigns/${id}/publish` },
+			]);
+		},
+	);
 
 	test("update_campaign_blocks answered 422 on a hero image", async () => {
 		const problem = {

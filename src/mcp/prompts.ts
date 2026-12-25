@@ -14,6 +14,8 @@ export type PromptSpec = {
 	description: string;
 	text: string;
 	needs: readonly string[];
+	/** Its words on a Standalone connection, where an edit to a live campaign is no draft. */
+	standalone?: Pick<PromptSpec, "title" | "description" | "text">;
 };
 
 export const PROMPTS: readonly PromptSpec[] = [
@@ -37,6 +39,11 @@ export const PROMPTS: readonly PromptSpec[] = [
 		description: "Send a campaign's draft changes live.",
 		text: "Publish my campaign draft. Say what will change and wait for my explicit yes in this chat before calling publish_campaign.",
 		needs: ["publish_campaign"],
+		standalone: {
+			title: "Publish my campaign",
+			description: "Put a campaign live, after you say yes.",
+			text: "Publish my campaign. If I haven't said which one, ask me. Say what donors will see and wait for my explicit yes in this chat before calling publish_campaign.",
+		},
 	},
 	{
 		name: "thank-donor",
@@ -84,10 +91,11 @@ function menuText(listed: readonly PromptSpec[]): string {
 export function registerPrompts(
 	server: McpServer,
 	tools: ReadonlySet<string>,
+	platform: boolean,
 ): void {
 	const offered = PROMPTS.filter((prompt) =>
 		prompt.needs.every((tool) => tools.has(tool)),
-	);
+	).map((prompt) => (platform ? prompt : { ...prompt, ...prompt.standalone }));
 	if (offered.length === 0) return;
 	server.registerPrompt(
 		"menu",

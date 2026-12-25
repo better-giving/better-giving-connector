@@ -10,6 +10,11 @@ import { z } from "zod";
 // `blocks.catalog`). Standalone now edits a page's content alone and picks how
 // it is drawn from that content (`*.update_content`, `content.catalog`); it
 // answers the block actions 422 `replaced`, naming the action in their place.
+//
+// Standalone's `campaigns.publish` also comes in two kinds under one name: the
+// newer takes `{ published }`, on or off, and keeps one version of a page; the
+// older ignores that key and publishes. src/mcp/publish-switch.ts tells them
+// apart before anything is sent.
 
 export const BASE_PATH = "/connector/v1";
 export const ALLOW_PATH = "/admin/connector/allow";

@@ -646,6 +646,7 @@ test("the instructions say a live campaign's edits wait as a draft, and publishi
 	expect(instructions).toMatch(
 		/Before publish_campaign or end_campaign, say what will change and wait for the operator's explicit yes in this chat\. Once the operator says they pressed a card's Publish, Publish changes or End campaign button, that press already made the change: don't call the tool for it again, and don't ask\.$/,
 	);
+	expect(instructions).not.toContain("as soon as it is saved");
 });
 
 const widgetSave = (
@@ -790,7 +791,7 @@ test("the editor says a Platform campaign's live edits wait as a draft, and a St
 		),
 	).toMatch(/saved as a draft until it is published again/);
 	expect(await description(() => standalone.send("tools/list", {}))).toMatch(
-		/donors see a live campaign's edits as soon as they're saved/,
+		/donors can see a live campaign's edits as soon as they're saved/,
 	);
 });
 

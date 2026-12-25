@@ -198,6 +198,10 @@
 	align-items: center;
 	height: 1lh;
 	font-size: var(--text-base);
+	color: var(--gray-11);
+}
+
+.confirm-tone.destructive {
 	color: var(--destructive-11);
 }
 

@@ -227,6 +227,7 @@ export function fakeDeployment(
 		platform?: boolean;
 		/** Platform: false for a nonprofit with no slug, whose live campaigns have no public_url. */
 		nonprofitSlug?: boolean;
+		publishSwitch?: boolean;
 		/** False for a nonprofit that has made no form, as a new Platform one: the list starts empty. */
 		defaultForm?: boolean;
 		/** A second form, "frm_other", listed before any form made later: the harness has to pick the right one. */
@@ -242,6 +243,7 @@ export function fakeDeployment(
 		opts.platform ?? false,
 	);
 	state.nonprofitSlug = opts.nonprofitSlug ?? true;
+	state.publishSwitch = opts.publishSwitch ?? false;
 	const defaultForm = state.forms.get("frm_1");
 	if (opts.defaultForm === false) state.forms.clear();
 	if (opts.extraForm && defaultForm) {
@@ -358,6 +360,8 @@ type Campaign = {
 	blocks: Block[];
 	content: Content;
 	everPublished: boolean;
+	/** An older Standalone site's: a live campaign's edits donors don't see until the next publish. */
+	holdsEdits: boolean;
 	settings: {
 		goal: Money | null;
 		end_date: string | null;
@@ -406,6 +410,9 @@ function newState(host: string, name: string, platform: boolean) {
 		exchangeName: name,
 		platform,
 		nonprofitSlug: true,
+		// Standalone: whether a page holds one version and publish is an on/off
+		// switch, or a draft sits beside the published page.
+		publishSwitch: false,
 		release: platform ? "0f3c2a1" : "1.0.0",
 		actions: new Set<string>(
 			platform ? Object.values(PLATFORM_ACTION_OF) : ALL_ACTIONS,
@@ -462,6 +469,8 @@ function newState(host: string, name: string, platform: boolean) {
 		donationPage: {
 			blocks: startingBlocks(formId),
 			content: { heading: "" } as Content,
+			// an older Standalone site's: an edit donors don't see until published
+			changed: false,
 		},
 		donors: new Map<string, Donor>(),
 		donations: new Map<string, Donation>(),
@@ -517,6 +526,7 @@ function seedCampaign(
 		title,
 		status,
 		everPublished: status !== "draft",
+		holdsEdits: false,
 		blocks: startingBlocks("frm_1"),
 		content: { heading: "" },
 		settings: {
@@ -655,6 +665,25 @@ const CONTENT_DESCRIPTIONS: Record<string, string> = {
 	tiers: "Up to six gift amounts, each with what it buys; a campaign only.",
 	faq: "Up to ten questions donors ask, each with its answer; a campaign only.",
 };
+const PUBLISHING = {
+	description:
+		"A page holds one version. Saved edits go live immediately on the donation page and on published campaigns that have not ended. Only staff can see unpublished campaigns. Set published to true or false with campaigns.publish to show or hide a campaign.",
+};
+
+/** What a site with the publish switch refuses in a publish body: anything but one boolean `published`. */
+function switchRefusal(raw: unknown): Refusal | null {
+	const sent = typeof raw === "object" && raw !== null ? raw : {};
+	const other = Object.keys(sent).find((key) => key !== "published");
+	if (other !== undefined)
+		return {
+			path: other,
+			message: "is not taken when a campaign is published",
+		};
+	return typeof (sent as { published?: unknown }).published === "boolean"
+		? null
+		: { path: "published", message: "is true or false" };
+}
+
 const CONTENT_CATALOG = {
 	content: CONTENT_KEYS.map((key) => ({
 		key,
@@ -932,7 +961,7 @@ function deploymentApp(state: State) {
 				!state.actions.has(retired) && state.actions.has(replacement),
 		);
 	const campaignView = (k: Campaign) => {
-		const { blocks, content, ...rest } = k;
+		const { blocks, content, holdsEdits, ...rest } = k;
 		const view: Record<string, unknown> = {
 			...rest,
 			public_url: publicUrl(`/campaigns/${k.id}`),
@@ -956,7 +985,16 @@ function deploymentApp(state: State) {
 				sharing: { message: k.settings.sharing.message },
 			};
 		}
+		if (state.publishSwitch) {
+			if (k.status === "draft") view.public_url = null;
+		} else if (!state.platform) {
+			view.has_unpublished_changes = holdsEdits;
+		}
 		return view;
+	};
+	const holdLiveEdit = (k: Campaign) => {
+		if (!state.platform && !state.publishSwitch && k.status === "published")
+			k.holdsEdits = true;
 	};
 	const idempotencySlot = (c: Context) => {
 		const key = c.req.header("idempotency-key");
@@ -1211,6 +1249,7 @@ function deploymentApp(state: State) {
 			title: parsed.data.title,
 			status: "draft",
 			everPublished: false,
+			holdsEdits: false,
 			blocks: startingBlocks(formId),
 			content: { heading: "" },
 			settings: {
@@ -1243,6 +1282,7 @@ function deploymentApp(state: State) {
 			const body = await parse(c, blocks);
 			if (!body.ok) return body.res;
 			k.blocks = body.data.blocks;
+			holdLiveEdit(k);
 			return c.json(campaignView(k));
 		},
 	);
@@ -1256,6 +1296,7 @@ function deploymentApp(state: State) {
 			const refused = contentRefusal(raw, CONTENT_KEYS);
 			if (refused) return invalid(c, refused);
 			k.content = withContent(k.content, raw as Record<string, unknown>);
+			holdLiveEdit(k);
 			return c.json(campaignView(k));
 		},
 	);
@@ -1287,13 +1328,31 @@ function deploymentApp(state: State) {
 				if (sharing.channels !== undefined)
 					k.settings.sharing.channels = sharing.channels;
 			}
+			holdLiveEdit(k);
 			return c.json(campaignView(k));
 		},
 	);
 	v1.post("/campaigns/:id/publish", action("campaigns.publish"), async (c) => {
 		const k = findCampaign(c);
 		if (k instanceof Response) return k;
-		if (k.status !== "draft") {
+		const raw: unknown = await c.req.json().catch(() => undefined);
+		if (state.publishSwitch) {
+			const refused = switchRefusal(raw);
+			if (refused) return invalid(c, refused);
+			if (k.status === "ended") {
+				return problem(c, 422, "invalid", "This campaign has ended.");
+			}
+			const { published } = raw as { published: boolean };
+			k.status = published ? "published" : "draft";
+			k.everPublished ||= published;
+			return c.json(campaignView(k));
+		}
+		// An older site reads gifts_go_to alone: any other key, `published`
+		// among them, is ignored, and the campaign goes live. What it answers for
+		// a live campaign holding no edits is unknown; the 409 is this fake's own.
+		const publishable =
+			k.status === "draft" || (k.status === "published" && k.holdsEdits);
+		if (!publishable) {
 			return problem(
 				c,
 				409,
@@ -1301,7 +1360,6 @@ function deploymentApp(state: State) {
 				`A ${k.status} campaign cannot do that.`,
 			);
 		}
-		const raw: unknown = await c.req.json().catch(() => undefined);
 		const gifts =
 			typeof raw === "object" && raw !== null
 				? (raw as { gifts_go_to?: unknown }).gifts_go_to
@@ -1345,6 +1403,7 @@ function deploymentApp(state: State) {
 			);
 		}
 		k.everPublished = true;
+		k.holdsEdits = false;
 		k.status = "published";
 		return c.json(campaignView(k));
 	});
@@ -1359,6 +1418,10 @@ function deploymentApp(state: State) {
 			...(contentRelease() ? {} : { blocks }),
 			...(state.actions.has("donation_page.update_content") ? { content } : {}),
 			public_url: publicUrl("/donate"),
+			...(!state.publishSwitch &&
+				!state.platform && {
+					has_unpublished_changes: state.donationPage.changed,
+				}),
 		};
 	};
 	v1.get("/donation-page", action("donation_page.get"), (c) =>
@@ -1385,6 +1448,7 @@ function deploymentApp(state: State) {
 				state.donationPage.content,
 				raw as Record<string, unknown>,
 			);
+			state.donationPage.changed = true;
 			return c.json(pageView());
 		},
 	);
@@ -1411,7 +1475,11 @@ function deploymentApp(state: State) {
 		c.json({ blocks: CATALOG }),
 	);
 	v1.get("/content/catalog", action("content.catalog"), (c) =>
-		c.json(CONTENT_CATALOG),
+		c.json(
+			state.publishSwitch
+				? { ...CONTENT_CATALOG, publishing: PUBLISHING }
+				: CONTENT_CATALOG,
+		),
 	);
 
 	const findForm = (c: Context) =>

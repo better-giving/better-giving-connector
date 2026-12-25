@@ -114,6 +114,22 @@ test("a Platform connection offers its writes and none it doesn't serve", async 
 	}
 });
 
+test("publish-draft still asks to send the draft", async () => {
+	const { result } = await rpc(
+		await send("prompts/get", { name: "publish-draft" }),
+	);
+
+	expect(result.messages).toEqual([
+		{
+			role: "user",
+			content: {
+				type: "text",
+				text: "Publish my campaign draft. Say what will change and wait for my explicit yes in this chat before calling publish_campaign.",
+			},
+		},
+	]);
+});
+
 test("update_campaign_settings offers a goal and end date, and no time zone or share message", async () => {
 	const tools: { name: string; inputSchema: { properties: object } }[] = (
 		await rpc(await send("tools/list"))
@@ -816,6 +832,37 @@ describe("descriptions", () => {
 		const text = JSON.stringify(tools);
 		expect(text).not.toContain("Not yet available");
 		expect(text).not.toContain("→");
+	});
+
+	test("publish_campaign keeps its own title and never mentions unpublishing", async () => {
+		const tools: { name: string; title: string; description: string }[] = (
+			await rpc(await send("tools/list"))
+		).result.tools;
+		const publish = tools.find((t) => t.name === "publish_campaign");
+
+		expect(publish?.title).toBe("Publish a campaign");
+		expect(publish?.description).not.toMatch(/unpublish/i);
+	});
+
+	// Pins which site gets which status lines: publish_campaign and its card
+	// button say "Updating…" on a Standalone site.
+	test("publishing says it is publishing, from the chat and from the card", async () => {
+		const tools: { name: string; _meta: Record<string, unknown> }[] = (
+			await rpc(await send("tools/list"))
+		).result.tools;
+
+		for (const name of ["publish_campaign", "app_publish_campaign"]) {
+			const meta = tools.find((t) => t.name === name)?._meta;
+			expect({
+				name,
+				invoking: meta?.["openai/toolInvocation/invoking"],
+				invoked: meta?.["openai/toolInvocation/invoked"],
+			}).toEqual({
+				name,
+				invoking: "Publishing the campaign…",
+				invoked: "Campaign published",
+			});
+		}
 	});
 
 	test("create_campaign asks once for everything, then fills in the rest without asking again", async () => {

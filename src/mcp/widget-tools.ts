@@ -25,6 +25,7 @@ import {
 import { createCampaignWithPreset } from "./campaign-presets";
 import { BLOCKS_EDIT, CONTENT_EDIT, composeLiveEdit } from "./draft-tools";
 import { setCampaignPhoto, uploadLink } from "./photo-upload";
+import { publishFromCard } from "./publish-switch";
 import type { LocalCall, LocalSpec, ToolMeta } from "./spec";
 import { statusLines, ToolRefusal } from "./spec";
 import {
@@ -38,8 +39,9 @@ import {
 // The render tools that show each widget, and the app-only tools its buttons
 // call. A widget is an MCP Apps resource the render tool links to; a button
 // press is a tool call the model never sees (`visibility: ["app"]`), so no
-// elicitation is involved. Of the buttons that change what donors see, only
-// End asks the operator to confirm in the card; Publish runs on its press.
+// elicitation is involved. Of the buttons that change what donors see, End
+// and Unpublish ask the operator to confirm in the card; Publish runs on its
+// press.
 
 const widgetUri = (name: WidgetName) => WIDGETS[name].uri;
 
@@ -181,6 +183,8 @@ const SHOW_CAMPAIGN_RESULTS: LocalSpec = {
 	title: "Show a campaign's results",
 	description:
 		"Shows the operator one campaign's results card: raised against its goal, donors, average and median gift, and the last seven days against the seven before; a draft shows what is left before it can be published. The card has the Publish and End buttons; End asks the operator to confirm in the card, Publish doesn't.",
+	standaloneDescription:
+		"Shows the operator one campaign's results card: raised against its goal, donors, average and median gift, and the last seven days against the seven before; an unpublished campaign shows what is left before it can be published. The card has the Publish and End buttons, and Unpublish on a site that can; End and Unpublish ask the operator to confirm in the card, Publish doesn't.",
 	input: z.strictObject({ id }),
 	output: {
 		schema: CampaignResultsData,
@@ -209,7 +213,7 @@ const OPEN_CAMPAIGN_EDITOR: LocalSpec = {
 	description:
 		"Opens the fullscreen editor for a campaign's page, with a live preview of the donation page. Edits to a live campaign are saved as a draft until it is published again.",
 	standaloneDescription:
-		"Opens the fullscreen editor for a campaign's page, with a live preview of the donation page. Its saves go to the site at once: donors see a live campaign's edits as soon as they're saved.",
+		"Opens the fullscreen editor for a campaign's page, with a live preview of the donation page. Its saves go to the site at once: donors can see a live campaign's edits as soon as they're saved.",
 	input: z.strictObject({ id }),
 	output: { schema: CampaignEditorData, summary: editorSummary },
 	annotations: READ,
@@ -308,6 +312,8 @@ const SET_CAMPAIGN_PHOTO: LocalSpec = {
 	title: "Set a campaign's cover photo",
 	description:
 		"Sets a campaign's cover photo from a photo the operator dropped into the chat (JPEG, PNG or WebP, at most 4 MB). If it can't be set here, the answer carries a one-time link for the operator to upload it themselves. An ended campaign takes no new photo.",
+	standaloneDescription:
+		"Sets a campaign's cover photo from a photo the operator dropped into the chat (JPEG, PNG or WebP, at most 4 MB). Donors can see a live campaign's new cover as soon as it is set, so for a live one get the operator's yes in the chat first. If it can't be set here, the answer carries a one-time link for the operator to upload it themselves. An ended campaign takes no new photo.",
 	input: z.strictObject({ campaign_id: id, photo: photoFile }),
 	output: {
 		schema: photoOutcome,
@@ -381,6 +387,7 @@ const APP_PUBLISH_CAMPAIGN: LocalSpec = {
 	tool: "app_publish_campaign",
 	title: "Publish a campaign from its card",
 	description: `The results card's Publish button: puts a draft campaign live, or sends a live campaign's saved draft edits. ${CARD_ONLY}`,
+	standaloneDescription: `The results card's Publish and Unpublish buttons, and the editor's Publish: puts a campaign live, or takes it down on a site that can. ${CARD_ONLY}`,
 	input: app_publish_campaign.args,
 	output: {
 		schema: CampaignResultsData,
@@ -388,11 +395,27 @@ const APP_PUBLISH_CAMPAIGN: LocalSpec = {
 	},
 	annotations: DESTRUCTIVE,
 	_meta: appMeta("Publishing the campaign…", "Campaign published"),
+	standaloneMeta: appMeta("Updating the campaign…", "Campaign updated"),
 	needs: ["campaigns.publish"],
 	async run(call) {
-		const { id: campaignId, giftsGoTo } = app_publish_campaign.args.parse(
-			call.input,
-		);
+		const {
+			id: campaignId,
+			giftsGoTo,
+			published: publish = true,
+		} = app_publish_campaign.args.parse(call.input);
+		if (!call.connection.platform) {
+			await publishFromCard(call, campaignId, {
+				published: publish,
+				giftsGoTo,
+			});
+			return answer(await resultsData(call, campaignId));
+		}
+		if (!publish) {
+			throw new ToolRefusal(
+				"rejected",
+				"Nothing was changed: this campaign can't be unpublished from here.",
+			);
+		}
 		const campaign = await readCampaign(call, campaignId);
 		if (isLive(campaign)) {
 			const published = await publishLiveCampaignDraft(call, campaign);
@@ -434,6 +457,7 @@ const APP_GET_CAMPAIGN_EDITOR: LocalSpec = {
 	tool: "app_get_campaign_editor",
 	title: "Reload a campaign in the editor",
 	description: `The editor's refresh: the campaign's page, draft included. ${CARD_ONLY}`,
+	standaloneDescription: `The editor's refresh: the campaign's page as saved. ${CARD_ONLY}`,
 	input: APP_TOOLS.app_get_campaign_editor.args,
 	output: { schema: CampaignEditorData, summary: editorSummary },
 	annotations: READ,
@@ -473,7 +497,7 @@ const APP_SAVE_CAMPAIGN_EDIT: LocalSpec = {
 		const input = isBlocks
 			? { id: campaignId, blocks: page.blocks, ...version }
 			: { ...page.content, id: campaignId, ...version };
-		// Standalone shows a live campaign's edit at once, as its own tools do.
+		// Standalone takes a live campaign's edit at once, as its own tools do.
 		const kept = call.connection.platform
 			? await composeLiveEdit(isBlocks ? BLOCKS_EDIT : CONTENT_EDIT, {
 					rebase: false,

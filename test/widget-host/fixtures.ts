@@ -401,6 +401,26 @@ export const FIXTURES: Partial<Record<WidgetName, Record<string, Fixture>>> = {
 			result: { structuredContent: SHOT_LIVE },
 			click: ["End campaign"],
 		},
+		"switch-draft": {
+			result: { structuredContent: { ...SHOT_DRAFT, publishSwitch: true } },
+		},
+		"switch-live": {
+			result: { structuredContent: { ...SHOT_LIVE, publishSwitch: true } },
+		},
+		"switch-unpublished": {
+			result: {
+				structuredContent: {
+					...SHOT_LIVE,
+					campaign: { ...SHOT_LIVE.campaign, status: "draft", url: null },
+					readiness: SHOT_DRAFT.readiness,
+					publishSwitch: true,
+				},
+			},
+		},
+		"unpublish-confirm": {
+			result: { structuredContent: { ...SHOT_LIVE, publishSwitch: true } },
+			click: ["Unpublish"],
+		},
 	},
 	"campaign-editor": {
 		blocks: {

@@ -10,13 +10,21 @@ import { useWidgetState } from "../ui/state";
 import { DateText, useMoney } from "../ui/text";
 import { callTool } from "../ui/tools";
 import { useLocale, useSession } from "../ui/widget";
-import { EndConfirm } from "./end-confirm";
 import { Export } from "./export";
+import { LiveConfirm } from "./live-confirm";
 import { Facts, Totals } from "./stats";
 import "./results.css";
 
 const GENERAL = "";
 const isBool = (v: unknown): v is boolean => typeof v === "boolean";
+
+type Action = "publish" | "unpublish" | "end";
+
+const DONE: Record<Action, string> = {
+	publish: "Published.",
+	unpublish: "Unpublished.",
+	end: "Campaign ended.",
+};
 
 const DAY_MS = 86_400_000;
 
@@ -50,7 +58,9 @@ function Header(props: { data: CampaignResultsData; id: string }) {
 	const ends = campaign.endDate ? <DateText iso={campaign.endDate} /> : null;
 	let sub: Child;
 	if (campaign.status === "draft")
-		sub = "Not published · donors can't see it yet";
+		sub = props.data.publishSwitch
+			? "Donors can't see it"
+			: "Not published · donors can't see it yet";
 	else if (campaign.status === "ended")
 		sub = ends ? <>Ended {ends}</> : "Ended";
 	else if (ends)
@@ -87,44 +97,61 @@ export function CampaignResults(props: { data: CampaignResultsData }) {
 	const titleId = useId();
 	const [data, setData] = useState(props.data);
 	const [giftsGoTo, setGiftsGoTo] = useState(props.data.giftsGoTo ?? GENERAL);
-	const [confirming, setConfirming] = useWidgetState(
+	const [confirmingEnd, setConfirmingEnd] = useWidgetState(
 		"confirmEnd",
 		false,
 		isBool,
 	);
-	const [busy, setBusy] = useState<"publish" | "end" | null>(null);
+	const [confirmingUnpublish, setConfirmingUnpublish] = useWidgetState(
+		"confirmUnpublish",
+		false,
+		isBool,
+	);
+	const [busy, setBusy] = useState<Action | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [status, setStatus] = useState("");
 
 	const { campaign } = data;
-	const confirmOpen = confirming && campaign.status === "published";
+	const live = campaign.status === "published";
 
-	const run = async (
-		kind: "publish" | "end",
-		args: { id: string; giftsGoTo: string | null } | { id: string },
-	) => {
-		setBusy(kind);
+	const confirm = (action: "end" | "unpublish" | null) => {
 		setError(null);
+		setConfirmingEnd(action === "end");
+		setConfirmingUnpublish(action === "unpublish");
+	};
+
+	const run = async (action: Action) => {
+		setBusy(action);
+		setError(null);
+		const { id } = campaign;
 		const res =
-			kind === "publish" && "giftsGoTo" in args
-				? await callTool(host, "app_publish_campaign", args)
-				: await callTool(host, "app_end_campaign", { id: args.id });
+			action === "end"
+				? await callTool(host, "app_end_campaign", { id })
+				: await callTool(
+						host,
+						"app_publish_campaign",
+						action === "unpublish"
+							? { id, giftsGoTo: null, published: false }
+							: {
+									id,
+									giftsGoTo:
+										data.publishSwitch || giftsGoTo === GENERAL
+											? null
+											: giftsGoTo,
+								},
+					);
 		setBusy(null);
 		if (!res.ok) {
 			setError(res.error);
 			return;
 		}
-		setConfirming(false);
+		confirm(null);
 		setData(res.data);
-		setStatus(kind === "publish" ? "Published." : "Campaign ended.");
+		setStatus(DONE[action]);
 		setTimeout(() => document.getElementById(titleId)?.focus(), 0);
 	};
 
-	const publish = () =>
-		void run("publish", {
-			id: campaign.id,
-			giftsGoTo: giftsGoTo === GENERAL ? null : giftsGoTo,
-		});
+	const publish = () => void run("publish");
 
 	const openPage = (url: string) => {
 		setError(null);
@@ -154,9 +181,13 @@ export function CampaignResults(props: { data: CampaignResultsData }) {
 			);
 	};
 
-	const keepLive = () => {
-		setConfirming(false);
-		setTimeout(() => document.getElementById(`${titleId}-end`)?.focus(), 0);
+	/** Closes the confirm and gives focus back to the button that opened it. */
+	const keepLive = (action: "end" | "unpublish") => {
+		confirm(null);
+		setTimeout(
+			() => document.getElementById(`${titleId}-${action}`)?.focus(),
+			0,
+		);
 	};
 
 	const errorLine = (
@@ -188,46 +219,48 @@ export function CampaignResults(props: { data: CampaignResultsData }) {
 				label="Campaign results"
 				footer={
 					<div class="ds-card-footer card-foot">
-						<div class="gifts-go">
-							<label class="ds-label" for={`${titleId}-gifts`}>
-								Gifts go to:
-							</label>
-							<div class="ds-select ds-select-inline">
-								<select
-									id={`${titleId}-gifts`}
-									class="ds-field-input"
-									value={giftsGoTo}
-									onChange={(e: Event) =>
-										setGiftsGoTo((e.target as HTMLSelectElement).value)
-									}
-								>
-									<option value={GENERAL} selected={giftsGoTo === GENERAL}>
-										General fund
-									</option>
-									{data.programs.map((p) => (
-										<option
-											key={p.id}
-											value={p.id}
-											selected={giftsGoTo === p.id}
-										>
-											{p.name}
+						{!data.publishSwitch && (
+							<div class="gifts-go">
+								<label class="ds-label" for={`${titleId}-gifts`}>
+									Gifts go to:
+								</label>
+								<div class="ds-select ds-select-inline">
+									<select
+										id={`${titleId}-gifts`}
+										class="ds-field-input"
+										value={giftsGoTo}
+										onChange={(e: Event) =>
+											setGiftsGoTo((e.target as HTMLSelectElement).value)
+										}
+									>
+										<option value={GENERAL} selected={giftsGoTo === GENERAL}>
+											General fund
 										</option>
-									))}
-								</select>
-								<svg
-									class="ds-select-chevron"
-									viewBox="0 0 24 24"
-									fill="none"
-									stroke="currentColor"
-									stroke-width="2"
-									stroke-linecap="round"
-									stroke-linejoin="round"
-									aria-hidden="true"
-								>
-									<path d="m6 9 6 6 6-6" />
-								</svg>
+										{data.programs.map((p) => (
+											<option
+												key={p.id}
+												value={p.id}
+												selected={giftsGoTo === p.id}
+											>
+												{p.name}
+											</option>
+										))}
+									</select>
+									<svg
+										class="ds-select-chevron"
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="2"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+										aria-hidden="true"
+									>
+										<path d="m6 9 6 6 6-6" />
+									</svg>
+								</div>
 							</div>
-						</div>
+						)}
 						<div class="foot-actions">
 							<Button variant="secondary" onClick={preview}>
 								Preview
@@ -245,6 +278,12 @@ export function CampaignResults(props: { data: CampaignResultsData }) {
 			>
 				<Header data={data} id={titleId} />
 				<Totals data={data} />
+				{data.publishSwitch && data.giftCount > 0 && (
+					<>
+						<Facts data={data} />
+						<Export campaignId={campaign.id} onError={setError} />
+					</>
+				)}
 				<section aria-label="Ready to publish">
 					<h3 class="ds-eyebrow">
 						Ready to publish · {done} of {data.readiness.length}
@@ -264,6 +303,10 @@ export function CampaignResults(props: { data: CampaignResultsData }) {
 	}
 
 	const ended = campaign.status === "ended";
+	const gave =
+		data.donors === 1
+			? "1 donor"
+			: `${new Intl.NumberFormat(locale).format(data.donors)} donors`;
 	return (
 		<Card
 			class="results"
@@ -282,10 +325,19 @@ export function CampaignResults(props: { data: CampaignResultsData }) {
 									Publish changes
 								</Button>
 							)}
+							{data.publishSwitch && (
+								<Button
+									id={`${titleId}-unpublish`}
+									variant="secondary"
+									onClick={() => confirm("unpublish")}
+								>
+									Unpublish
+								</Button>
+							)}
 							<Button
 								id={`${titleId}-end`}
 								variant="destructive-outline"
-								onClick={() => setConfirming(true)}
+								onClick={() => confirm("end")}
 							>
 								End campaign
 							</Button>
@@ -328,14 +380,31 @@ export function CampaignResults(props: { data: CampaignResultsData }) {
 			)}
 			{errorLine}
 			{statusLine}
-			{confirmOpen && (
-				<EndConfirm
-					title={campaign.title}
-					donors={data.donors}
+			{live && confirmingEnd && (
+				<LiveConfirm
+					key="end"
+					title={`End “${campaign.title}” for good?`}
+					action="End campaign"
+					destructive
 					busy={busy === "end"}
-					onKeep={keepLive}
-					onEnd={() => void run("end", { id: campaign.id })}
-				/>
+					onKeep={() => keepLive("end")}
+					onConfirm={() => void run("end")}
+				>
+					The donation page stops taking gifts immediately. <b>{gave}</b> have
+					given so far. This can't be undone.
+				</LiveConfirm>
+			)}
+			{live && data.publishSwitch && confirmingUnpublish && (
+				<LiveConfirm
+					key="unpublish"
+					title={`Unpublish “${campaign.title}”?`}
+					action="Unpublish"
+					busy={busy === "unpublish"}
+					onKeep={() => keepLive("unpublish")}
+					onConfirm={() => void run("unpublish")}
+				>
+					Donors can't see its page until you publish it again.
+				</LiveConfirm>
 			)}
 		</Card>
 	);

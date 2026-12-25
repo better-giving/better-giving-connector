@@ -84,6 +84,11 @@ export const CampaignResultsData = z.object({
 	giftsGoTo: z.string().nullable(),
 	/** A live campaign has saved edits not yet published. */
 	pendingDraft: z.boolean(),
+	/**
+	 * Publish is an on/off switch on this site: a live campaign can be
+	 * unpublished, and publishing doesn't ask where the gifts go.
+	 */
+	publishSwitch: z.boolean().optional(),
 });
 export type CampaignResultsData = z.infer<typeof CampaignResultsData>;
 
@@ -198,8 +203,10 @@ export const CampaignEditorData = z.object({
 	pendingDraft: z.boolean(),
 	/** The pending draft's revision as this read found it, else null; the card sends it back on save and discard. */
 	draftRevision: z.int().nullable(),
-	/** True where a live campaign's saves wait as a draft until it is published (Platform); false where they go live at once (Standalone). */
+	/** True where a live campaign's saves wait as a draft here until it is published (Platform); false where they go to the site at once (Standalone). */
 	draftsLiveEdits: z.boolean(),
+	/** The site itself holds a live campaign's saved edits until it is published again (an older Standalone). */
+	holdsLiveEdits: z.boolean().optional(),
 	/** The donation form's suggested amounts. */
 	formAmounts: z.array(Money),
 	imageOrigins: ImageOrigins,
@@ -254,8 +261,14 @@ export const APP_TOOLS = {
 		result: CreateResult,
 	},
 	app_publish_campaign: {
-		/** Publishes a draft, or applies a live campaign's pending draft. */
-		args: CampaignId.extend({ giftsGoTo: z.string().nullable() }),
+		/**
+		 * Publishes a draft, or applies a live campaign's pending draft;
+		 * `published: false` unpublishes, where `publishSwitch` is true.
+		 */
+		args: CampaignId.extend({
+			giftsGoTo: z.string().nullable(),
+			published: z.boolean().optional(),
+		}),
 		result: CampaignResultsData,
 	},
 	app_end_campaign: { args: CampaignId, result: CampaignResultsData },

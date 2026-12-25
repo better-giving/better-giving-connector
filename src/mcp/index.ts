@@ -21,7 +21,12 @@ import type { ActionName, DeploymentClient } from "../deployment";
 import { localeOf } from "../format";
 import { log } from "../log";
 import { RENDER_TOOLS, type WidgetName } from "../widgets/model";
-import { actionsFor, LINKS_ONLY, LIVE_EDITS_DRAFT } from "./actions";
+import {
+	actionsFor,
+	LINKS_ONLY,
+	LIVE_EDITS_DRAFT,
+	LIVE_EDITS_SHOW,
+} from "./actions";
 import iconPng from "./assets/icon.png";
 import { type Caller, callerOf, claudeDomain } from "./host";
 import { LOCAL_TOOLS } from "./local";
@@ -188,7 +193,7 @@ function connectionServer(
 		{ name: "Better Giving", version: "1.0.0", icons: [ICON] },
 		{
 			capabilities: { tools: {}, resources: {}, prompts: {} },
-			instructions: instructionsFor(connection.orgName, specs, readOnly, cards),
+			instructions: instructionsFor(connection, specs, readOnly, cards),
 		},
 	);
 	for (const spec of specs) {
@@ -205,7 +210,11 @@ function connectionServer(
 				runTool(spec, connection, input, ctx, localeOf(request.mcpReq._meta)),
 		);
 	}
-	registerPrompts(server, new Set(specs.map((spec) => spec.tool)));
+	registerPrompts(
+		server,
+		new Set(specs.map((spec) => spec.tool)),
+		connection.platform,
+	);
 	if (specs.some(rendersCard))
 		registerWidgetResources(
 			server,
@@ -243,9 +252,13 @@ function servedSpecs(connection: ToolConnection, cards: boolean): ToolSpec[] {
 				spec.needs.every(serves) &&
 				(spec.platformOnly !== true || connection.platform),
 		).map((spec) =>
-			spec.standaloneDescription === undefined || connection.platform
+			connection.platform
 				? spec
-				: { ...spec, description: spec.standaloneDescription },
+				: {
+						...spec,
+						description: spec.standaloneDescription ?? spec.description,
+						_meta: spec.standaloneMeta ?? spec._meta,
+					},
 		),
 	];
 	return cards ? pointDataToolsAtCards(specs) : specs;
@@ -395,7 +408,7 @@ function loggedInput(
 const WAITS_FOR_YES = "operator confirms it in the chat first";
 
 function instructionsFor(
-	orgName: string,
+	{ orgName, platform }: ToolConnection,
 	specs: readonly ToolSpec[],
 	readOnly: boolean,
 	cards: boolean,
@@ -424,6 +437,11 @@ function instructionsFor(
 			"An edit to a live campaign is saved as a draft donors don't see until publish_campaign sends it; get_campaign shows it under pendingDraft.",
 		);
 	}
+	if (specs.some((spec) => spec.description.includes(LIVE_EDITS_SHOW))) {
+		lines.push(
+			"Donors can see an edit to a live campaign, or a photo added to one, as soon as it is saved: before making one, say what will change and wait for the operator's explicit yes in this chat.",
+		);
+	}
 	const waiting = specs
 		.filter((spec) => spec.description.includes(WAITS_FOR_YES))
 		.map((spec) => spec.tool);
@@ -432,7 +450,7 @@ function instructionsFor(
 			`Before ${orList(waiting)}, say what will change and wait for the operator's explicit yes in this chat.`,
 		);
 	}
-	const buttons = cards ? cardButtonsIn(specs) : [];
+	const buttons = cards ? cardButtonsIn(specs, platform) : [];
 	if (buttons.length > 0) {
 		lines.push(
 			`Once the operator says they pressed a card's ${orList(buttons)} button, that press already made the change: don't call the tool for it again, and don't ask.`,
@@ -444,7 +462,10 @@ function instructionsFor(
 // The card buttons that change what donors see, by their labels. A press calls
 // an app-only tool the model never sees, so it learns of one only from the
 // operator; a label is named only when its card and its tool are registered.
-function cardButtonsIn(specs: readonly ToolSpec[]): string[] {
+function cardButtonsIn(
+	specs: readonly ToolSpec[],
+	platform: boolean,
+): string[] {
 	const has = (tool: string) => specs.some((spec) => spec.tool === tool);
 	const results = isRegistered(specs, "campaign-results");
 	const publishes =
@@ -452,7 +473,9 @@ function cardButtonsIn(specs: readonly ToolSpec[]): string[] {
 		(results || isRegistered(specs, "campaign-editor"));
 	const ends = has("app_end_campaign") && results;
 	return [
-		...(publishes ? ["Publish", "Publish changes"] : []),
+		...(publishes ? ["Publish"] : []),
+		...(publishes && platform ? ["Publish changes"] : []),
+		...(publishes && results && !platform ? ["Unpublish"] : []),
 		...(ends ? ["End campaign"] : []),
 	];
 }

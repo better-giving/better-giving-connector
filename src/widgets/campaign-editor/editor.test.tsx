@@ -104,6 +104,30 @@ describe("the campaign editor on a live campaign", () => {
 			expect(status(root)).toBe("Saved. Donors see it now."),
 		);
 	});
+
+	it("doesn't say donors see a save the site holds until the next publish", async () => {
+		const root = await show({ ...LIVE, draftsLiveEdits: false }, () =>
+			answer({ ...LIVE, draftsLiveEdits: false, holdsLiveEdits: true }),
+		);
+
+		await saveAnEdit(root);
+
+		await vi.waitFor(() =>
+			expect(status(root)).toBe(
+				"Saved. Donors see it once the campaign is published again.",
+			),
+		);
+	});
+
+	it("doesn't say donors see a save to a campaign unpublished since it was opened", async () => {
+		const root = await show({ ...LIVE, draftsLiveEdits: false }, () =>
+			answer({ ...EDITOR, draftsLiveEdits: false }),
+		);
+
+		await saveAnEdit(root);
+
+		await vi.waitFor(() => expect(status(root)).toBe("Saved."));
+	});
 });
 
 describe("the campaign editor and the draft revision", () => {

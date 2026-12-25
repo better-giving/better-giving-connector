@@ -114,6 +114,8 @@ export type LocalSpec = Common & {
 	needs: readonly ActionName[];
 	/** The description a Standalone connection lists, where the tool behaves otherwise there. */
 	standaloneDescription?: string;
+	/** Its `_meta` there, where the status lines differ too. */
+	standaloneMeta?: ToolMeta;
 	checkWith?: string;
 	run(call: LocalCall): Promise<LocalAnswer>;
 };
