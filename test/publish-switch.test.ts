@@ -442,6 +442,12 @@ test.each([
 			id: await seeded("published"),
 		});
 
+		expect(draft.structuredContent).toMatchObject({
+			campaign: { status: "draft" },
+		});
+		expect(live.structuredContent).toMatchObject({
+			campaign: { status: "published" },
+		});
 		expect(draft.structuredContent?.publishPicksFund).toBe(picks);
 		expect(live.structuredContent?.publishPicksFund).toBeUndefined();
 	},

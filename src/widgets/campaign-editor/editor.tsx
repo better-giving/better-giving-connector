@@ -212,7 +212,7 @@ export function CampaignEditor(props: { data: CampaignEditorData }) {
 			</header>
 			{data.publishPicksFund && (
 				<p class="muted">
-					Publish it from the campaign's card or in the chat, so you can choose
+					Save your edits, then ask in the chat to publish, so you can choose
 					where the gifts go.
 				</p>
 			)}
