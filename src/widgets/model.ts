@@ -290,7 +290,11 @@ export const APP_TOOLS = {
 		 * `published: false` unpublishes, where `publishSwitch` is true.
 		 */
 		args: CampaignId.extend({
-			/** A program id, or null for the general fund, as the operator chose; left out where nobody asked. */
+			/**
+			 * Where the first publish sends the gifts, as the operator chose: a
+			 * program id, or null for the general fund. Left out where nobody
+			 * asked. With the publish switch, null means nothing.
+			 */
 			giftsGoTo: z.string().nullable().optional(),
 			published: z.boolean().optional(),
 		}),

@@ -440,6 +440,19 @@ describe("an edit typed and undone again", () => {
 
 describe("an ended campaign in the editor", () => {
 	it.each([
+		["a better.giving draft", EDITOR],
+		["a live Standalone campaign", CONTENT_EDITOR],
+	])("is the only one whose fields are read-only, not %s", async (_, data) => {
+		const root = await show(data);
+		const boxes = [
+			...root.querySelectorAll<HTMLInputElement>(".ds-field-input"),
+		];
+
+		expect(boxes.length).toBeGreaterThan(2);
+		expect(boxes.filter((box) => box.readOnly)).toEqual([]);
+	});
+
+	it.each([
 		["better.giving", EDITOR],
 		["Standalone", CONTENT_EDITOR],
 	])("can be read and not edited, and says why (%s)", async (_, data) => {

@@ -518,6 +518,18 @@ describe("after Publish, the editor", () => {
 		});
 	});
 
+	it("still announces the publish when the campaign can't be read again", async () => {
+		const root = await show(DRAFT, ({ name }) =>
+			name === "app_publish_campaign"
+				? answer(RESULTS_LIVE)
+				: { isError: true, content: [{ type: "text", text: "Nope" }] },
+		);
+
+		await clickButton(root, "Publish");
+
+		await vi.waitFor(() => expect(status(root)).toBe("Published."));
+	});
+
 	it("announces nothing as published when the publish is refused and the campaign can't be read again", async () => {
 		const why = "The site didn't answer.";
 		const root = await show(DRAFT, () => ({
