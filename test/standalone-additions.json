@@ -2768,6 +2768,9 @@
 							"type": "string",
 							"format": "uri"
 						}
+					},
+					"publishPicksFund": {
+						"type": "boolean"
 					}
 				},
 				"required": [
@@ -4035,6 +4038,9 @@
 							"type": "string",
 							"format": "uri"
 						}
+					},
+					"publishPicksFund": {
+						"type": "boolean"
 					}
 				},
 				"required": [
@@ -4402,6 +4408,9 @@
 							"type": "string",
 							"format": "uri"
 						}
+					},
+					"publishPicksFund": {
+						"type": "boolean"
 					}
 				},
 				"required": [

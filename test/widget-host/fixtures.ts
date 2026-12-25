@@ -351,6 +351,7 @@ export const EDITOR: CampaignEditorData = {
 	pendingDraft: false,
 	draftRevision: null,
 	draftsLiveEdits: true,
+	publishPicksFund: true,
 	formAmounts: [usd("25.00"), usd("50.00"), usd("100.00")],
 	imageOrigins: IMAGE_ORIGINS,
 	images: {},
@@ -374,6 +375,7 @@ export const CONTENT_EDITOR: CampaignEditorData = {
 		url: "https://give.bayanihan.org/campaigns/storm-relief",
 	},
 	draftsLiveEdits: false,
+	publishPicksFund: undefined,
 	// Standalone names its photos by id alone
 	images: {},
 	page: {

@@ -194,7 +194,7 @@ export function CampaignEditor(props: { data: CampaignEditorData }) {
 					>
 						Save
 					</Button>
-					{(!live || savesAsDraft) && (
+					{(live ? savesAsDraft : !data.publishPicksFund) && (
 						<Button
 							variant="primary"
 							busy={busy === "publish"}
@@ -210,6 +210,12 @@ export function CampaignEditor(props: { data: CampaignEditorData }) {
 					)}
 				</span>
 			</header>
+			{data.publishPicksFund && (
+				<p class="muted">
+					Publish it from the campaign's card or in the chat, so you can choose
+					where the gifts go.
+				</p>
+			)}
 			{error && (
 				<p class="error-line" role="alert">
 					{error}

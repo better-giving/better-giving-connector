@@ -26,6 +26,12 @@ beforeEach(() => {
 const LIVE: CampaignEditorData = {
 	...EDITOR,
 	campaign: { ...EDITOR.campaign, status: "published" },
+	publishPicksFund: undefined,
+};
+/** A draft on a site whose publish takes no fund, so the editor can publish it. */
+const DRAFT: CampaignEditorData = {
+	...CONTENT_EDITOR,
+	campaign: { ...CONTENT_EDITOR.campaign, status: "draft", url: null },
 };
 
 const answer = (data: Record<string, unknown>): Answer => ({
@@ -319,8 +325,20 @@ describe("campaign editor tier amounts", () => {
 });
 
 describe("the campaign editor's Publish", () => {
-	it("saves unsaved edits first", async () => {
+	it("isn't there where publishing picks the fund, and the editor says where to publish", async () => {
 		const root = await show(EDITOR);
+
+		expect(buttons(root)).toContain("Save");
+		expect(buttons(root)).not.toContain("Publish");
+		expect(root.textContent).toContain("so you can choose where the gifts go");
+
+		const other = await show(DRAFT);
+		expect(buttons(other)).toContain("Publish");
+		expect(other.textContent).not.toContain("where the gifts go");
+	});
+
+	it("saves unsaved edits first", async () => {
+		const root = await show(DRAFT);
 
 		await editField(root);
 		await clickButton(root, "Publish");
@@ -334,7 +352,7 @@ describe("the campaign editor's Publish", () => {
 	});
 
 	it("publishes nothing when that save is refused", async () => {
-		const root = await show(EDITOR, () => ({
+		const root = await show(DRAFT, () => ({
 			isError: true,
 			content: [{ type: "text", text: "Nope" }],
 		}));
@@ -354,10 +372,10 @@ describe("text typed while a save runs", () => {
 		"stays in its field, still unsaved, after %s",
 		async (label) => {
 			const release: (() => void)[] = [];
-			const root = await show(EDITOR, ({ name }) =>
+			const root = await show(DRAFT, ({ name }) =>
 				name === "app_save_campaign_edit"
-					? new Promise((done) => release.push(() => done(answer(EDITOR))))
-					: answer(name === "app_publish_campaign" ? RESULTS_LIVE : EDITOR),
+					? new Promise((done) => release.push(() => done(answer(DRAFT))))
+					: answer(name === "app_publish_campaign" ? RESULTS_LIVE : DRAFT),
 			);
 			await editField(root);
 			await clickButton(root, label);
