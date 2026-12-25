@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OpenAiGlobals } from "./host";
-import { startHost as start } from "./test-dom";
+import { applyStyles, startHost as start } from "./test-dom";
 
 afterEach(() => {
 	delete document.documentElement.dataset.theme;
 	document.documentElement.classList.remove("dark");
+	document.documentElement.removeAttribute("style");
+	document.head.replaceChildren();
 	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 });
@@ -123,25 +125,35 @@ describe("host context", () => {
 });
 
 describe("the host's safe area", () => {
-	const inset = (side: string) =>
-		document.documentElement.style.getPropertyValue(`--safe-${side}`);
+	const padding = () => {
+		const body = getComputedStyle(document.body);
+		return [
+			body.paddingTop,
+			body.paddingRight,
+			body.paddingBottom,
+			body.paddingLeft,
+		];
+	};
 
 	it("keeps the document clear of the edges the host covers, and follows a change", async () => {
+		applyStyles("tokens.css", "ui/styles.css");
 		const { bridge, host } = await start({
-			context: { safeAreaInsets: { top: 0, right: 16, bottom: 34, left: 16 } },
+			context: { safeAreaInsets: { top: 47, right: 12, bottom: 34, left: 8 } },
 		});
-		expect([inset("right"), inset("bottom"), inset("left")]).toEqual([
-			"16px",
-			"34px",
-			"16px",
-		]);
+		expect(padding()).toEqual(["47px", "12px", "34px", "8px"]);
 		const seen = vi.fn();
 		host.subscribe(seen);
 		await bridge.sendHostContextChange({
 			safeAreaInsets: { top: 0, right: 0, bottom: 0, left: 0 },
 		});
 		await vi.waitFor(() => expect(seen).toHaveBeenCalled());
-		expect(inset("bottom")).toBe("0px");
+		expect(padding()).toEqual(["0px", "0px", "0px", "0px"]);
+	});
+
+	it("leaves the document flush for a host that reports no safe area", async () => {
+		applyStyles("tokens.css", "ui/styles.css");
+		await start();
+		expect(padding()).toEqual(["0px", "0px", "0px", "0px"]);
 	});
 });
 

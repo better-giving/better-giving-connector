@@ -10,7 +10,7 @@
 	box-sizing: border-box;
 }
 
-/* the edges the host covers; host.ts sets them, and none are until it does */
+/* how far the host covers each edge; 0 until host.ts sets the host's values */
 :root {
 	--safe-top: 0px;
 	--safe-right: 0px;
