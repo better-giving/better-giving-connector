@@ -227,6 +227,8 @@ export const CampaignEditorData = z.object({
 	draftsLiveEdits: z.boolean(),
 	/** The site itself holds a live campaign's saved edits until it is published again (an older Standalone). */
 	holdsLiveEdits: z.boolean().optional(),
+	/** Publishing this draft also decides where its gifts go, which the results card and the chat ask and the editor doesn't. */
+	publishPicksFund: z.boolean().optional(),
 	/** The donation form's suggested amounts. */
 	formAmounts: z.array(Money),
 	imageOrigins: ImageOrigins,

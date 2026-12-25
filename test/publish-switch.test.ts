@@ -424,3 +424,31 @@ describe("better.giving", () => {
 		expect(card.structuredContent).not.toHaveProperty("publishSwitch");
 	});
 });
+
+test.each([
+	["platform", true],
+	["older", true],
+	["older-blocks", true],
+	["switch", undefined],
+] as const)(
+	"the editor is told whether publishing a draft picks its fund (%s)",
+	async (site, picks) => {
+		await serve(site);
+
+		const draft = await tool("open_campaign_editor", {
+			id: await seeded("draft"),
+		});
+		const live = await tool("open_campaign_editor", {
+			id: await seeded("published"),
+		});
+
+		expect(draft.structuredContent).toMatchObject({
+			campaign: { status: "draft" },
+		});
+		expect(live.structuredContent).toMatchObject({
+			campaign: { status: "published" },
+		});
+		expect(draft.structuredContent?.publishPicksFund).toBe(picks);
+		expect(live.structuredContent?.publishPicksFund).toBeUndefined();
+	},
+);

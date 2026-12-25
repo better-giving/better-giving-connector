@@ -367,6 +367,12 @@ export async function editorData(
 		...(!c.connection.platform &&
 			isLive(campaign) &&
 			campaign.has_unpublished_changes === true && { holdsLiveEdits: true }),
+		// a site with the publish switch doesn't take a fund, and has no has_unpublished_changes
+		...(status(campaign) === "draft" &&
+			(c.connection.platform ||
+				typeof campaign.has_unpublished_changes === "boolean") && {
+				publishPicksFund: true,
+			}),
 		formAmounts: amounts,
 		imageOrigins: imageOrigins(c),
 		images,

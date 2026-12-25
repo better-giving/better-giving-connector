@@ -107,11 +107,15 @@ describe("better.giving's page in the editor", () => {
 	});
 
 	it("holds Save and Publish while the goal is no amount, and takes an empty one as no goal", async () => {
-		const root = await show(EDITOR);
+		const root = await show({
+			...EDITOR,
+			campaign: { ...EDITOR.campaign, status: "published" },
+			publishPicksFund: undefined,
+		});
 
 		await type(root, "Goal (USD)", "lots");
 		await vi.waitFor(() => expect(button(root, "Save")?.disabled).toBe(true));
-		expect(button(root, "Publish")?.disabled).toBe(true);
+		expect(button(root, "Publish changes")?.disabled).toBe(true);
 		expect(field(root, "Goal (USD)").getAttribute("aria-invalid")).toBe("true");
 
 		await type(root, "Goal (USD)", "");
