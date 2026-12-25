@@ -22,9 +22,11 @@ import {
 } from "better-auth/oauth2";
 import { z } from "zod";
 import type { ChatClient } from "../deployment";
+import { log, type RefreshRefusal, refreshRefusal } from "../log";
 import { chatClientOf } from "./chat-client";
 import { areRegistrableRedirectUris } from "./redirect-uris";
 import { isReadOnly, OFFLINE_ACCESS_SCOPE, READ_ONLY_SCOPE } from "./scopes";
+import { REFRESH_TOKEN_EXPIRES_IN } from "./token-lifetimes";
 
 // oauth-provider's default `storeTokens: "hashed"`
 export const storedToken = (token: string) =>
@@ -58,7 +60,7 @@ function chatClients() {
 	const known = new Map<string, ChatClient | null>();
 	return async (
 		clientId: string,
-		adapter: Pick<AuthContext["adapter"], "findOne">,
+		adapter: Pick<Adapter, "findOne">,
 	): Promise<ChatClient | null> => {
 		if (clientId.startsWith("https://")) return chatClientOf(clientId, null);
 		const seen = known.get(clientId);
@@ -77,6 +79,39 @@ function chatClients() {
 	};
 }
 
+type Adapter = Pick<AuthContext["adapter"], "findOne" | "update">;
+type RefreshRow = {
+	id: string;
+	clientId: string;
+	scopes: string[];
+	expiresAt: Date;
+	revoked?: Date | null;
+	rotatedAt?: Date | null;
+};
+
+// Trimmed as oauth-provider trims it, or a padded grant would skip the hooks.
+const isRefresh = (ctx: { path?: string; body?: Record<string, unknown> }) =>
+	ctx.path === "/oauth2/token" &&
+	String(ctx.body?.grant_type).trim() === "refresh_token";
+
+/** The refresh grant's answer once the connection's year is up. */
+export const CONNECTION_ENDED = "the connection has ended";
+
+// `row` is the refresh token's row as it stood before the refresh:
+// oauth-provider deletes it when it answers a replaced token.
+function refusalOf(
+	row: RefreshRow | null | undefined,
+	body: Record<string, unknown> | undefined,
+): RefreshRefusal {
+	if (body?.error !== "invalid_grant") return refreshRefusal(body?.error);
+	if (!row) return "unknown_token";
+	if (row.expiresAt < new Date()) return "expired";
+	if (row.revoked) return row.rotatedAt ? "replaced_token" : "revoked_token";
+	return body.error_description === CONNECTION_ENDED
+		? "connection_ended"
+		: "other";
+}
+
 // Server-only endpoints: never on the HTTP router, callable only as
 // `auth.api.*` from this module's facade.
 export const connectionPlugin = (opts: {
@@ -90,6 +125,41 @@ export const connectionPlugin = (opts: {
 	revoked: (token: string) => Promise<void>;
 }) => {
 	const chatClientFor = chatClients();
+	const refreshing = new WeakMap<Request, RefreshRow | null>();
+
+	// Gemini may refresh again with a token it already used, and
+	// oauth-provider, past its reuse interval, answers that by deleting the
+	// connection's tokens. Google's guide asks for no rotation, and a new expiry
+	// on each use (developers.google.com/connected-apps/mcp/oauth);
+	// oauth-provider can't turn rotation off, so a replaced token of Gemini's is
+	// made live again here and rotates as if new. That gives up spotting a
+	// stolen one, which RFC 9700 §4.14.2 asks for public clients only: Gemini's
+	// works only with its client secret, so a Gemini client without one keeps
+	// the usual rule.
+	async function reviveForGemini(row: RefreshRow, adapter: Adapter) {
+		if (!row.revoked || !row.rotatedAt || row.expiresAt < new Date())
+			return row;
+		if ((await chatClientFor(row.clientId, adapter)) !== "gemini") return row;
+		const client = await adapter.findOne<{
+			tokenEndpointAuthMethod?: string | null;
+		}>({
+			model: "oauthClient",
+			where: [{ field: "clientId", value: row.clientId }],
+		});
+		if (client?.tokenEndpointAuthMethod === "none") return row;
+		const live = {
+			revoked: null,
+			rotatedAt: null,
+			expiresAt: new Date(Date.now() + REFRESH_TOKEN_EXPIRES_IN * 1000),
+		};
+		await adapter.update({
+			model: "oauthRefreshToken",
+			where: [{ field: "id", value: row.id }],
+			update: live,
+		});
+		return { ...row, ...live };
+	}
+
 	return {
 		id: "better-giving-connection",
 		// oauth-provider's `validateRedirectUri` guards authorize only; this
@@ -146,31 +216,48 @@ export const connectionPlugin = (opts: {
 					}),
 				},
 				{
-					// oauth-provider lets a refresh narrow its scopes, and dropping
-					// read_only narrows the scope string while widening the token
-					matcher: (ctx) =>
-						ctx.path === "/oauth2/token" &&
-						ctx.body?.grant_type === "refresh_token" &&
-						typeof ctx.body.scope === "string" &&
-						!isReadOnly(ctx.body.scope),
+					matcher: isRefresh,
 					handler: createAuthMiddleware(async (ctx) => {
-						const token: unknown = ctx.body?.refresh_token;
-						if (typeof token !== "string") return;
-						const row = await ctx.context.adapter.findOne<{
-							scopes: string[];
-						}>({
+						const { refresh_token: token, scope } = ctx.body ?? {};
+						if (typeof token !== "string" || !ctx.request) return;
+						const { adapter } = ctx.context;
+						const row = await adapter.findOne<RefreshRow>({
 							model: "oauthRefreshToken",
 							where: [{ field: "token", value: storedToken(token) }],
 						});
-						if (!row?.scopes.includes(READ_ONLY_SCOPE)) return;
-						throw new APIError("BAD_REQUEST", {
-							error: "invalid_scope",
-							error_description: `a refresh must keep ${READ_ONLY_SCOPE}`,
-						});
+						// oauth-provider lets a refresh narrow its scopes, and dropping
+						// read_only narrows the scope string while widening the token
+						if (
+							typeof scope === "string" &&
+							!isReadOnly(scope) &&
+							row?.scopes.includes(READ_ONLY_SCOPE)
+						) {
+							log({ kind: "refresh_refused", reason: "invalid_scope" });
+							throw new APIError("BAD_REQUEST", {
+								error: "invalid_scope",
+								error_description: `a refresh must keep ${READ_ONLY_SCOPE}`,
+							});
+						}
+						refreshing.set(
+							ctx.request,
+							row && (await reviveForGemini(row, adapter)),
+						);
 					}),
 				},
 			],
 			after: [
+				{
+					matcher: isRefresh,
+					handler: createAuthMiddleware(async (ctx) => {
+						const { returned } = ctx.context;
+						if (!isAPIError(returned)) return;
+						const row = ctx.request && refreshing.get(ctx.request);
+						log({
+							kind: "refresh_refused",
+							reason: refusalOf(row, returned.body),
+						});
+					}),
+				},
 				{
 					matcher: (ctx) => ctx.path === "/oauth2/revoke",
 					handler: createAuthMiddleware(async (ctx) => {

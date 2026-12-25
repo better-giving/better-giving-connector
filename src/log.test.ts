@@ -43,6 +43,7 @@ test.each([
 	{ kind: "connect", step: "exchange", outcome: "ok" },
 	{ kind: "error", where: "mcp", errorName: "TypeError" },
 	{ kind: "error", where: "disconnect", errorName: "Unreachable" },
+	{ kind: "refresh_refused", reason: "expired" },
 	{ kind: "sweep", connections: 3, drafts: 0, ms: 840 },
 ] satisfies LogEvent[])(
 	"writes only the fields a $kind event names",

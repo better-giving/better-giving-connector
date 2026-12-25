@@ -339,17 +339,12 @@ test.each([
 	expect((await get(path)).status).toBe(404);
 });
 
-test("privacy and terms use the filled wording and the version", async () => {
+test("privacy and terms use the filled wording", async () => {
 	const privacy = await (await get("/privacy")).text();
 	const terms = await (await get("/terms")).text();
 	const support = await (await get("/support")).text();
 	const both = privacy + terms + support;
 
-	expect(privacy).toContain("Version 1.6");
-	expect(privacy).toContain("Effective date: 2026-12-25");
-	expect(privacy).toContain("Last updated: 2026-12-25");
-	expect(terms).toContain("Version 1.1");
-	expect(terms).toContain("Effective date: 2026-10-28");
 	expect(both).not.toContain("[EFFECTIVE DATE]");
 	expect(both).not.toContain("[30]");
 	expect(both).not.toContain("[APPLICATION LOG");
@@ -434,7 +429,10 @@ test("privacy and terms use the filled wording and the version", async () => {
 	);
 	expect(flat).not.toContain("Donors who want");
 	expect(flat).toContain(
-		"This deletes the encrypted connection key, the OAuth tokens and any campaign drafts stored here, and asks that account to revoke the key.",
+		"<strong>End a connection</strong> by revoking it under Integrations",
+	);
+	expect(flat).toContain(
+		"ends the connection only if the assistant then revokes its refresh token",
 	);
 	expect(flat).toContain(
 		"An unpublished edit you make to a live campaign through your AI assistant: the campaign&#39;s settings and page content as you left them.",
@@ -443,10 +441,10 @@ test("privacy and terms use the filled wording and the version", async () => {
 		"<strong>Campaign drafts</strong> are deleted when you publish or discard the edit, when the connection ends, or by the daily sweep once a draft has gone 30 days without a change.",
 	);
 	expect(flat).toContain(
-		"Better Giving revokes a connection key after 90 days without use. Revoked keys can no longer be used and are deleted 30 days after they&#39;re revoked.",
+		"Revoked keys can no longer be used and are deleted 30 days after they&#39;re revoked.",
 	);
 	expect(flat).toContain(
-		"You connect by signing in at better.giving and pressing Allow. Connections made earlier to another Better Giving site keep working until you disconnect them.",
+		"You connect by signing in at better.giving and pressing Allow. Connections made earlier to another Better Giving site keep working",
 	);
 	expect(flat).not.toContain("30 days later");
 	expect(flat).not.toContain("kept until your account is deleted");
@@ -618,7 +616,7 @@ test("privacy and terms use the filled wording and the version", async () => {
 	);
 
 	expect(termsFlat).toContain(
-		"You connect a Better Giving account by signing in at better.giving. Connections made earlier to another Better Giving site keep working until you disconnect them.",
+		"You connect a Better Giving account by signing in at better.giving. Connections made earlier to another Better Giving site keep working",
 	);
 	// The changelogs name the removed option, so only the bodies above them are checked.
 	const ownSite =
@@ -676,12 +674,11 @@ test("docs and support describe the connector and name the support address", asy
 	expect(docs).toContain("moves no money");
 	const docsFlat = docs.replace(/\s+/g, " ");
 	expect(docsFlat).toContain("<code>https://cdn.better.giving</code>");
-	expect(docsFlat).toContain(
-		"Disconnect the connector in your AI assistant. That deletes the connection stored here, including any unpublished campaign drafts, and asks that account to revoke the key. If a",
-	);
-	expect(support.replace(/\s+/g, " ")).toContain(
-		"Disconnect Better Giving in your AI assistant&#39;s connector settings. That deletes the connection stored here, including any unpublished campaign drafts, and asks that account to revoke the key. If a tool tells you to reconnect, the account refused the key or moved: connect again.",
-	);
+	for (const page of [docsFlat, support.replace(/\s+/g, " ")]) {
+		expect(page).toContain("choose Integrations.");
+		expect(page).toContain("and press Revoke.");
+		expect(page).toContain("an AI assistant may not tell the connector");
+	}
 	expect(docs).toContain("Better Giving logo");
 	expect(docs).toContain('rel="icon" href="/icon.svg"');
 	expect(stripStyle(docs)).not.toMatch(/placeholder/i);

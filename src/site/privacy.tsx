@@ -25,13 +25,20 @@ export function PrivacyPage() {
 				Last updated: {PRIVACY_VERSION.lastUpdated}
 			</p>
 			<p>
+				<strong>Correction, 2026-12-26:</strong> earlier versions of this policy
+				said that disconnecting the Connector in your AI assistant deletes the
+				connection stored here. That isn't always true. If you have disconnected
+				that way, also revoke the connection under Integrations in your Better
+				Giving account. See Section 6.
+			</p>
+			<p>
 				This Privacy Policy explains how Better Giving, Inc. ("we", "us")
 				handles personal data in the Better Giving Connector (the "Connector"),
 				available at https://app.connect.better.giving. The Connector lets a
 				nonprofit manage its Better Giving account from your AI assistant. You
 				connect by signing in at better.giving and pressing Allow. Connections
-				made earlier to another Better Giving site keep working until you
-				disconnect them.
+				made earlier to another Better Giving site keep working until you end
+				them (Section 6).
 			</p>
 
 			<h2>1. Who we are and how to contact us</h2>
@@ -169,7 +176,8 @@ export function PrivacyPage() {
 			<ul>
 				<li>
 					<strong>Application logs:</strong> the tool name, the outcome, and how
-					long the call took; the connect step and its outcome; how many
+					long the call took; the connect step and its outcome; the reason a
+					refresh of your AI assistant's access was refused; how many
 					connections a sweep removed and how long that took; and, for an error,
 					where it happened and the error's name. They do not include tool
 					arguments, tool results, tokens, or keys.
@@ -208,6 +216,10 @@ export function PrivacyPage() {
 				<li>
 					To relay your requests to your Better Giving site and return the
 					results.
+				</li>
+				<li>
+					To check once a day whether each connection still works, and delete it
+					when its key has been revoked.
 				</li>
 				<li>
 					To keep an unpublished edit to a live campaign until you publish or
@@ -277,7 +289,10 @@ export function PrivacyPage() {
 			</dl>
 			<p>
 				Your Better Giving site receives the connection key with each request.
-				It also receives tool requests, and disconnect and revoke calls.
+				It also receives tool requests, disconnect calls, and one request a day
+				that checks whether the key still works. At better.giving, the answer to
+				that check lists the nonprofits you are an admin of, and the Connector
+				discards it.
 			</p>
 			<p>
 				Campaign photos in the Connector's views load straight from image
@@ -312,15 +327,19 @@ export function PrivacyPage() {
 			<ul>
 				<li>
 					<strong>Connection key:</strong> the Connector stores its own
-					encrypted copy of each connection key. It deletes that copy when you
-					disconnect, when your AI assistant revokes the refresh token, when the
-					refresh token expires, or when the session ends. It asks your site to
-					revoke the key, and still deletes its copy if that request fails.
+					encrypted copy of each connection key. It deletes that copy at once
+					when your AI assistant revokes the refresh token, and normally within
+					a day after the key is revoked in your Better Giving account, the last
+					refresh token expires, or the session ends. If the Connector can't
+					complete its daily check of a key, it keeps its copy and tries again
+					the next day. It asks your site to revoke the key, and still deletes
+					its copy if that request fails.
 				</li>
 				<li>
-					Better Giving revokes a connection key after 90 days without use.
-					Revoked keys can no longer be used and are deleted 30 days after
-					they're revoked.
+					Better Giving revokes a connection key after 90 days without use. The
+					Connector's daily check counts as use of the key, so a key the
+					Connector still holds doesn't reach that limit. Revoked keys can no
+					longer be used and are deleted 30 days after they're revoked.
 				</li>
 				<li>
 					<strong>Access and refresh tokens</strong> are stored as one-way
@@ -382,10 +401,21 @@ export function PrivacyPage() {
 			<h2>6. Your controls and rights</h2>
 			<ul>
 				<li>
-					<strong>Disconnect</strong> the Connector in your AI assistant, or
-					revoke its refresh token. This deletes the encrypted connection key,
-					the OAuth tokens and any campaign drafts stored here, and asks that
-					account to revoke the key.
+					<strong>End a connection</strong> by revoking it under Integrations in
+					your Better Giving account. The key stops working at once. The
+					Connector then deletes the encrypted connection key, the OAuth tokens
+					and any campaign drafts stored here, normally within a day. If it
+					can't complete its daily check, it tries again the next day.
+				</li>
+				<li>
+					Disconnecting or removing the Connector in your AI assistant ends the
+					connection only if the assistant then revokes its refresh token, and
+					it may not. Gemini didn't when we tested it in December 2026. The
+					connection then stays active, with its key and tokens stored here,
+					until its last refresh token expires after{" "}
+					{lifetimeLabel(REFRESH_TOKEN_EXPIRES_IN)} without use, or until{" "}
+					{lifetimeLabel(SESSION_EXPIRES_IN)} after you connected, whichever
+					comes first. Campaign drafts are deleted as described in Section 5.
 				</li>
 				<li>
 					<strong>Read-only access</strong>: an AI assistant can ask for
@@ -466,8 +496,15 @@ export function PrivacyPage() {
 			<ul>
 				<li>
 					Version {PRIVACY_VERSION.version}, effective{" "}
-					{PRIVACY_VERSION.effective}: says campaign photos may also load from
-					Better Giving's own image storage, hosted by Cloudflare, Inc.
+					{PRIVACY_VERSION.effective}: corrects what earlier versions said about
+					disconnecting. Disconnecting in an AI assistant may leave the
+					connection active and stored here, and Section 6 now says how to end
+					it. Adds the daily check of each connection key, and the logged reason
+					when a refresh is refused.
+				</li>
+				<li>
+					Version 1.6, effective 2026-12-25: says campaign photos may also load
+					from Better Giving's own image storage, hosted by Cloudflare, Inc.
 				</li>
 				<li>
 					Version 1.5, effective 2026-12-13: lists campaign drafts, the

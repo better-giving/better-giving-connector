@@ -65,11 +65,32 @@ export type ConnectOutcome =
 	| "code_invalid"
 	| "failed";
 
+/** Why a chat app's token refresh was refused: OAuth's error code, or the cause behind an `invalid_grant`. */
+const REFRESH_REFUSALS = [
+	"unknown_token",
+	"expired",
+	"replaced_token",
+	"revoked_token",
+	"connection_ended",
+	"invalid_client",
+	"invalid_request",
+	"invalid_scope",
+	"invalid_target",
+	"unauthorized_client",
+	"other",
+] as const;
+export type RefreshRefusal = (typeof REFRESH_REFUSALS)[number];
+
+/** `reason` when it is one of the names above, "other" for anything else. */
+export const refreshRefusal = (reason: unknown): RefreshRefusal =>
+	REFRESH_REFUSALS.find((name) => name === reason) ?? "other";
+
 export type LogEvent =
 	| { kind: "tool"; tool: LoggedTool; outcome: ToolOutcome; ms: number }
 	// a successful call whose body its output schema refused, answered as text alone
 	| { kind: "output_invalid"; tool: LoggedTool }
 	| { kind: "connect"; step: ConnectStep; outcome: ConnectOutcome }
+	| { kind: "refresh_refused"; reason: RefreshRefusal }
 	| { kind: "sweep"; connections: number; drafts: number; ms: number }
 	// `problems` is parseEnv's message: each bad variable and why, never a value
 	| { kind: "env_invalid"; problems: string }
@@ -94,6 +115,11 @@ export function log(event: LogEvent): void {
 		case "connect": {
 			const { kind, step, outcome } = event;
 			console.log(JSON.stringify({ kind, step, outcome }));
+			return;
+		}
+		case "refresh_refused": {
+			const { kind, reason } = event;
+			console.log(JSON.stringify({ kind, reason }));
 			return;
 		}
 		case "sweep": {

@@ -1,3 +1,4 @@
+import { EndConnection } from "./end-connection";
 import { Page } from "./page";
 
 export function SupportPage() {
@@ -33,14 +34,12 @@ export function SupportPage() {
 				it says better.giving didn't answer or can't connect right now, wait a
 				moment and press Connect again.
 			</p>
-
-			<h2>Disconnect</h2>
 			<p>
-				Disconnect Better Giving in your AI assistant's connector settings. That
-				deletes the connection stored here, including any unpublished campaign
-				drafts, and asks that account to revoke the key. If a tool tells you to
-				reconnect, the account refused the key or moved: connect again.
+				If a tool tells you to reconnect, the account refused the key or moved:
+				connect again.
 			</p>
+
+			<EndConnection />
 
 			<h2>Money</h2>
 			<p>
