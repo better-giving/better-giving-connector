@@ -30,8 +30,9 @@ import {
 import iconPng from "./assets/icon.png";
 import { type Caller, callerOf, claudeDomain } from "./host";
 import { LOCAL_TOOLS } from "./local";
-import { registerPrompts } from "./prompts";
+import { promptsFor, registerPrompts } from "./prompts";
 import { type RunToolContext, runTool, type ToolConnection } from "./run-tool";
+import { menuSkill } from "./skill";
 import { isAppOnly, loggedName, type ToolSpec } from "./spec";
 import { registerWidgetResources } from "./widget-resources";
 
@@ -189,11 +190,16 @@ function connectionServer(
 	const cards = caller.rendersApps !== false;
 	const served = servedSpecs(connection, cards);
 	const specs = readOnly ? served.filter(isRead) : served;
+	const prompts = promptsFor(
+		new Set(specs.map((spec) => spec.tool)),
+		connection.platform,
+	);
 	const server = new McpServer(
 		{ name: "Better Giving", version: "1.0.0", icons: [ICON] },
 		{
 			capabilities: { tools: {}, resources: {}, prompts: {} },
 			instructions: instructionsFor(connection, specs, readOnly, cards),
+			extensions: prompts.length > 0 ? [menuSkill(prompts)] : [],
 		},
 	);
 	for (const spec of specs) {
@@ -210,11 +216,7 @@ function connectionServer(
 				runTool(spec, connection, input, ctx, localeOf(request.mcpReq._meta)),
 		);
 	}
-	registerPrompts(
-		server,
-		new Set(specs.map((spec) => spec.tool)),
-		connection.platform,
-	);
+	registerPrompts(server, prompts);
 	if (specs.some(rendersCard))
 		registerWidgetResources(
 			server,

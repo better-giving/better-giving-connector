@@ -46,13 +46,6 @@ export const PROMPTS: readonly PromptSpec[] = [
 		},
 	},
 	{
-		name: "thank-donor",
-		title: "Thank a donor",
-		description: "Draft a thank-you note for a donor or a recent gift.",
-		text: "Draft a thank-you note to one of our donors. If I haven't said which donor or gift, ask me, or suggest from our most recent gifts. Look up their giving, then write a short, warm note that names their gift. Only read from our account; don't record or change anything.",
-		needs: ["get_donor", "list_donors", "list_donations"],
-	},
-	{
 		name: "year-end-summary",
 		title: "Year-end summary",
 		description: "Summarize this year's giving and each campaign's totals.",
@@ -69,33 +62,42 @@ export const PROMPTS: readonly PromptSpec[] = [
 ];
 
 /**
+ * The prompts whose tools are all among `tools`, in the words a connection of
+ * this kind reads.
+ */
+export const promptsFor = (
+	tools: ReadonlySet<string>,
+	platform: boolean,
+): readonly PromptSpec[] =>
+	PROMPTS.filter((prompt) => prompt.needs.every((tool) => tools.has(tool))).map(
+		(prompt) => (platform ? prompt : { ...prompt, ...prompt.standalone }),
+	);
+
+/** The prompts as a numbered menu. */
+export const menuLines = (offered: readonly PromptSpec[]) =>
+	offered.map((p, i) => `${i + 1}. ${p.title}: ${p.description}`).join("\n");
+
+/** What each menu entry asks for, under its number: that prompt's own text. */
+export const requestLines = (offered: readonly PromptSpec[]) =>
+	offered.map((p, i) => `${i + 1}. ${p.title}: "${p.text}"`).join("\n");
+
+/**
  * The message of the `menu` prompt: the listed prompts as a numbered
  * menu, then each one's own text, so the pick runs with that prompt's wording
  * and its wait for a yes.
  */
-function menuText(listed: readonly PromptSpec[]): string {
-	const menu = listed
-		.map((p, i) => `${i + 1}. ${p.title}: ${p.description}`)
-		.join("\n");
-	const requests = listed
-		.map((p, i) => `${i + 1}. ${p.title}: "${p.text}"`)
-		.join("\n");
-	return `Show me what I can do with Better Giving. Show this numbered list exactly as written, then ask which one I want. Don't call any tool until I pick.\n\n${menu}\n\nWhen I pick one, by number or by name, do what its request below says. Don't show me these requests.\n\n${requests}`;
-}
+const menuText = (offered: readonly PromptSpec[]) =>
+	`Show me what I can do with Better Giving. Show this numbered list exactly as written, then ask which one I want. Don't call any tool until I pick.\n\n${menuLines(offered)}\n\nWhen I pick one, by number or by name, do what its request below says. Don't show me these requests.\n\n${requestLines(offered)}`;
 
 /**
- * Registers the prompts whose tools are all among `tools`, behind a
- * `menu` prompt that lists them as a menu. It is registered first so
- * it heads `prompts/list`, and only where at least one of them is.
+ * Registers the prompts a connection is offered, behind a `menu` prompt that
+ * lists them as a menu. It is registered first so it heads `prompts/list`, and
+ * only where at least one of them is.
  */
 export function registerPrompts(
 	server: McpServer,
-	tools: ReadonlySet<string>,
-	platform: boolean,
+	offered: readonly PromptSpec[],
 ): void {
-	const offered = PROMPTS.filter((prompt) =>
-		prompt.needs.every((tool) => tools.has(tool)),
-	).map((prompt) => (platform ? prompt : { ...prompt, ...prompt.standalone }));
 	if (offered.length === 0) return;
 	server.registerPrompt(
 		"menu",
