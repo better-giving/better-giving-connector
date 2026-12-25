@@ -966,6 +966,7 @@ test("every action the fake deployment lists answers through call", async () => 
 			id,
 			goal: usd("500.00"),
 			end_date: "2026-12-31",
+			time_zone: "America/New_York",
 		},
 		"campaigns.publish": { id, gifts_go_to: null },
 		"campaigns.end": { id },
