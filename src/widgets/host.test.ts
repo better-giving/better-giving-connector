@@ -122,6 +122,29 @@ describe("host context", () => {
 	});
 });
 
+describe("the host's safe area", () => {
+	const inset = (side: string) =>
+		document.documentElement.style.getPropertyValue(`--safe-${side}`);
+
+	it("keeps the document clear of the edges the host covers, and follows a change", async () => {
+		const { bridge, host } = await start({
+			context: { safeAreaInsets: { top: 0, right: 16, bottom: 34, left: 16 } },
+		});
+		expect([inset("right"), inset("bottom"), inset("left")]).toEqual([
+			"16px",
+			"34px",
+			"16px",
+		]);
+		const seen = vi.fn();
+		host.subscribe(seen);
+		await bridge.sendHostContextChange({
+			safeAreaInsets: { top: 0, right: 0, bottom: 0, left: 0 },
+		});
+		await vi.waitFor(() => expect(seen).toHaveBeenCalled());
+		expect(inset("bottom")).toBe("0px");
+	});
+});
+
 describe("theme and the browser", () => {
 	it("follows the browser's colour scheme at start, light or dark", async () => {
 		stubBrowser(false);

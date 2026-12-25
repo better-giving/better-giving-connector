@@ -26,6 +26,9 @@ body {
 }
 
 body {
+	/* set by host.ts from the host's safe area */
+	padding: var(--safe-top, 0) var(--safe-right, 0) var(--safe-bottom, 0)
+		var(--safe-left, 0);
 	font-size: var(--text-sm);
 }
 
