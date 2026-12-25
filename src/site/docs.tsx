@@ -259,7 +259,8 @@ export function DocsPage() {
 			<h3>In Gemini</h3>
 			<p>
 				Google limits custom apps to people 18 or over in the US, in English,
-				with a personal Google Account and History turned on. See{" "}
+				with a personal Google Account and History turned on. Source for these
+				limits:{" "}
 				<a href="https://support.google.com/gemini/answer/17209137">
 					Google's help page
 				</a>
@@ -267,15 +268,27 @@ export function DocsPage() {
 			</p>
 			<ol>
 				<li>
-					On a computer, open gemini.google.com, then Settings, then Connected
-					Apps. If it isn't there, open Personal Intelligence first.
+					On a computer, open{" "}
+					<a href="https://gemini.google.com/customize/connectors?mcp_url=https%3A%2F%2Fapp.connect.better.giving%2Fmcp">
+						Gemini with the server URL filled in
+					</a>
+					. Or open gemini.google.com, choose Customize, then Connectors, press
+					+ Custom, and paste the server URL above into MCP Server URL.
 				</li>
-				<li>Under Custom apps, enter the server URL above and press Next.</li>
-				<li>When better.giving opens, sign in and press Allow.</li>
-				<li>Go back to Gemini and finish any step it still shows.</li>
+				<li>Press Next.</li>
 				<li>
-					To use it, enter @ in a chat and choose the app. This also works in
-					Gemini's mobile app.
+					Tick "I understand and accept the security and privacy risks of
+					connecting this custom app." and press Connect.
+				</li>
+				<li>On the next screen, scroll down and press Agree and continue.</li>
+				<li>
+					better.giving opens. If it shows the sign-up page, press Login. Sign
+					in, choose your nonprofit and press Allow.
+				</li>
+				<li>Back in Gemini, under "Save your custom app", press Connect.</li>
+				<li>
+					To use it, type @Better in a chat and choose Better Giving. Google
+					says this also works in Gemini's mobile app.
 				</li>
 			</ol>
 
