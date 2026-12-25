@@ -10,6 +10,7 @@ import {
 } from "../widgets/model";
 import { isLive, pendingDraft, readCampaign } from "./campaign-drafts";
 import { findCampaignForm, versionOf } from "./campaign-presets";
+import { publishModel } from "./publish-switch";
 import { type Body, isBody, readPages, readPagesCapped } from "./read-pages";
 import { readHistory } from "./recommend-tool";
 import { recommend } from "./recommendations";
@@ -137,9 +138,12 @@ export async function resultsData(
 	id: string,
 ): Promise<CampaignResultsData> {
 	const campaign = await readCampaign(c, id);
+	const [model, results] = await Promise.all([
+		c.connection.platform ? null : publishModel(c, campaign),
+		call(c, "results.summary", { campaign_id: id }),
+	]);
 	const settings = bodyOf(campaign.settings);
 	const goal = money(settings.goal);
-	const results = await call(c, "results.summary", { campaign_id: id });
 	const currency =
 		money(results.total)?.currency ?? goal?.currency ?? DEFAULT_CURRENCY;
 	const raised = money(results.total) ?? zero(currency);
@@ -230,6 +234,7 @@ export async function resultsData(
 		giftsGoTo: str(campaign.gifts_go_to),
 		// a draft left behind by a campaign that has since ended never goes live
 		pendingDraft: isLive(campaign) && (await pendingDraft(c, id)) !== null,
+		...(model === "switch" && { publishSwitch: true }),
 	};
 }
 
@@ -311,6 +316,9 @@ export async function editorData(
 		pendingDraft: draft !== null,
 		draftRevision: draft?.revision ?? null,
 		draftsLiveEdits: c.connection.platform,
+		...(!c.connection.platform &&
+			isLive(campaign) &&
+			campaign.has_unpublished_changes === true && { holdsLiveEdits: true }),
 		formAmounts: amounts,
 		imageOrigins: imageOrigins(c),
 		images,

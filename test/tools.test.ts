@@ -224,7 +224,9 @@ describe.each(MCP_VERSIONS)("over MCP %s", (v) => {
 		const waiting = instructions.match(
 			/Before (.+), say what will change/,
 		)?.[1];
-		expect(waiting).toBe("publish_campaign or end_campaign");
+		expect(waiting).toBe(
+			"publish_campaign, end_campaign or update_donation_page_content",
+		);
 	});
 
 	// The card tools in the order the instructions list them, and the data
@@ -348,13 +350,13 @@ describe.each(MCP_VERSIONS)("over MCP %s", (v) => {
 			case: "every action served",
 			served: ALL_ACTIONS,
 			opts: {},
-			buttons: "Publish, Publish changes or End campaign",
+			buttons: "Publish, Unpublish or End campaign",
 		},
 		{
 			case: "only publishing waits",
 			served: withoutActions("campaigns.end", "donation_page.reset"),
 			opts: {},
-			buttons: "Publish or Publish changes",
+			buttons: "Publish or Unpublish",
 		},
 		{
 			case: "only resetting waits",
@@ -389,7 +391,10 @@ describe.each(MCP_VERSIONS)("over MCP %s", (v) => {
 		// one-name branch: the bare name, never "or".
 		deployment.setActions(
 			ALL_ACTIONS.filter(
-				(a) => a !== "campaigns.end" && a !== "donation_page.reset",
+				(a) =>
+					a !== "campaigns.end" &&
+					a !== "donation_page.reset" &&
+					a !== "donation_page.update_content",
 			),
 		);
 		const token = (await connectFlow(call, deployment, BASE).connect())
@@ -563,6 +568,7 @@ describe.each(MCP_VERSIONS)("over MCP %s", (v) => {
 		expect(asking).toEqual([
 			"publish_campaign",
 			"end_campaign",
+			"update_donation_page_content",
 			"reset_donation_page",
 		]);
 	});
@@ -1725,7 +1731,7 @@ describe.each(MCP_VERSIONS)("over MCP %s", (v) => {
 		)?.[1];
 
 		expect(waiting).toBe(
-			"publish_campaign, end_campaign or reset_donation_page",
+			"publish_campaign, end_campaign, update_donation_page_content or reset_donation_page",
 		);
 	});
 
@@ -1745,7 +1751,6 @@ describe.each(MCP_VERSIONS)("over MCP %s", (v) => {
 			"get_campaign",
 			{ id: "cmp_1", end_date: "2026-12-31" },
 		],
-		["publish_campaign", "get_campaign", { id: "cmp_1" }],
 		["end_campaign", "get_campaign", { id: "cmp_1" }],
 		["update_donation_page_blocks", "get_donation_page", { blocks: [] }],
 		[
@@ -1990,8 +1995,8 @@ describe.each(MCP_VERSIONS)("over MCP %s", (v) => {
 		expect(deployment.calls.at(-1)).toMatchObject({
 			method: "POST",
 			path: `/connector/v1/campaigns/${campaignId}/publish`,
-			body: {},
 		});
+		expect(deployment.calls.at(-1)?.body).toEqual({});
 	});
 
 	test("record_donation sends the note as note and list_donations returns it", async () => {

@@ -308,6 +308,11 @@ test("a read-only token's write call is refused without reaching the deployment"
 
 test("a full token's same write call reaches the deployment", async () => {
 	await reconnect(null);
+	deployment.intercept((req) =>
+		new URL(req.url).pathname === "/connector/v1/campaigns/camp_1"
+			? Response.json({ id: "camp_1", has_unpublished_changes: false })
+			: undefined,
+	);
 	const before = deployment.calls.length;
 
 	// the call runs as its answer is read
@@ -320,6 +325,8 @@ test("a full token's same write call reaches the deployment", async () => {
 
 	expect(deployment.calls.slice(before).map((c) => c.path)).toEqual([
 		"/connector/v1/hello",
+		"/connector/v1/campaigns/camp_1",
+		"/connector/v1/content/catalog",
 		"/connector/v1/campaigns/camp_1/publish",
 	]);
 });
@@ -725,7 +732,7 @@ test("a client that declares no MCP Apps support is told to write text, never to
 });
 
 const WAIT_FOR_YES =
-	"Before publish_campaign, end_campaign or reset_donation_page, say what will change and wait for the operator's explicit yes in this chat.";
+	"Before publish_campaign, end_campaign, update_donation_page_content or reset_donation_page, say what will change and wait for the operator's explicit yes in this chat.";
 
 test("a client declaring MCP Apps is told to wait for the operator's yes before every tool that changes what donors see", async () => {
 	await reconnect(null);
@@ -815,9 +822,9 @@ const PROMPT_TEXTS = [
 	},
 	{
 		name: "publish-draft",
-		title: "Publish my draft",
-		description: "Send a campaign's draft changes live.",
-		text: "Publish my campaign draft. Say what will change and wait for my explicit yes in this chat before calling publish_campaign.",
+		title: "Publish my campaign",
+		description: "Put a campaign live, after you say yes.",
+		text: "Publish my campaign. If I haven't said which one, ask me. Say what donors will see and wait for my explicit yes in this chat before calling publish_campaign.",
 	},
 	{
 		name: "thank-donor",
@@ -854,7 +861,7 @@ const BETTER_GIVING_TEXT_FULL = `${MENU_HEAD}
 
 1. Start a campaign: Set up a new campaign from recommended settings.
 2. How is my campaign doing: Show a campaign's status, progress and results.
-3. Publish my draft: Send a campaign's draft changes live.
+3. Publish my campaign: Put a campaign live, after you say yes.
 4. Thank a donor: Draft a thank-you note for a donor or a recent gift.
 5. Year-end summary: Summarize this year's giving and each campaign's totals.
 6. End my campaign: End a campaign, after you say yes.
@@ -863,7 +870,7 @@ ${MENU_PICK}
 
 1. Start a campaign: "Start a new campaign for our nonprofit, with its goal, suggested amounts, run length and theme recommended from our past campaigns."
 2. How is my campaign doing: "How is my campaign doing? Show me its status, its progress toward the goal and its results."
-3. Publish my draft: "Publish my campaign draft. Say what will change and wait for my explicit yes in this chat before calling publish_campaign."
+3. Publish my campaign: "Publish my campaign. If I haven't said which one, ask me. Say what donors will see and wait for my explicit yes in this chat before calling publish_campaign."
 4. Thank a donor: "Draft a thank-you note to one of our donors. If I haven't said which donor or gift, ask me, or suggest from our most recent gifts. Look up their giving, then write a short, warm note that names their gift. Only read from our account; don't record or change anything."
 5. Year-end summary: "Write our year-end summary for this calendar year: the total raised, the number of gifts and donors, and how each campaign did. Say if anything looks incomplete."
 6. End my campaign: "End my campaign. If I haven't said which one, ask me. Tell me what ending it does, that it stops taking gifts for good, and wait for my explicit yes in this chat before calling end_campaign."`;
@@ -883,13 +890,13 @@ ${MENU_PICK}
 const BETTER_GIVING_TEXT_NO_LOOKUPS = `${MENU_HEAD}
 
 1. How is my campaign doing: Show a campaign's status, progress and results.
-2. Publish my draft: Send a campaign's draft changes live.
+2. Publish my campaign: Put a campaign live, after you say yes.
 3. Year-end summary: Summarize this year's giving and each campaign's totals.
 
 ${MENU_PICK}
 
 1. How is my campaign doing: "How is my campaign doing? Show me its status, its progress toward the goal and its results."
-2. Publish my draft: "Publish my campaign draft. Say what will change and wait for my explicit yes in this chat before calling publish_campaign."
+2. Publish my campaign: "Publish my campaign. If I haven't said which one, ask me. Say what donors will see and wait for my explicit yes in this chat before calling publish_campaign."
 3. Year-end summary: "Write our year-end summary for this calendar year: the total raised, the number of gifts and donors, and how each campaign did. Say if anything looks incomplete."`;
 
 const promptText = async (name: string) =>

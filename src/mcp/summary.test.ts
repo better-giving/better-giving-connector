@@ -79,6 +79,12 @@ const CASES: [keyof typeof OUTPUTS, unknown, SummaryContext, string][] = [
 	["update_campaign_content", campaign, cx(), "Page saved: Winter coats"],
 	["update_campaign_settings", draft, cx(), "Settings saved: Winter coats"],
 	["publish_campaign", campaign, cx(), "Winter coats is live"],
+	[
+		"publish_campaign",
+		{ ...campaign, status: "draft" },
+		cx(),
+		"Winter coats is unpublished: donors can't see it",
+	],
 	["end_campaign", campaign, cx(), "Winter coats has ended"],
 	[
 		"get_donation_page",
@@ -88,11 +94,12 @@ const CASES: [keyof typeof OUTPUTS, unknown, SummaryContext, string][] = [
 	],
 	["get_donation_page", page, cx(), "Donation page"],
 	["update_donation_page_blocks", page, cx(), "Donation page saved"],
+	["update_donation_page_content", page, cx(), "Donation page heading saved"],
 	[
 		"update_donation_page_content",
-		page,
+		{ ...page, has_unpublished_changes: true },
 		cx(),
-		"Donation page heading saved to its draft",
+		"Donation page heading saved: donors see it once the page is published",
 	],
 	["reset_donation_page", page, cx(), "Donation page reset to its default"],
 	[

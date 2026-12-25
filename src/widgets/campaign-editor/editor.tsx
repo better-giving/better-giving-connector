@@ -169,6 +169,15 @@ export function CampaignEditor(props: { data: CampaignEditorData }) {
 	const ended = campaign.status === "ended";
 	// Standalone writes a live campaign's save through, so there is no draft to publish
 	const savesAsDraft = live && data.draftsLiveEdits;
+	const savedMessage = (saved: CampaignEditorData) => {
+		if (savesAsDraft) return "Saved as a draft.";
+		// a Standalone campaign can be unpublished elsewhere while it is open here
+		if (data.draftsLiveEdits || saved.campaign.status !== "published")
+			return "Saved.";
+		return saved.holdsLiveEdits
+			? "Saved. Donors see it once the campaign is published again."
+			: "Saved. Donors see it now.";
+	};
 
 	const edit = (next: Page) => {
 		setPage(next);
@@ -196,14 +205,7 @@ export function CampaignEditor(props: { data: CampaignEditorData }) {
 			setError(res.error);
 			return false;
 		}
-		apply(
-			res.data,
-			savesAsDraft
-				? "Saved as a draft."
-				: live
-					? "Saved. Donors see it now."
-					: "Saved.",
-		);
+		apply(res.data, savedMessage(res.data));
 		return true;
 	};
 

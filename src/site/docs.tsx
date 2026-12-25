@@ -26,7 +26,7 @@ const TOOL_DOCS: Record<ToolName, ToolDoc> = {
 	update_campaign_blocks: {
 		class: "Sensitive write",
 		effects:
-			"Replaces the content of a campaign's page. On a live campaign, donors see the change right away.",
+			"Replaces the content of a campaign's page. On a live campaign, donors see the change right away or, on some accounts, once it is published.",
 		errors: [
 			CHANGED_SINCE_READ,
 			ENDED,
@@ -37,22 +37,23 @@ const TOOL_DOCS: Record<ToolName, ToolDoc> = {
 	update_campaign_content: {
 		class: "Sensitive write",
 		effects:
-			"Changes the parts of a campaign's page you send. On a live campaign, donors see the change right away.",
+			"Changes the parts of a campaign's page you send. On a live campaign, donors see the change right away or, on some accounts, once it is published.",
 	},
 	update_campaign_settings: {
 		class: "Sensitive write",
 		effects:
-			"Changes a campaign's goal, end date, time zone, or share message. On a live campaign, donors see the change right away.",
+			"Changes a campaign's goal, end date, time zone, or share message. On a live campaign, donors see the change right away or, on some accounts, once it is published.",
 		errors: [CHANGED_SINCE_READ, ENDED],
 	},
 	publish_campaign: {
 		class: "Sensitive write",
 		effects:
-			"Puts a draft campaign live at its public link. The first time, it sets where the gifts go: a program, or the general fund.",
+			"Puts a campaign live at its public link. On some accounts it can also take a live campaign down, so donors can't see it until you publish it again. On others, the first publish sets where the gifts go: a program, or the general fund.",
 		errors: [
 			CHANGED_SINCE_READ,
 			ENDED,
 			"Where a live campaign's gifts go can't be changed here. Change it in the Better Giving dashboard.",
+			"Nothing changes if you ask to unpublish on an account that can't do it from here yet.",
 		],
 	},
 	end_campaign: {
@@ -68,9 +69,9 @@ const TOOL_DOCS: Record<ToolName, ToolDoc> = {
 		],
 	},
 	update_donation_page_content: {
-		class: "Write",
+		class: "Sensitive write",
 		effects:
-			"Changes the donation page's heading in its draft. Donors see it once you publish the page in the Better Giving dashboard.",
+			"Changes the donation page's heading. Donors see it right away or, on some accounts, once you publish the page in the Better Giving dashboard.",
 	},
 	reset_donation_page: {
 		class: "Sensitive write",
@@ -152,7 +153,7 @@ const LOCAL_DOCS: Record<LocalToolName, ToolDoc> = {
 	},
 	app_publish_campaign: {
 		class: "Sensitive write",
-		effects: `Publishes a draft campaign, or sends a live campaign's saved edits live. ${CARD_BUTTON}`,
+		effects: `Publishes a campaign. When the campaign is already live, it takes the campaign down after the card's confirmation, or sends its saved edits live, depending on the account. ${CARD_BUTTON}`,
 	},
 	app_end_campaign: {
 		class: "Sensitive write",
@@ -163,8 +164,8 @@ const LOCAL_DOCS: Record<LocalToolName, ToolDoc> = {
 		effects: `None. ${CARD_BUTTON}`,
 	},
 	app_save_campaign_edit: {
-		class: "Write",
-		effects: `Saves an editor change. On a live campaign it stays a draft until published. ${CARD_BUTTON}`,
+		class: "Sensitive write",
+		effects: `Saves an editor change. On a live campaign, donors see it right away or, on some accounts, once it is published. ${CARD_BUTTON}`,
 	},
 	app_discard_campaign_draft: {
 		class: "Sensitive write",
@@ -300,9 +301,10 @@ export function DocsPage() {
 					Publish or end a campaign. These change what donors see. Your AI
 					assistant asks before it publishes or ends a campaign on its own: it
 					says what will change and waits for your explicit yes. Pressing
-					Publish, or confirming End campaign, on a card is your yes. The first
-					time a campaign is published, it asks where the gifts go: a program,
-					or the general fund. An ended campaign stays ended.
+					Publish, or confirming End campaign, on a card is your yes. Where your
+					account asks for it, the first time a campaign is published you also
+					say where the gifts go: a program, or the general fund. An ended
+					campaign stays ended.
 				</li>
 				<li>
 					Create and edit donation forms, including the donation page's form and
@@ -326,6 +328,11 @@ export function DocsPage() {
 
 			<h3>Coming to more accounts</h3>
 			<ul>
+				<li>
+					Unpublish a campaign, so donors can't see it until you publish it
+					again. Your AI assistant waits for your explicit yes. Confirming
+					Unpublish on a card is your yes.
+				</li>
 				<li>
 					Edit a campaign page's photos beside the cover, gift tiers, and
 					questions, and the donation page's heading, or put the donation page
@@ -379,9 +386,10 @@ export function DocsPage() {
 					it, or it waits for your yes.
 				</li>
 				<li>
-					Sensitive write: changes what donors see. Before it publishes, ends,
-					or resets anything, your AI assistant waits for your explicit yes.
-					Pressing Publish, or confirming End campaign, on a card is your yes.
+					Sensitive write: changes what donors see. Before it publishes,
+					unpublishes, ends, or resets anything, your AI assistant waits for
+					your explicit yes. Pressing Publish, or confirming Unpublish or End
+					campaign, on a card is your yes.
 				</li>
 			</ul>
 			<dl class="ds-facts">
@@ -417,7 +425,7 @@ export function DocsPage() {
 				with a live preview of the donor page, and a photo card. The cards are
 				served from <code>https://app.connect.better.giving</code> and load
 				images only from there and from photo storage run by Vercel. They reach
-				your account only through the tools above, and publishing or ending a
+				your account only through the tools above, and unpublishing or ending a
 				campaign from a card asks you to confirm first.
 			</p>
 			<p>

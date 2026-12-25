@@ -7,6 +7,7 @@ import { CampaignResultsData } from "../model";
 import {
 	applyStyles,
 	cardRules,
+	flush,
 	mount,
 	nestedCards,
 	separatorRules,
@@ -194,6 +195,265 @@ describe("campaign results card footer", () => {
 		expect(buttons).not.toContain("Share link");
 		// the card still renders: the ended note is in its body
 		expect(endedNote(root)).toContain("no longer takes gifts");
+	});
+});
+
+describe("a draft on a site without the publish switch", () => {
+	const draft = {
+		...RESULTS_LIVE,
+		campaign: { ...RESULTS_LIVE.campaign, status: "draft" as const, url: null },
+		programs: [{ id: "p-coats", name: "Coat fund" }],
+	};
+
+	it("sends the program picked in the card when it publishes", async () => {
+		const { bridge, root } = await show(draft);
+		const asked: unknown[] = [];
+		bridge.oncalltool = async ({ name, arguments: args }) => {
+			asked.push([name, args]);
+			return { content: [], structuredContent: RESULTS_LIVE };
+		};
+		const select = root.querySelector("select");
+		if (!select) throw new Error("no gifts select");
+
+		select.value = "p-coats";
+		select.dispatchEvent(new Event("input", { bubbles: true }));
+		// Publish reads the pick from the render after the change
+		await flush();
+		button(root, "Publish").click();
+
+		await vi.waitFor(() =>
+			expect(asked).toEqual([
+				["app_publish_campaign", { id: "c-winter", giftsGoTo: "p-coats" }],
+			]),
+		);
+	});
+
+	it("draws no gift figures or export, even with gifts", async () => {
+		const { root } = await show(draft);
+
+		expect(root.querySelector(".facts")).toBeNull();
+		expect(root.textContent).not.toContain("CSV");
+	});
+});
+
+describe("a campaign on a site with the publish switch", () => {
+	const live = { ...RESULTS_LIVE, publishSwitch: true };
+	const draft = {
+		...live,
+		campaign: { ...live.campaign, status: "draft" as const, url: null },
+		programs: [{ id: "p-coats", name: "Coat fund" }],
+		giftsGoTo: "p-coats",
+	};
+	type Bridge = Awaited<ReturnType<typeof show>>["bridge"];
+	/** Answers the card's calls with `data`, and keeps what it asked for. */
+	const answering = (bridge: Bridge, data: CampaignResultsData) => {
+		const asked: unknown[] = [];
+		bridge.oncalltool = async ({ name, arguments: args }) => {
+			asked.push([name, args]);
+			return { content: [], structuredContent: data };
+		};
+		return asked;
+	};
+	const announced = (root: HTMLElement) =>
+		root.querySelector('.ds-sr-only[role="status"]')?.textContent;
+	const REFUSED = "Nothing was changed: the site refused it.";
+	/** Holds the card's next call until the returned `refuse` answers it with an error. */
+	const refusing = (bridge: Bridge) => {
+		let refuse = () => {};
+		const held = new Promise<void>((resolve) => {
+			refuse = resolve;
+		});
+		bridge.oncalltool = async () => {
+			await held;
+			return { isError: true, content: [{ type: "text", text: REFUSED }] };
+		};
+		return refuse;
+	};
+	const alertLine = (root: HTMLElement) =>
+		root.querySelector('.error-line[role="alert"]')?.textContent;
+	/** Opens the Unpublish confirm, presses its action from the keyboard's focus, and waits for the call to be in flight. */
+	const pressUnpublish = async (root: HTMLElement) => {
+		button(root, "Unpublish").click();
+		await vi.waitFor(() =>
+			expect(document.activeElement).toBe(button(root, "Keep it live")),
+		);
+		const pressed = root.querySelector<HTMLButtonElement>(
+			".confirm .row button:last-child",
+		);
+		if (!pressed) throw new Error("no confirm action");
+		pressed.focus();
+		pressed.click();
+		await vi.waitFor(() =>
+			expect(pressed.getAttribute("aria-busy")).toBe("true"),
+		);
+		return pressed;
+	};
+
+	it("publishes a draft without asking where the gifts go", async () => {
+		const { bridge, root } = await show(draft);
+		const asked = answering(bridge, live);
+
+		expect(root.querySelector("select")).toBeNull();
+		button(root, "Publish").click();
+
+		await vi.waitFor(() => expect(announced(root)).toBe("Published."));
+		expect(asked).toEqual([
+			["app_publish_campaign", { id: "c-winter", giftsGoTo: null }],
+		]);
+	});
+
+	it("unpublishes only once the operator confirms it in the card", async () => {
+		const { bridge, root } = await show(live);
+		const asked = answering(bridge, draft);
+
+		button(root, "Unpublish").click();
+		await vi.waitFor(() =>
+			expect(root.querySelector(".confirm")?.textContent).toContain(
+				"Donors can't see its page until you publish it again.",
+			),
+		);
+		expect(asked).toEqual([]);
+		root
+			.querySelector<HTMLButtonElement>(".confirm .row button:last-child")
+			?.click();
+
+		await vi.waitFor(() => expect(announced(root)).toBe("Unpublished."));
+		expect(asked).toEqual([
+			[
+				"app_publish_campaign",
+				{ id: "c-winter", giftsGoTo: null, published: false },
+			],
+		]);
+		expect(root.querySelector(".confirm")).toBeNull();
+		expect(root.textContent).toContain("Not published · donors can't see it");
+		await vi.waitFor(() =>
+			expect(document.activeElement).toBe(root.querySelector("h2.title")),
+		);
+	});
+
+	it("leaves no confirm open when an unpublished campaign is published again", async () => {
+		const { bridge, root } = await show(live);
+		answering(bridge, draft);
+		button(root, "Unpublish").click();
+		await vi.waitFor(() =>
+			expect(root.querySelector(".confirm")).not.toBeNull(),
+		);
+		root
+			.querySelector<HTMLButtonElement>(".confirm .row button:last-child")
+			?.click();
+		await vi.waitFor(() => expect(announced(root)).toBe("Unpublished."));
+
+		answering(bridge, live);
+		button(root, "Publish").click();
+
+		await vi.waitFor(() => expect(announced(root)).toBe("Published."));
+		expect(root.querySelector(".confirm")).toBeNull();
+	});
+
+	it("keeps an unpublished campaign's gift figures in view", async () => {
+		const { root } = await show(draft);
+
+		expect(root.querySelector(".facts")).not.toBeNull();
+	});
+
+	it("draws no gift figures for a draft that has had no gifts", async () => {
+		const { root } = await show({ ...draft, giftCount: 0, donors: 0 });
+
+		expect(root.querySelector(".facts")).toBeNull();
+	});
+
+	it("keeps the confirm open, with the reason and the focus, when unpublishing fails", async () => {
+		const { bridge, root } = await show(live);
+		const refuse = refusing(bridge);
+		const pressed = await pressUnpublish(root);
+
+		// browsers blur a natively disabled button; happy-dom may not, so check the attribute
+		expect(pressed.disabled).toBe(false);
+		expect(button(root, "Keep it live").disabled).toBe(false);
+		refuse();
+
+		await vi.waitFor(() => expect(alertLine(root)).toBe(REFUSED));
+		expect(root.querySelector(".confirm-title")?.textContent).toMatch(
+			/^Unpublish /,
+		);
+		expect(announced(root)).toBe("");
+		expect(pressed.getAttribute("aria-disabled")).toBeNull();
+		expect(document.activeElement).toBe(pressed);
+	});
+
+	it("leaves the confirm open on Escape while the unpublish is in flight", async () => {
+		const { bridge, root } = await show(live);
+		const refuse = refusing(bridge);
+		const pressed = await pressUnpublish(root);
+		const pressEscape = () =>
+			pressed.dispatchEvent(
+				new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
+			);
+
+		pressEscape();
+		refuse();
+		await vi.waitFor(() => expect(alertLine(root)).toBe(REFUSED));
+		expect(root.querySelector(".confirm")).not.toBeNull();
+
+		pressEscape();
+		await vi.waitFor(() => expect(root.querySelector(".confirm")).toBeNull());
+	});
+
+	it("clears a failed unpublish's reason when the End confirm opens", async () => {
+		const { bridge, root } = await show(live);
+		const refuse = refusing(bridge);
+		await pressUnpublish(root);
+		refuse();
+		await vi.waitFor(() => expect(alertLine(root)).toBe(REFUSED));
+
+		button(root, "End campaign").click();
+
+		await vi.waitFor(() =>
+			expect(root.querySelector(".confirm-title")?.textContent).toMatch(
+				/^End /,
+			),
+		);
+		expect(alertLine(root)).toBe("");
+	});
+
+	it("puts focus back on Unpublish when the confirm closes, and sends nothing", async () => {
+		const { bridge, root } = await show(live);
+		const asked = answering(bridge, draft);
+
+		button(root, "Unpublish").click();
+		await vi.waitFor(() =>
+			expect(document.activeElement).toBe(button(root, "Keep it live")),
+		);
+		button(root, "Keep it live").click();
+
+		await vi.waitFor(() =>
+			expect(document.activeElement).toBe(button(root, "Unpublish")),
+		);
+		expect(asked).toEqual([]);
+	});
+
+	it("shows one confirm at a time", async () => {
+		const { root } = await show(live);
+
+		button(root, "Unpublish").click();
+		await vi.waitFor(() =>
+			expect(root.querySelectorAll(".confirm")).toHaveLength(1),
+		);
+		button(root, "End campaign").click();
+
+		await vi.waitFor(() =>
+			expect(root.querySelector(".confirm-title")?.textContent).toMatch(
+				/^End /,
+			),
+		);
+		expect(root.querySelectorAll(".confirm")).toHaveLength(1);
+		expect(document.activeElement).toBe(button(root, "Keep it live"));
+	});
+
+	it("offers no Unpublish anywhere else", async () => {
+		const { root } = await show(RESULTS_LIVE);
+
+		expect(() => button(root, "Unpublish")).toThrow("no button Unpublish");
 	});
 });
 

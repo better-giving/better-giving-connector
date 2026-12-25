@@ -706,8 +706,8 @@
 				"additionalProperties": {}
 			},
 			"_meta": {
-				"openai/toolInvocation/invoking": "Publishing the campaign\u2026",
-				"openai/toolInvocation/invoked": "Campaign published"
+				"openai/toolInvocation/invoking": "Updating the campaign\u2026",
+				"openai/toolInvocation/invoked": "Campaign updated"
 			}
 		},
 		"end_campaign": {
@@ -2053,13 +2053,19 @@
 					"visibility": ["model", "app"]
 				},
 				"openai/outputTemplate": "ui://better-giving/campaigns.html",
-				"openai/ui": { "entrypoints": [{ "type": "global" }] }
+				"openai/ui": {
+					"entrypoints": [
+						{
+							"type": "global"
+						}
+					]
+				}
 			}
 		},
 		{
 			"name": "show_campaign_results",
 			"title": "Show a campaign's results",
-			"description": "Shows the operator one campaign's results card: raised against its goal, donors, average and median gift, and the last seven days against the seven before; a draft shows what is left before it can be published. The card has the Publish and End buttons; End asks the operator to confirm in the card, Publish doesn't.",
+			"description": "Shows the operator one campaign's results card: raised against its goal, donors, average and median gift, and the last seven days against the seven before; an unpublished campaign shows what is left before it can be published. The card has the Publish and End buttons, and Unpublish on a site that can; End and Unpublish ask the operator to confirm in the card, Publish doesn't.",
 			"inputSchema": {
 				"type": "object",
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2295,6 +2301,9 @@
 					},
 					"pendingDraft": {
 						"type": "boolean"
+					},
+					"publishSwitch": {
+						"type": "boolean"
 					}
 				},
 				"required": [
@@ -2332,7 +2341,7 @@
 		{
 			"name": "open_campaign_editor",
 			"title": "Open a campaign's editor",
-			"description": "Opens the fullscreen editor for a campaign's page, with a live preview of the donation page. Its saves go to the site at once: donors see a live campaign's edits as soon as they're saved.",
+			"description": "Opens the fullscreen editor for a campaign's page, with a live preview of the donation page. Its saves go to the site at once: donors can see a live campaign's edits as soon as they're saved.",
 			"inputSchema": {
 				"type": "object",
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2508,6 +2517,9 @@
 						]
 					},
 					"draftsLiveEdits": {
+						"type": "boolean"
+					},
+					"holdsLiveEdits": {
 						"type": "boolean"
 					},
 					"formAmounts": {
@@ -2753,7 +2765,7 @@
 		{
 			"name": "set_campaign_photo",
 			"title": "Set a campaign's cover photo",
-			"description": "Sets a campaign's cover photo from a photo the operator dropped into the chat (JPEG, PNG or WebP, at most 4 MB). If it can't be set here, the answer carries a one-time link for the operator to upload it themselves. An ended campaign takes no new photo.",
+			"description": "Sets a campaign's cover photo from a photo the operator dropped into the chat (JPEG, PNG or WebP, at most 4 MB). Donors can see a live campaign's new cover as soon as it is set, so for a live one get the operator's yes in the chat first. If it can't be set here, the answer carries a one-time link for the operator to upload it themselves. An ended campaign takes no new photo.",
 			"inputSchema": {
 				"type": "object",
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2970,7 +2982,7 @@
 		{
 			"name": "app_publish_campaign",
 			"title": "Publish a campaign from its card",
-			"description": "The results card's Publish button: puts a draft campaign live, or sends a live campaign's saved draft edits. Only the card calls this tool, when the operator presses its button; never call it from the chat.",
+			"description": "The results card's Publish and Unpublish buttons, and the editor's Publish: puts a campaign live, or takes it down on a site that can. Only the card calls this tool, when the operator presses its button; never call it from the chat.",
 			"inputSchema": {
 				"type": "object",
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -2980,6 +2992,9 @@
 					},
 					"giftsGoTo": {
 						"type": ["string", "null"]
+					},
+					"published": {
+						"type": "boolean"
 					}
 				},
 				"required": ["id", "giftsGoTo"],
@@ -3208,6 +3223,9 @@
 					},
 					"pendingDraft": {
 						"type": "boolean"
+					},
+					"publishSwitch": {
+						"type": "boolean"
 					}
 				},
 				"required": [
@@ -3233,8 +3251,8 @@
 				"title": "Publish a campaign from its card"
 			},
 			"_meta": {
-				"openai/toolInvocation/invoking": "Publishing the campaign\u2026",
-				"openai/toolInvocation/invoked": "Campaign published",
+				"openai/toolInvocation/invoking": "Updating the campaign\u2026",
+				"openai/toolInvocation/invoked": "Campaign updated",
 				"ui": {
 					"visibility": ["app"]
 				},
@@ -3479,6 +3497,9 @@
 					},
 					"pendingDraft": {
 						"type": "boolean"
+					},
+					"publishSwitch": {
+						"type": "boolean"
 					}
 				},
 				"required": [
@@ -3515,7 +3536,7 @@
 		{
 			"name": "app_get_campaign_editor",
 			"title": "Reload a campaign in the editor",
-			"description": "The editor's refresh: the campaign's page, draft included. Only the card calls this tool, when the operator presses its button; never call it from the chat.",
+			"description": "The editor's refresh: the campaign's page as saved. Only the card calls this tool, when the operator presses its button; never call it from the chat.",
 			"inputSchema": {
 				"type": "object",
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -3690,6 +3711,9 @@
 						]
 					},
 					"draftsLiveEdits": {
+						"type": "boolean"
+					},
+					"holdsLiveEdits": {
 						"type": "boolean"
 					},
 					"formAmounts": {
@@ -4054,6 +4078,9 @@
 						]
 					},
 					"draftsLiveEdits": {
+						"type": "boolean"
+					},
+					"holdsLiveEdits": {
 						"type": "boolean"
 					},
 					"formAmounts": {

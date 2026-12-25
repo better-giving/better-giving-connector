@@ -383,6 +383,37 @@ describe("publish and reset", () => {
 		});
 	});
 
+	test.each([
+		["blocks", { blocks: [{ type: "text", body: "Warm hands." }] }],
+		["content", { heading: "Warm coats" }],
+		["settings", { end_date: "2026-12-31" }],
+	])(
+		"an older site holds a live campaign's %s edit until the next publish",
+		async (part, edit) => {
+			const { send } = await authed();
+			const made = await send("/campaigns", "POST", { title: "Coats" });
+			const { id } = (await made.json()) as { id: string };
+			await send(`/campaigns/${id}/publish`, "POST", { gifts_go_to: null });
+			const read = async () =>
+				(await send(`/campaigns/${id}`, "GET")).json() as Promise<unknown>;
+
+			await send(`/campaigns/${id}/${part}`, "PATCH", edit);
+
+			expect(await read()).toMatchObject({
+				status: "published",
+				has_unpublished_changes: true,
+			});
+
+			const res = await send(`/campaigns/${id}/publish`, "POST", {});
+
+			expect(res.status).toBe(200);
+			expect(await read()).toMatchObject({
+				status: "published",
+				has_unpublished_changes: false,
+			});
+		},
+	);
+
 	test("reset without confirm true is refused", async () => {
 		const { send } = await authed();
 

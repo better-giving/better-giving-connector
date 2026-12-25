@@ -190,7 +190,11 @@ export const OUTPUTS = {
 		campaign,
 		(k, { locale }) => `Settings saved: ${k.title}${goalAndEnd(k, locale)}`,
 	),
-	publish_campaign: output(campaign, (k) => `${k.title} is live`),
+	publish_campaign: output(campaign, (k) =>
+		k.status === "draft"
+			? `${k.title} is unpublished: donors can't see it`
+			: `${k.title} is live`,
+	),
 	end_campaign: output(campaign, (k) => `${k.title} has ended`),
 	get_donation_page: output(donationPage, (page) => {
 		const heading = page.content?.heading;
@@ -200,9 +204,10 @@ export const OUTPUTS = {
 		donationPage,
 		() => "Donation page saved",
 	),
-	update_donation_page_content: output(
-		donationPage,
-		() => "Donation page heading saved to its draft",
+	update_donation_page_content: output(donationPage, (page) =>
+		page.has_unpublished_changes === true
+			? "Donation page heading saved: donors see it once the page is published"
+			: "Donation page heading saved",
 	),
 	reset_donation_page: output(
 		donationPage,

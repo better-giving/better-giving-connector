@@ -437,9 +437,10 @@ test("on Platform each tool runs with the spec its connection is served: the edi
 	await runHarness(standalone);
 
 	// Platform's update and publish tools read the campaign to keep a live
-	// campaign's edit as a draft; Standalone's specs send them without a read.
-	// get_campaign reads once on both.
-	expect(campaignReads(standalone)).toBe(1);
+	// campaign's edit as a draft. Standalone's edits go without a read, and its
+	// publish reads once to tell how the site publishes. get_campaign reads once
+	// on both.
+	expect(campaignReads(standalone)).toBe(2);
 	expect(campaignReads(platform)).toBeGreaterThan(campaignReads(standalone));
 });
 

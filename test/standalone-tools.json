@@ -1,5 +1,5 @@
 {
-	"instructions": "These tools act on \"Hope Shelter\", the operator's live Better Giving donation site: what they change, donors see. Show the operator a card, not the campaign written out as text: show_campaigns for browsing campaigns; show_campaign_results for one campaign's status, goal, progress, results, publishing and ending; open_campaign_editor for editing a campaign page; show_campaign_create for starting a campaign; show_photo for a cover photo. After a card, add at most one short line and don't restate what it shows. Before publish_campaign, end_campaign or reset_donation_page, say what will change and wait for the operator's explicit yes in this chat. Once the operator says they pressed a card's Publish, Publish changes or End campaign button, that press already made the change: don't call the tool for it again, and don't ask.",
+	"instructions": "These tools act on \"Hope Shelter\", the operator's live Better Giving donation site: what they change, donors see. Show the operator a card, not the campaign written out as text: show_campaigns for browsing campaigns; show_campaign_results for one campaign's status, goal, progress, results, publishing and ending; open_campaign_editor for editing a campaign page; show_campaign_create for starting a campaign; show_photo for a cover photo. After a card, add at most one short line and don't restate what it shows. Donors can see an edit to a live campaign, or a photo added to one, as soon as it is saved: before making one, say what will change and wait for the operator's explicit yes in this chat. Before publish_campaign, end_campaign, update_donation_page_content or reset_donation_page, say what will change and wait for the operator's explicit yes in this chat. Once the operator says they pressed a card's Publish, Unpublish or End campaign button, that press already made the change: don't call the tool for it again, and don't ask.",
 	"tools": [
 		{
 			"name": "list_campaigns",
@@ -121,7 +121,7 @@
 		{
 			"name": "update_campaign_content",
 			"title": "Edit a campaign's page",
-			"description": "Edits the content of a campaign's page: its heading, lede, story, cover photo (hero), photos beside the cover, gift tiers, and questions (faq). Send only the keys to change: a key left out stays as it is, and null clears it. Each key's shape is in get_content_catalog, and get_campaign returns the current content. Donors see the change once the campaign is published. The site arranges the page from its content, so this tool sets no design, colors, blocks, or share buttons. Link only to URLs a Better Giving tool returned; never describe click-paths or invent URLs.",
+			"description": "Edits the content of a campaign's page: its heading, lede, story, cover photo (hero), photos beside the cover, gift tiers, and questions (faq). Send only the keys to change: a key left out stays as it is, and null clears it. Each key's shape is in get_content_catalog, and get_campaign returns the current content. Donors can see an edit to a live campaign as soon as it is saved, so for a live one say what will change and get the operator's yes in the chat first. If the result has has_unpublished_changes true, donors see the edit once the campaign is published again. The site arranges the page from its content, so this tool sets no design, colors, blocks, or share buttons. Link only to URLs a Better Giving tool returned; never describe click-paths or invent URLs.",
 			"inputSchema": {
 				"type": "object",
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -283,7 +283,7 @@
 		{
 			"name": "update_campaign_settings",
 			"title": "Change a campaign's settings",
-			"description": "Sets a campaign's goal, end date, time zone, or the message shown when it is shared. A field left out stays as it is. Null clears a field; sharing is cleared with {\"message\": null}. Page content goes through update_campaign_content or update_campaign_blocks. Link only to URLs a Better Giving tool returned; never describe click-paths or invent URLs.",
+			"description": "Sets a campaign's goal, end date, time zone, or the message shown when it is shared. A field left out stays as it is. Null clears a field; sharing is cleared with {\"message\": null}. Page content goes through update_campaign_content or update_campaign_blocks. Donors can see an edit to a live campaign as soon as it is saved, so for a live one say what will change and get the operator's yes in the chat first. If the result has has_unpublished_changes true, donors see the edit once the campaign is published again. Link only to URLs a Better Giving tool returned; never describe click-paths or invent URLs.",
 			"inputSchema": {
 				"type": "object",
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -368,8 +368,8 @@
 		},
 		{
 			"name": "publish_campaign",
-			"title": "Publish a campaign",
-			"description": "Puts a draft campaign live at its public link. The first publish requires gifts_go_to: ask the operator where the gifts go, then send a program id, or null for the general fund. Donors see this immediately, so the operator confirms it in the chat first. Link only to URLs a Better Giving tool returned; never describe click-paths or invent URLs.",
+			"title": "Publish or unpublish a campaign",
+			"description": "Puts a campaign live at its public link, or takes a live one down so donors can't see it until it is published again. A site that can't unpublish yet refuses it, and nothing changes. Only when get_campaign returns has_unpublished_changes does a campaign's first publish take gifts_go_to: ask the operator where the gifts go, then send a program id, or null for the general fund. On any other site leave it out, and don't ask. Donors see this immediately, so the operator confirms it in the chat first. Link only to URLs a Better Giving tool returned; never describe click-paths or invent URLs.",
 			"inputSchema": {
 				"type": "object",
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -381,17 +381,21 @@
 					},
 					"gifts_go_to": {
 						"type": ["string", "null"]
+					},
+					"published": {
+						"description": "True, or left out, to publish; false to unpublish.",
+						"type": "boolean"
 					}
 				},
 				"required": ["id"],
 				"additionalProperties": false
 			},
 			"annotations": {
-				"title": "Publish a campaign",
 				"readOnlyHint": false,
 				"destructiveHint": true,
 				"idempotentHint": true,
-				"openWorldHint": true
+				"openWorldHint": true,
+				"title": "Publish or unpublish a campaign"
 			}
 		},
 		{
@@ -471,7 +475,7 @@
 		{
 			"name": "update_donation_page_content",
 			"title": "Edit the donation page",
-			"description": "Edits the heading of the site's main donation page, the only content it holds; the rest of the page is the same on every site. An empty heading, or null, shows \"Donate to\" and the organization's name. get_donation_page returns the current heading. The edit goes to the page's draft: donors see it once the operator publishes the donation page in the Better Giving dashboard, and no tool here publishes it. The site arranges the page from its content, so this tool sets no design, colors, blocks, or share buttons.",
+			"description": "Edits the heading of the site's main donation page, the only content it holds; the rest of the page is the same on every site. An empty heading, or null, shows \"Donate to\" and the organization's name. get_donation_page returns the current heading. Donors can see the new heading as soon as it is saved, so the operator confirms it in the chat first. If the result has has_unpublished_changes true, donors see it once the operator publishes the donation page in the Better Giving dashboard. The site arranges the page from its content, so this tool sets no design, colors, blocks, or share buttons.",
 			"inputSchema": {
 				"type": "object",
 				"$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -900,7 +904,7 @@
 		{
 			"name": "create_photo_upload_link",
 			"title": "Make a photo upload link",
-			"description": "Returns a short-lived, single-use link for adding a photo to a campaign, or to the donation page on sites with get_block_catalog. The operator opens the link and chooses the photo. This connector does not upload the file. On sites with get_content_catalog, a campaign holds a cover photo and at most 8 photos beside it; when all 8 are taken, ask the operator which one the new photo replaces. Link only to URLs a Better Giving tool returned; never describe click-paths or invent URLs.",
+			"description": "Returns a short-lived, single-use link for adding a photo to a campaign, or to the donation page on sites with get_block_catalog. The operator opens the link and chooses the photo. This connector does not upload the file. On sites with get_content_catalog, a campaign holds a cover photo and at most 8 photos beside it; when all 8 are taken, ask the operator which one the new photo replaces. Donors can see a photo added to a live campaign as soon as it is uploaded, so for a live one get the operator's yes in the chat first. Link only to URLs a Better Giving tool returned; never describe click-paths or invent URLs.",
 			"inputSchema": {
 				"type": "object",
 				"$schema": "https://json-schema.org/draft/2020-12/schema",

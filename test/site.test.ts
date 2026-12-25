@@ -698,14 +698,14 @@ test("docs and support describe the connector and name the support address", asy
 	expect(docs).toContain("in cash or by check");
 	expect(docs).toContain("distinguishing note");
 	expect(docs).toContain("explicit yes");
-	const yes =
-		"Pressing Publish, or confirming End campaign, on a card is your yes.";
-	expect(docs.split(yes)).toHaveLength(3);
-	expect(docs).toMatch(
-		/Publish or end a campaign\.[\s\S]*?waits for your explicit yes\. Pressing Publish, or confirming End campaign, on a card is your yes\./,
+	expect(docsFlat).toMatch(
+		/Publish or end a campaign\. .*?waits for your explicit yes\. Pressing Publish, or confirming End campaign, on a card is your yes\./,
 	);
-	expect(docs).toMatch(
-		/Sensitive write:[\s\S]*?explicit yes\. Pressing Publish, or confirming End campaign, on a card is your yes\./,
+	expect(docsFlat).toContain(
+		"Unpublish a campaign, so donors can&#39;t see it until you publish it again. Your AI assistant waits for your explicit yes. Confirming Unpublish on a card is your yes.",
+	);
+	expect(docsFlat).toMatch(
+		/Sensitive write:.*?explicit yes\. Pressing Publish, or confirming Unpublish or End campaign, on a card is your yes\./,
 	);
 	expect(docs).toContain("general fund");
 	expect(docs).not.toMatch(/bank transfer/i);
