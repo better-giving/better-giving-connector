@@ -32,6 +32,7 @@ const WAITS: Record<string, string> = {
 	publish_campaign: "publishing a campaign",
 	end_campaign: "ending one",
 	update_form: "changing a live donation form",
+	create_photo_upload_link: "adding a photo to a live campaign",
 };
 
 function offersFor(has: (tool: string) => boolean): string[] {
@@ -52,7 +53,7 @@ function skillText(has: (tool: string) => boolean, offers: string[]): string {
 	].filter((step) => step !== false);
 	const first =
 		has("list_campaigns") && has("create_campaign")
-			? "\n\nIf there are no campaigns yet, suggest starting the first one before the other offers."
+			? "\n\nIf there are no campaigns yet, suggest starting the first one before the other offers, and leave out seeing how a campaign is doing."
 			: "";
 	const named = Object.keys(WAITS)
 		.filter(has)
@@ -76,7 +77,7 @@ description: Opens Better Giving for a nonprofit, with its campaigns and what to
 
 # Better Giving
 
-If they already said what they want, as in \`/better-giving how is my campaign doing\`, skip the welcome and do that.
+If they already asked for something specific, as in \`/better-giving how is my campaign doing\`, skip the welcome and do that. Asking to open Better Giving, or what it can do, gets the welcome.
 
 Otherwise, welcome them:
 

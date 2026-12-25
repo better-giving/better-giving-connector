@@ -1135,7 +1135,7 @@ test("the skill has publishing, ending and a live form change wait for a yes the
 	const text = await skillText();
 
 	expect(text).toContain(
-		"Before publishing a campaign, ending one, changing a live donation form, or making any other change donors see at once, say what will change and wait for an explicit yes",
+		"Before publishing a campaign, ending one, changing a live donation form, adding a photo to a live campaign, or making any other change donors see at once, say what will change and wait for an explicit yes",
 	);
 	expect(text).toContain(
 		"Neither a pick from the offers nor the request they opened with is that yes.",
@@ -1151,7 +1151,7 @@ test("the skill says which nonprofit is connected with the tool each kind of sit
 	deployment.intercept(plainPlatform);
 	await reconnect(["memberships.list", "campaigns.get"]);
 	expect(await skillText()).toContain(
-		"Call list_nonprofits. Say in one line which nonprofit is connected: the one with `current` true.",
+		"Call list_nonprofits. Say in one line which nonprofit is connected: the one with `current` true. If they are an admin of others too, add that this connection works on that one only.",
 	);
 });
 
@@ -1164,7 +1164,7 @@ test("the skill shows the campaigns, and suggests the first one where there are 
 		"Show its campaigns with show_campaigns, or with list_campaigns when you don't have that tool.",
 	);
 	expect(text).toContain(
-		"If there are no campaigns yet, suggest starting the first one before the other offers.",
+		"If there are no campaigns yet, suggest starting the first one before the other offers, and leave out seeing how a campaign is doing.",
 	);
 	// the names the text sends Claude to are tools this connection has
 	expect(await toolNames()).toEqual(
@@ -1172,11 +1172,21 @@ test("the skill shows the campaigns, and suggests the first one where there are 
 	);
 });
 
+test("the skill lists the offers even after a card, then waits for an answer", async () => {
+	await reconnect(null);
+
+	const text = await skillText();
+
+	// the server's instructions ask for one short line after a card, which would drop the offers
+	expect(text).toContain("list these offers even after a card");
+	expect(text).toContain("Then wait for their answer.");
+});
+
 test("the skill skips the welcome for a request typed after the command", async () => {
 	await reconnect(null);
 
 	expect(await skillText()).toContain(
-		"If they already said what they want, as in `/better-giving how is my campaign doing`, skip the welcome and do that.",
+		"If they already asked for something specific, as in `/better-giving how is my campaign doing`, skip the welcome and do that. Asking to open Better Giving, or what it can do, gets the welcome.",
 	);
 });
 
