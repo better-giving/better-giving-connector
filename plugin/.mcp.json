@@ -1,0 +1,8 @@
+{
+	"mcpServers": {
+		"better-giving": {
+			"type": "http",
+			"url": "https://app.connect.better.giving/mcp"
+		}
+	}
+}

@@ -58,6 +58,7 @@ Biome enforces the import walls:
 - `src/index.ts` and `src/worker.ts`: the Worker entry exports `{ fetch, scheduled }`; `createWorker` reads bindings from the handler's `env` argument on first use (never `process.env` at import; `test/worker-entry.test.ts` checks it) and builds the app. `scheduled` runs `runSweep` (`src/cron.ts`: the 50 s sweep budget, the 30-day idle draft cleanup).
 - `src/env.ts`: the only parse of the environment (`parseEnv(source, { allowFileUrl })`: zod, fails closed, names variables, never values; the Worker passes `allowFileUrl: false`, dev and tests `true`).
 - `src/secret.ts`: `Secret` holds a deployment's connector key. Printing, interpolating, or serializing it yields `[redacted]`; only `reveal()` reads it.
+- `plugin/` and `.claude-plugin/marketplace.json`: the Claude plugin (`/better-giving`) and the marketplace that lists it, installed straight from this repo's default branch; nothing in `src/` reads them. The skill's menu copies `PROMPTS` in `src/mcp/prompts.ts`, so change both together (`test/claude-plugin.test.ts`). `plugin.json` sets no `version`: a fixed one keeps installed copies on it until it is raised.
 - `test/`: integration tests and the harness (`test/harness.ts`, `test/fake-deployment.ts`).
 - `test/widget-host/`: a fake MCP Apps host and the widget state fixtures; the widget tests, `pnpm widget-shots` and `pnpm preview:widgets` mount widgets in it. Widget unit tests that need a DOM start with `// @vitest-environment happy-dom`.
 

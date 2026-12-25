@@ -1,0 +1,15 @@
+{
+	"name": "better-giving",
+	"description": "Better Giving's plugin for Claude.",
+	"owner": {
+		"name": "Better Giving",
+		"email": "support@better.giving"
+	},
+	"plugins": [
+		{
+			"name": "better-giving",
+			"source": "./plugin",
+			"description": "Run your nonprofit's fundraising on Better Giving from Claude: campaigns, donation forms, donors, gifts and results."
+		}
+	]
+}

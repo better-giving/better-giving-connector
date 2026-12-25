@@ -1,0 +1,19 @@
+{
+	"name": "better-giving",
+	"displayName": "Better Giving",
+	"description": "Run your nonprofit's fundraising on Better Giving from Claude: campaigns, donation forms, donors, gifts and results.",
+	"author": {
+		"name": "Better Giving",
+		"email": "support@better.giving",
+		"url": "https://better.giving"
+	},
+	"homepage": "https://better.giving",
+	"repository": "https://github.com/better-giving/better-giving-connector",
+	"license": "MIT",
+	"keywords": ["nonprofit", "donations", "fundraising"],
+	"icon": "./icon.png",
+	"documentationUrl": "https://app.connect.better.giving/docs",
+	"supportUrl": "https://app.connect.better.giving/support",
+	"privacyPolicyUrl": "https://app.connect.better.giving/privacy",
+	"termsOfServiceUrl": "https://app.connect.better.giving/terms"
+}
