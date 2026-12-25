@@ -62,6 +62,8 @@ describe("widget preview", () => {
 	it("shows exactly the known states, so a dropped fixture goes red", () => {
 		expect(states.map((s) => `${s.widget}/${s.state}`).sort()).toEqual(
 			[
+				"campaign-create/created-no-gift-amounts",
+				"campaign-create/no-gift-amounts",
 				"campaign-create/presets",
 				"campaign-create/starting",
 				"campaign-editor/blocks",

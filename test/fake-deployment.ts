@@ -23,8 +23,9 @@ const MAX_NOTE = 2_000;
 // (better-giving/better-giving-platform, apps/platform/.server/connector/):
 // hello lists tool names, and its writes keep Platform's rules: a campaign's
 // `version` and 409 `stale_read`, 409 `campaign_ended`, a live form's 409
-// `confirm_required`, create_form's optional Idempotency-Key, and photo links
-// for a campaign's hero alone.
+// `confirm_required`, a new form that names no campaign, create_form's optional
+// Idempotency-Key, and photo links for a campaign's hero alone. A campaign
+// there takes gifts on its own page, so a new one comes with no form.
 
 export const ALL_ACTIONS = [
 	"campaigns.list",
@@ -159,7 +160,7 @@ export type FakeDeployment = {
 	 * spent, expired or unknown.
 	 */
 	uploadPhoto(link: string): string | null;
-	/** Whether a new campaign comes with a form of its own (the default), or has none until one is made for it. */
+	/** Standalone: whether a new campaign comes with a form of its own (the default) or none. */
 	setCampaignForms(on: boolean): void;
 	/** Puts a campaign in place as if it had run, with no form of its own; its id. */
 	seedCampaign(title: string, status: CampaignStatus): string;
@@ -522,27 +523,34 @@ function seedCampaign(
 ): string {
 	const id = `cmp_${state.seq++}`;
 	state.campaigns.set(id, {
-		id,
-		title,
+		...newDraft(id, title, "frm_1"),
 		status,
 		everPublished: status !== "draft",
-		holdsEdits: false,
-		blocks: startingBlocks("frm_1"),
-		content: { heading: "" },
-		settings: {
-			goal: null,
-			end_date: null,
-			time_zone: null,
-			sharing: { message: null, channels: null },
-		},
 		created_at: "2024-01-01T00:00:00.000Z",
-		version: 1,
-		story: "",
-		hero: null,
-		uploads: [],
 	});
 	return id;
 }
+
+const newDraft = (id: string, title: string, formId: string): Campaign => ({
+	id,
+	title,
+	status: "draft",
+	everPublished: false,
+	holdsEdits: false,
+	blocks: startingBlocks(formId),
+	content: { heading: "" },
+	settings: {
+		goal: null,
+		end_date: null,
+		time_zone: null,
+		sharing: { message: null, channels: null },
+	},
+	created_at: new Date().toISOString(),
+	version: 1,
+	story: "",
+	hero: null,
+	uploads: [],
+});
 
 function seedGift(
 	state: State,
@@ -1193,7 +1201,8 @@ function deploymentApp(state: State) {
 		return c.body(null, 204);
 	});
 
-	if (state.platform) platformWrites(v1, state, { action, campaignView });
+	if (state.platform)
+		platformWrites(v1, state, { action, campaignView, replay, remember });
 
 	v1.get("/campaigns", action("campaigns.list"), (c) => {
 		const status = c.req.query("status");
@@ -1232,47 +1241,16 @@ function deploymentApp(state: State) {
 		const formId = nextId("frm");
 		const name = `${parsed.data.title} form`;
 		if (state.campaignForms) {
-			state.forms.set(
-				formId,
-				state.platform
-					? {
-							id: formId,
-							name,
-							campaign_id: id,
-							status: "live",
-							suggested_amounts: [],
-							updated_at: "2026-10-01T00:00:00.000Z",
-						}
-					: {
-							id: formId,
-							name,
-							amounts: ["25.00", "50.00", "100.00"],
-							currency: "USD",
-							allow_recurring: true,
-							campaign_id: id,
-						},
-			);
+			state.forms.set(formId, {
+				id: formId,
+				name,
+				amounts: ["25.00", "50.00", "100.00"],
+				currency: "USD",
+				allow_recurring: true,
+				campaign_id: id,
+			});
 		}
-		const k: Campaign = {
-			id,
-			title: parsed.data.title,
-			status: "draft",
-			everPublished: false,
-			holdsEdits: false,
-			blocks: startingBlocks(formId),
-			content: { heading: "" },
-			settings: {
-				goal: null,
-				end_date: null,
-				time_zone: null,
-				sharing: { message: null, channels: null },
-			},
-			created_at: new Date().toISOString(),
-			version: 1,
-			story: "",
-			hero: null,
-			uploads: [],
-		};
+		const k = newDraft(id, parsed.data.title, formId);
 		state.campaigns.set(id, k);
 		const view = campaignView(k);
 		remember(c, raw, view);
@@ -1504,6 +1482,11 @@ function deploymentApp(state: State) {
 	v1.post("/forms", action("forms.create"), async (c) => {
 		const body = await parse(c, bodies.createForm);
 		if (!body.ok) return body.res;
+		if (Object.hasOwn(body.data, "campaign_id")) {
+			return problem(c, 422, "invalid", "The form was refused.", [
+				{ path: "campaign_id", message: "is not a field a form takes" },
+			]);
+		}
 		const f: Form = {
 			amounts: [],
 			currency: "USD",
@@ -1520,6 +1503,14 @@ function deploymentApp(state: State) {
 		if (f instanceof Response) return f;
 		const body = await parse(c, bodies.updateForm);
 		if (!body.ok) return body.res;
+		if (f.campaign_id !== null) {
+			return problem(
+				c,
+				409,
+				"page_owned",
+				`Nothing was changed: form ${f.id} holds the donation settings of a campaign, which are changed in its editor in the dashboard.`,
+			);
+		}
 		Object.assign(f, body.data, { id: f.id });
 		return c.json(f);
 	});
@@ -1726,8 +1717,11 @@ const PLATFORM_BLOCK_FIELD: Record<string, string> = {
 };
 const HERO_MSG =
 	"is null, or the link to a photo uploaded through create_photo_upload_link for this campaign";
-const AMOUNT = /^\d+(\.\d{1,2})?$/;
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const AMOUNT = /^\d{1,12}(\.\d{1,2})?$/;
+/** Platform's campaign takes gifts until noon UTC the day after its end date. */
+const closesAt = (day: string) => Date.parse(`${day}T12:00:00Z`) + 86_400_000;
+/** The most suggested amounts Platform takes on a form. */
+const MAX_FORM_AMOUNTS = 4;
 /** Platform's form fields, beside what get_form shows but this action can't move. */
 const FORM_WRITABLE = [
 	"name",
@@ -1745,6 +1739,14 @@ const FORM_ECHOES = [
 	"maximum",
 	"allowed_origins",
 ];
+/** What a form with none of its own shows for those. The rest Platform assigns, so a create naming one is refused. */
+const BLANK_ECHOES: Record<string, unknown> = {
+	minimum: null,
+	maximum: null,
+	allowed_origins: [],
+};
+
+const NOT_SETTABLE = "can't be set through the connector";
 
 type Issue = { path: string; message: string };
 
@@ -1780,9 +1782,11 @@ function platformWrites(
 	deps: {
 		action: (name: string) => MiddlewareHandler;
 		campaignView: (k: Campaign) => Record<string, unknown>;
+		replay: (c: Context, raw: unknown) => Response | null;
+		remember: (c: Context, raw: unknown, body: unknown) => void;
 	},
 ) {
-	const { action, campaignView } = deps;
+	const { action, campaignView, replay, remember } = deps;
 	const invalid = (c: Context, errors: Issue[]) =>
 		problem(c, 422, "invalid", "The request is invalid.", errors);
 	const missing = (c: Context, what: string, id: string) =>
@@ -1847,6 +1851,34 @@ function platformWrites(
 		state.campaigns.get(c.req.param("id") ?? "") ??
 		missing(c, "Campaign", c.req.param("id") ?? "");
 
+	v1.post("/campaigns", action("campaigns.create"), async (c) => {
+		if (!c.req.header("idempotency-key"))
+			return problem(
+				c,
+				400,
+				"idempotency_key_required",
+				"This request needs an Idempotency-Key header.",
+			);
+		const body = await readBody(c);
+		if (body instanceof Response) return body;
+		const again = replay(c, body);
+		if (again) return again;
+		const issues: Issue[] = [];
+		unknownKeys(body, ["title"], issues);
+		const title = typeof body.title === "string" ? body.title.trim() : "";
+		if (title.length < 1 || title.length > 200)
+			issues.push({
+				path: "title",
+				message: "is the campaign's name, 1 to 200 characters",
+			});
+		if (issues.length > 0) return invalid(c, issues);
+		const k = newDraft(`cmp_${state.seq++}`, title, "");
+		state.campaigns.set(k.id, k);
+		const view = campaignView(k);
+		remember(c, body, view);
+		return c.json(view, 201);
+	});
+
 	v1.patch(
 		"/campaigns/:id/settings",
 		action("campaigns.update_settings"),
@@ -1883,7 +1915,8 @@ function platformWrites(
 			if (
 				end !== undefined &&
 				end !== null &&
-				!(typeof end === "string" && DAY.test(end))
+				end !== k.settings.end_date &&
+				!(date.safeParse(end).success && Date.now() < closesAt(String(end)))
 			) {
 				issues.push({
 					path: "end_date",
@@ -2056,17 +2089,28 @@ function platformWrites(
 			body.status !== "draft"
 		)
 			issues.push({ path: "status", message: 'is "live" or "draft"' });
+		if (!Object.hasOwn(body, "suggested_amounts")) return;
+		const listed = body.suggested_amounts;
 		if (
-			Object.hasOwn(body, "suggested_amounts") &&
-			!(
-				Array.isArray(body.suggested_amounts) &&
-				body.suggested_amounts.every(isMoney)
-			)
-		)
+			!Array.isArray(listed) ||
+			listed.length > MAX_FORM_AMOUNTS ||
+			!listed.every(isMoney)
+		) {
 			issues.push({
 				path: "suggested_amounts",
-				message: "is a list of amounts",
+				message: `is a list of up to ${MAX_FORM_AMOUNTS} amounts`,
 			});
+			return;
+		}
+		// "10" and "10.00" are one amount
+		const dollars = listed.map((m) => Number(m.amount));
+		dollars.forEach((value, i) => {
+			if (dollars.indexOf(value) !== i)
+				issues.push({
+					path: `suggested_amounts[${i}].amount`,
+					message: "is listed once",
+				});
+		});
 	};
 	const stamp = (prev: unknown) =>
 		new Date(
@@ -2109,20 +2153,14 @@ function platformWrites(
 			return c.json(claim.form, 200);
 		}
 		const issues: Issue[] = [];
-		// campaign_id is taken on create, as the release brief states; unverified on real Platform
-		unknownKeys(body, [...FORM_WRITABLE, "campaign_id"], issues);
-		if (
-			Object.hasOwn(body, "campaign_id") &&
-			!(
-				body.campaign_id === null ||
-				(typeof body.campaign_id === "string" &&
-					state.campaigns.has(body.campaign_id))
-			)
-		)
-			issues.push({
-				path: "campaign_id",
-				message: "is the id of one of this nonprofit's campaigns, or null",
-			});
+		unknownKeys(body, [...FORM_WRITABLE, ...FORM_ECHOES], issues);
+		for (const key of FORM_ECHOES) {
+			const blank =
+				Object.hasOwn(BLANK_ECHOES, key) &&
+				sameJson(body[key], BLANK_ECHOES[key]);
+			if (Object.hasOwn(body, key) && !blank)
+				issues.push({ path: key, message: NOT_SETTABLE });
+		}
 		if (!Object.hasOwn(body, "name"))
 			issues.push({
 				path: "name",
@@ -2161,6 +2199,14 @@ function platformWrites(
 		unknownKeys(body, [...FORM_WRITABLE, ...FORM_ECHOES, "confirm"], issues);
 		if (Object.hasOwn(body, "confirm") && body.confirm !== true)
 			issues.push({ path: "confirm", message: "is true, or left out" });
+		for (const key of FORM_ECHOES) {
+			if (!Object.hasOwn(body, key)) continue;
+			// another updated_at is a stale read, answered below
+			if (key === "updated_at" && typeof body[key] === "string") continue;
+			const shown = Object.hasOwn(f, key) ? f[key] : BLANK_ECHOES[key];
+			if (!sameJson(body[key], shown))
+				issues.push({ path: key, message: NOT_SETTABLE });
+		}
 		formFields(body, issues);
 		if (issues.length > 0) return invalid(c, issues);
 		if (typeof body.updated_at === "string" && body.updated_at !== f.updated_at)

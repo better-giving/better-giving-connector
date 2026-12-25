@@ -23,7 +23,7 @@ export type Preset = {
 	goal: Money;
 	/** YYYY-MM-DD */
 	end_date: string;
-	/** At most six. */
+	/** At most six. Not sent on: no site sets a campaign's amounts through the connector. */
 	suggested_amounts: Money[];
 };
 
@@ -80,13 +80,18 @@ class StepSkipped extends Error {
 	override readonly name = "StepSkipped";
 }
 
+// No site lets the connector touch a campaign's own form: Standalone answers an
+// edit with 409 `page_owned`, and Platform refuses a new form that names a campaign.
+const NO_FORM_NEEDED =
+	"Donors give on the campaign's own page, so it needs no donation form, and its gift amounts can't be set from here.";
+
 /**
  * Creates a draft campaign and dresses it from `preset`, composing the
- * deployment's own writes: the create, the goal and end date, the campaign's
- * form's suggested amounts, then the theme's starter page. Each campaign write
- * carries the version the one before it returned. A failure on the create
- * throws as a plain create's would; one after it ends the run there and is
- * reported in the result, the draft left as it stands (donors can't see it).
+ * deployment's own writes: the create, the goal and end date, then the theme's
+ * starter page. Each campaign write carries the version the one before it
+ * returned. A failure on the create throws as a plain create's would; one after
+ * it ends the run there and is reported in the result, the draft left as it
+ * stands (donors can't see it).
  * A create the site replays onto a campaign that is no longer a draft throws
  * a ToolRefusal and writes nothing; onto a draft, it fills in only what that
  * draft still lacks.
@@ -122,7 +127,7 @@ export async function createCampaignWithPreset(
 
 	// A step resolves with a detail when it did only part of its write.
 	const run: Record<
-		Exclude<PresetStep, "create">,
+		Exclude<PresetStep, "create" | "form">,
 		() => Promise<string | undefined>
 	> = {
 		settings: async () => {
@@ -152,17 +157,6 @@ export async function createCampaignWithPreset(
 				return "Set the goal only: the campaign already had an end date.";
 			return undefined;
 		},
-		form: async () => {
-			await setFormAmounts(
-				deps,
-				serves,
-				id,
-				title,
-				preset.suggested_amounts,
-				replayed,
-			);
-			return undefined;
-		},
 		page: async () => {
 			if (replayed && hasStory(campaign))
 				throw new StepSkipped(
@@ -176,6 +170,10 @@ export async function createCampaignWithPreset(
 	const steps: PresetStepResult[] = [{ step: "create", status: "done" }];
 	let failedStep: PresetStep | null = null;
 	for (const step of ["settings", "form", "page"] as const) {
+		if (step === "form") {
+			steps.push({ step, status: "skipped", detail: NO_FORM_NEEDED });
+			continue;
+		}
 		if (failedStep !== null) {
 			steps.push({
 				step,
@@ -213,61 +211,6 @@ export async function createCampaignWithPreset(
 		failedStep,
 		replayed,
 	};
-}
-
-// The campaign's own form (its campaign_id is the campaign's) takes the
-// amounts; a campaign with none gets one made with them. A replayed
-// campaign's existing form is left alone: it may already take gifts.
-async function setFormAmounts(
-	{ connection, client }: DeploymentDeps,
-	serves: (action: ActionName) => boolean,
-	campaignId: string,
-	title: string,
-	amounts: Money[],
-	replayed: boolean,
-): Promise<void> {
-	if (!serves("forms.list"))
-		throw new StepSkipped(
-			"This site doesn't list its donation forms through the connector.",
-		);
-	const form = await findCampaignForm({ connection, client }, campaignId);
-	if (form && replayed)
-		throw new StepSkipped(
-			"The campaign already has a donation form, so its amounts were left as they are.",
-		);
-	// Platform keeps amounts as money, Standalone as decimal strings.
-	const platformShape = form
-		? Object.hasOwn(form, "suggested_amounts")
-		: connection.platform;
-	const field = platformShape
-		? { suggested_amounts: amounts }
-		: { amounts: amounts.map((m) => m.amount) };
-	if (form) {
-		if (!serves("forms.update"))
-			throw new StepSkipped(
-				"This site doesn't edit donation forms through the connector.",
-			);
-		await client.call(connection, "forms.update", {
-			id: form.id,
-			...field,
-			...(typeof form.updated_at === "string"
-				? { updated_at: form.updated_at }
-				: {}),
-			// Platform holds a change to a live form for a confirm; this form's
-			// campaign was made by this call, so no gift has reached it yet.
-			...(connection.platform ? { confirm: true } : {}),
-		});
-		return;
-	}
-	if (!serves("forms.create"))
-		throw new StepSkipped(
-			"This campaign has no donation form, and this site doesn't make one through the connector.",
-		);
-	await client.call(connection, "forms.create", {
-		name: `${title} form`,
-		campaign_id: campaignId,
-		...field,
-	});
 }
 
 const MAX_FORM_PAGES = 50;
@@ -356,9 +299,8 @@ function withStory(blocks: unknown[], story: string): unknown[] {
 	return [...kept.slice(0, 1), ...paragraphs, ...kept.slice(1)];
 }
 
-const STEP_TOOLS: Record<Exclude<PresetStep, "create">, string> = {
+const STEP_TOOLS: Record<Exclude<PresetStep, "create" | "form">, string> = {
 	settings: "update_campaign_settings",
-	form: "update_form (or create_form)",
 	page: "update_campaign_blocks or update_campaign_content",
 };
 
@@ -384,9 +326,6 @@ export function presetCreatedText(
 						`goal ${formatMoney(preset.goal.amount, preset.goal.currency, locale)}`,
 						`ending ${formatDate(preset.end_date, locale)}`,
 					]
-				: []),
-			...(done("form")
-				? [`${preset.suggested_amounts.length} suggested amounts`]
 				: []),
 			...(done("page") ? ["a starter story for the operator to replace"] : []),
 		];
@@ -417,7 +356,7 @@ export function presetCreatedText(
 		for (const s of steps) {
 			if (s.step !== "create" && s.detail !== undefined)
 				lines.push(
-					s.status === "done"
+					s.status === "done" || s.step === "form"
 						? s.detail
 						: `Skipped the ${s.step} step: ${s.detail}`,
 				);
@@ -427,6 +366,7 @@ export function presetCreatedText(
 		// the failed step and the ones after it, never tried
 		const left = steps
 			.slice(steps.findIndex((s) => s.step === failedStep))
+			.filter((s) => s.step !== "form")
 			.map(
 				(s) =>
 					`${s.step} with ${STEP_TOOLS[s.step as keyof typeof STEP_TOOLS]}`,

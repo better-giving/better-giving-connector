@@ -21,7 +21,7 @@ const TOOL_DOCS: Record<ToolName, ToolDoc> = {
 	create_campaign: {
 		class: "Write",
 		effects:
-			"Creates a draft campaign, with a goal, end date, suggested amounts, and starter story when you give a goal and an end date. Donors cannot see it until it is published. The same title sent again makes no second campaign; it only fills in what that draft still lacks.",
+			"Creates a draft campaign, with a goal, end date, and starter story when you give a goal and an end date. Donors cannot see it until it is published. The same title sent again makes no second campaign; it only fills in what that draft still lacks.",
 	},
 	update_campaign_blocks: {
 		class: "Sensitive write",
@@ -321,9 +321,8 @@ export function DocsPage() {
 					campaign stays ended.
 				</li>
 				<li>
-					Create and edit donation forms, including the donation page's form and
-					each campaign's form. On a live form, a change donors would see waits
-					for your yes.
+					Create and edit donation forms. On a live form, a change donors would
+					see waits for your yes.
 				</li>
 				<li>
 					Make a short-lived, single-use link so you can add a campaign's cover

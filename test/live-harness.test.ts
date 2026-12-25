@@ -122,7 +122,7 @@ const formPath = (dep: ReturnType<typeof fakeDeployment>): string | undefined =>
 	)?.path;
 
 // The fake gives the form create_form makes a UUID id. Every form listed
-// before it (frm_1, frm_other, fillers, the campaign's own) has a short one.
+// before it (frm_1, frm_other, fillers) has a short one.
 const MADE_FORM = /\/forms\/frm_[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 async function runHarness(
@@ -166,7 +166,7 @@ test("on Platform with create_form served, the harness creates a form, lists it 
 		(call) => call.method === "POST" && call.path.endsWith("/forms"),
 	);
 	expect(posted).toHaveLength(1);
-	// frm_1, frm_other and the campaign's form list before the one made
+	// frm_1 and frm_other list before the one made
 	expect(formPath(dep)).toMatch(MADE_FORM);
 	expect(rows.at(-1)).toMatchObject({
 		tool: "list_campaigns",
@@ -504,7 +504,6 @@ test("on Platform with no form and create_form not served, the harness fails nam
 		defaultForm: false,
 	});
 	dep.setActions(MVP_ACTIONS);
-	dep.setCampaignForms(false);
 	const dir = mkdtempSync(join(tmpdir(), "live-results-"));
 	const resultsPath = join(dir, "results.ndjson");
 

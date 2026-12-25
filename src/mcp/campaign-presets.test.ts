@@ -3,7 +3,11 @@ import { type ActionName, DeploymentRejected } from "../deployment";
 import { parseOrigin } from "../deployment/origin";
 import { storyDocument, THEMES } from "../presets/themes";
 import { Secret } from "../secret";
-import { createCampaignWithPreset, type Preset } from "./campaign-presets";
+import {
+	createCampaignWithPreset,
+	findCampaignForm,
+	type Preset,
+} from "./campaign-presets";
 import type { ToolConnection } from "./run-tool";
 import { ToolRefusal } from "./spec";
 
@@ -59,46 +63,20 @@ function scripted(
 }
 
 test("the campaign's form is found by paging forms.list with next_cursor", async () => {
-	const { sent, client } = scripted(
-		{
-			"campaigns.create": () => CAMPAIGN,
-			"campaigns.update_settings": () => ({ ...CAMPAIGN, version: "5" }),
-			"forms.list": ({ cursor }) =>
-				cursor === undefined
-					? { data: [{ id: "frm_a", campaign_id: null }], next_cursor: "p2" }
-					: {
-							data: [
-								{
-									id: "frm_b",
-									campaign_id: "cmp_9",
-									suggested_amounts: [],
-									updated_at: "2026-10-01T00:00:00.000Z",
-								},
-							],
-							next_cursor: null,
-						},
-			"forms.update": () => ({}),
-			"campaigns.update_blocks": () => ({ ...CAMPAIGN, version: "6" }),
-		},
-		{ "campaigns.create": 201 },
-	);
-
-	const created = await createCampaignWithPreset(
-		{ connection, client },
-		"Giving day",
-		PRESET,
-	);
-
-	expect(created.failedStep).toBeNull();
-	expect(
-		sent.filter((s) => s.action === "forms.list").map((s) => s.input),
-	).toEqual([{ limit: 100 }, { limit: 100, cursor: "p2" }]);
-	expect(sent.find((s) => s.action === "forms.update")?.input).toEqual({
-		id: "frm_b",
-		suggested_amounts: PRESET.suggested_amounts,
-		updated_at: "2026-10-01T00:00:00.000Z",
-		confirm: true,
+	const { sent, client } = scripted({
+		"forms.list": ({ cursor }) =>
+			cursor === undefined
+				? { data: [{ id: "frm_a", campaign_id: null }], next_cursor: "p2" }
+				: { data: [{ id: "frm_b", campaign_id: "cmp_9" }], next_cursor: null },
 	});
+
+	const form = await findCampaignForm({ connection, client }, "cmp_9");
+
+	expect(form?.id).toBe("frm_b");
+	expect(sent.map((s) => s.input)).toEqual([
+		{ limit: 100 },
+		{ limit: 100, cursor: "p2" },
+	]);
 });
 
 test("a replayed create reads the draft afresh and fills in only what it still lacks, on its current version", async () => {
@@ -110,8 +88,6 @@ test("a replayed create reads the draft afresh and fills in only what it still l
 			settings: { goal: usd("900.00"), end_date: null },
 		}),
 		"campaigns.update_settings": () => ({ ...CAMPAIGN, version: "9" }),
-		"forms.list": () => ({ data: [], next_cursor: null }),
-		"forms.create": () => ({}),
 		"campaigns.update_blocks": () => ({ ...CAMPAIGN, version: "10" }),
 	});
 
@@ -130,7 +106,6 @@ test("a replayed create reads the draft afresh and fills in only what it still l
 		status: "done",
 		detail: "Set the end date only: the campaign already had a goal.",
 	});
-	expect(sent.map((s) => s.action)).toContain("forms.create");
 	expect(
 		sent.find((s) => s.action === "campaigns.update_blocks")?.input,
 	).toMatchObject({ expected_version: "9" });
@@ -145,10 +120,6 @@ test("a replayed create onto a draft already filled in overwrites nothing and sa
 			version: "8",
 			settings: { goal: usd("900.00"), end_date: "2027-01-15" },
 			blocks: [{ type: "story", text: "Our own words." }],
-		}),
-		"forms.list": () => ({
-			data: [{ id: "frm_b", campaign_id: "cmp_9", suggested_amounts: [] }],
-			next_cursor: null,
 		}),
 	});
 
@@ -169,7 +140,6 @@ test("a replayed create onto a draft already filled in overwrites nothing and sa
 	expect(sent.map((s) => s.action)).toEqual([
 		"campaigns.create",
 		"campaigns.get",
-		"forms.list",
 	]);
 });
 
@@ -188,8 +158,6 @@ test.each([
 			{
 				"campaigns.create": () => CAMPAIGN,
 				"campaigns.update_settings": () => ({ ...CAMPAIGN, version: "5" }),
-				"forms.list": () => ({ data: [], next_cursor: null }),
-				"forms.create": () => ({}),
 				"campaigns.update_blocks": () => {
 					throw replaced;
 				},

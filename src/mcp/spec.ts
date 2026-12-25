@@ -23,11 +23,12 @@ export const statusLines = (invoking: string, invoked: string): ToolMeta => ({
 	"openai/toolInvocation/invoked": invoked,
 });
 
-/** What a summary line reads beside the body: the reader's locale, the call's arguments, and whether a keyed write replayed. */
+/** What a summary line reads beside the body: the reader's locale, the call's arguments, whether a keyed write replayed, and whether the site is Platform. */
 export type SummaryContext = {
 	locale: string;
 	input: Record<string, unknown>;
 	replayed: boolean;
+	platform: boolean;
 };
 
 /**

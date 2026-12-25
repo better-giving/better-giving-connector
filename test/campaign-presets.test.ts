@@ -70,7 +70,7 @@ const usd = (amount: string) => ({ amount, currency: "USD" });
 const PRESET = {
 	theme: "emergency",
 	goal: usd("30000.00"),
-	end_date: "2026-12-31",
+	end_date: "2099-12-31",
 	suggested_amounts: [usd("25.00"), usd("75.00"), usd("150.00")],
 };
 const STORY = THEMES.emergency.story;
@@ -106,7 +106,7 @@ const YEAR_END = {
 	preset: {
 		theme: "year_end",
 		goal: usd("12000.00"),
-		end_date: "2026-12-31",
+		end_date: "2099-12-31",
 		suggested_amounts: [usd("50.00"), usd("100.00")],
 	},
 };
@@ -142,7 +142,7 @@ describe.each(SITES)("the created draft's card on %s", (_, site) => {
 			title: YEAR_END.title,
 			status: "draft",
 			goal: usd("12000.00"),
-			endDate: "2026-12-31",
+			endDate: "2099-12-31",
 		});
 		expect(card.picture).toMatchObject({ url: null, theme: "year_end" });
 		expect(card.readiness.filter((r) => !r.done).map((r) => r.id)).toEqual([
@@ -162,7 +162,7 @@ describe.each(SITES)("the created draft's card on %s", (_, site) => {
 			campaign: {
 				status: "published",
 				goal: usd("12000.00"),
-				endDate: "2026-12-31",
+				endDate: "2099-12-31",
 			},
 		});
 	});
@@ -182,8 +182,18 @@ describe.each(SITES)("the created draft's card on %s", (_, site) => {
 		).toEqual([]);
 		expect(created.structuredContent).not.toHaveProperty("card");
 		const said = created.content[0]?.text.split("\n")[0];
-		for (const part of [YEAR_END.title, "$12,000.00", "Dec 31, 2026"])
+		for (const part of [YEAR_END.title, "$12,000.00", "Dec 31, 2099"])
 			expect(said).toContain(part);
+	});
+
+	test("the cards speak of a donation form and gift amounts only where a campaign has them", async () => {
+		const presets = await tool("show_campaign_create");
+		const { readiness } = cardOf(await tool("create_campaign", YEAR_END));
+
+		expect(presets.structuredContent?.noGiftAmounts).toBe(
+			site.platform || undefined,
+		);
+		expect(readiness.some((r) => r.id === "form")).toBe(!site.platform);
 	});
 
 	test("a create alone never publishes", async () => {
@@ -204,13 +214,16 @@ describe.each(SITES)("the created draft's card on %s", (_, site) => {
 	});
 });
 
+const OWN_PAGE =
+	"Donors give on the campaign's own page, so it needs no donation form, and its gift amounts can't be set from here.";
+
 describe("on Platform", () => {
 	beforeEach(async () => {
 		await serve({ platform: true });
 		return () => db.close();
 	});
 
-	test("creates, sets the goal and end date, the form's amounts and the starter page, each write on the version the one before returned", async () => {
+	test("creates, sets the goal and end date and the starter page, each write on the version the one before returned, and makes no form", async () => {
 		const result = await tool("create_campaign", {
 			title: "Flood relief",
 			preset: PRESET,
@@ -228,17 +241,9 @@ describe("on Platform", () => {
 				path: "/connector/v1/campaigns/cmp_1/settings",
 				body: {
 					goal: PRESET.goal,
-					end_date: "2026-12-31",
+					end_date: "2099-12-31",
 					expected_version: "1",
 				},
-			},
-			{ method: "GET", path: "/connector/v1/forms", body: null },
-			{
-				method: "PATCH",
-				path: "/connector/v1/forms/frm_2",
-				body: expect.objectContaining({
-					suggested_amounts: PRESET.suggested_amounts,
-				}),
 			},
 			{
 				method: "PATCH",
@@ -264,16 +269,17 @@ describe("on Platform", () => {
 			steps: [
 				{ step: "create", status: "done" },
 				{ step: "settings", status: "done" },
-				{ step: "form", status: "done" },
+				{ step: "form", status: "skipped", detail: OWN_PAGE },
 				{ step: "page", status: "done" },
 			],
 			failedStep: null,
 			replayed: false,
 			card: expect.any(Object),
 		});
-		expect(result.content[0]?.text).toMatch(
-			/^Created a draft campaign "Flood relief" for Hope Shelter/,
-		);
+		expect(result.content[0]?.text.split("\n").slice(0, -1)).toEqual([
+			`Created a draft campaign "Flood relief" for Hope Shelter from the emergency appeal preset: goal $30,000.00, ending Dec 31, 2099 and a starter story for the operator to replace. Donors can't see it until it's published.`,
+			OWN_PAGE,
+		]);
 	});
 
 	test("the same preset create again replays onto the first draft, overwrites nothing, and says no new draft was made", async () => {
@@ -328,31 +334,30 @@ describe("on Platform", () => {
 		expect(again.content[1]?.text).toBe("Already created: Flood relief");
 	});
 
-	test("a campaign with no form gets one made for it, holding the amounts", async () => {
-		deployment.setCampaignForms(false);
+	test("a preset with no suggested amounts is taken", async () => {
+		const { suggested_amounts: _, ...preset } = PRESET;
+
+		const result = await tool("create_campaign", {
+			title: "Flood relief",
+			preset,
+		});
+
+		expect(result.isError).toBeUndefined();
+		expect(result.structuredContent?.failedStep).toBeNull();
+	});
+
+	test("a failed step's advice on finishing the draft names no form tool", async () => {
+		failNext("PATCH", /\/settings$/);
 
 		const result = await tool("create_campaign", {
 			title: "Flood relief",
 			preset: PRESET,
 		});
 
-		expect(result.structuredContent?.failedStep).toBeNull();
-		expect(writes()[3]).toEqual({
-			method: "POST",
-			path: "/connector/v1/forms",
-			body: {
-				name: "Flood relief form",
-				campaign_id: "cmp_1",
-				suggested_amounts: PRESET.suggested_amounts,
-			},
-		});
-		const forms = (await tool("list_forms")).structuredContent?.data as {
-			campaign_id: string | null;
-			suggested_amounts?: unknown;
-		}[];
-		expect(forms.find((f) => f.campaign_id === "cmp_1")).toMatchObject({
-			suggested_amounts: PRESET.suggested_amounts,
-		});
+		const said = result.content[0]?.text.split("\n")[0];
+		expect(said).toContain("update_campaign_settings");
+		expect(said).toContain("update_campaign_blocks");
+		expect(said).not.toMatch(/form/);
 	});
 
 	test.each([
@@ -363,8 +368,7 @@ describe("on Platform", () => {
 			["done", "failed", "skipped", "skipped"],
 			"1",
 		],
-		["form", "PATCH", /\/forms\//, ["done", "done", "failed", "skipped"], "2"],
-		["page", "PATCH", /\/blocks$/, ["done", "done", "done", "failed"], "2"],
+		["page", "PATCH", /\/blocks$/, ["done", "done", "skipped", "failed"], "2"],
 	])(
 		"a refused %s step answers with the draft as it stands and that step failed, and undoes nothing",
 		async (step, method, path, statuses, version) => {
@@ -473,7 +477,7 @@ describe("on Platform", () => {
 });
 
 describe("on Standalone", () => {
-	test("the content release answers blocks replaced, so the story goes in as content", async () => {
+	test("the content release answers blocks replaced, so the story goes in as content, and the campaign's own form is left alone", async () => {
 		await serve({ platform: false, actions: CONTENT_ACTIONS });
 
 		const result = await tool("create_campaign", {
@@ -490,13 +494,7 @@ describe("on Standalone", () => {
 			{
 				method: "PATCH",
 				path: "/connector/v1/campaigns/cmp_1/settings",
-				body: { goal: PRESET.goal, end_date: "2026-12-31" },
-			},
-			{ method: "GET", path: "/connector/v1/forms", body: null },
-			{
-				method: "PATCH",
-				path: "/connector/v1/forms/frm_2",
-				body: { amounts: ["25.00", "75.00", "150.00"] },
+				body: { goal: PRESET.goal, end_date: "2099-12-31" },
 			},
 			{
 				method: "PATCH",
@@ -590,7 +588,7 @@ describe("on Standalone", () => {
 
 		const [first, second] = (result.content[0]?.text ?? "").split("\n");
 		expect(first).toBe(
-			`Created a draft campaign "Flood relief" for Hope Shelter from the emergency appeal preset: 3 suggested amounts and a starter story for the operator to replace. Donors can't see it until it's published.`,
+			`Created a draft campaign "Flood relief" for Hope Shelter from the emergency appeal preset: a starter story for the operator to replace. Donors can't see it until it's published.`,
 		);
 		expect(second).toMatch(/^Skipped the settings step: /);
 		db.close();

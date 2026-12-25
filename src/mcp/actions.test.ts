@@ -10,7 +10,7 @@ test("the contract's tool names are exactly the tools' names and actions", () =>
 	);
 });
 
-test("Standalone gets the specs as they are but Platform's list_nonprofits; Platform keeps every spec and changes nine, and only their wording and inputs", () => {
+test("Standalone gets the specs as they are but Platform's list_nonprofits; Platform keeps every spec and changes ten, and only their wording and inputs", () => {
 	expect(actionsFor(false)).toEqual(
 		ACTIONS.filter((s) => s.tool !== "list_nonprofits"),
 	);
@@ -32,6 +32,7 @@ test("Standalone gets the specs as they are but Platform's list_nonprofits; Plat
 		"update_campaign_blocks",
 		"update_campaign_settings",
 		"publish_campaign",
+		"list_forms",
 		"create_form",
 		"update_form",
 		"create_photo_upload_link",

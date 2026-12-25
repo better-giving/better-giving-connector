@@ -70,6 +70,8 @@ export const RECOMMEND_CAMPAIGN_PRESETS: LocalSpec = {
 	tool: "recommend_campaign_presets",
 	title: "Recommend campaign settings",
 	description:
+		"Recommends a new campaign's goal, run length (endDays, days from publish to the end date) and theme from the nonprofit's ended campaigns and its gifts, each with a sentence of evidence. With little history, each is the theme's starting point and basedOnHistory is false. Use the values as create_campaign's preset, with end_date endDays after today, and never in place of a goal or an end date the operator gave. suggestedAmounts are typical gift sizes: a campaign's gift amounts can't be set from here, so don't offer to.",
+	standaloneDescription:
 		"Recommends a new campaign's goal, suggested amounts, run length (endDays, days from publish to the end date) and theme from the nonprofit's ended campaigns and its gifts, each with a sentence of evidence. With little history, each is the theme's starting point and basedOnHistory is false. Use the values as create_campaign's preset, with end_date endDays after today, and never in place of a goal or an end date the operator gave.",
 	input: z.strictObject({
 		theme: z
@@ -81,7 +83,7 @@ export const RECOMMEND_CAMPAIGN_PRESETS: LocalSpec = {
 	}),
 	output: {
 		schema: recommendations,
-		summary: (body, { locale }) => {
+		summary: (body, { locale, platform }) => {
 			const r = body as z.output<typeof recommendations>;
 			const label = anAppeal(r.theme.value);
 			const goal = formatMoney(
@@ -89,7 +91,10 @@ export const RECOMMEND_CAMPAIGN_PRESETS: LocalSpec = {
 				r.goal.value.currency,
 				locale,
 			);
-			const rest = `a goal of ${goal}, ${r.suggestedAmounts.value.length} suggested amounts and a ${r.endDays.value}-day run`;
+			const amounts = platform
+				? ""
+				: `, ${r.suggestedAmounts.value.length} suggested amounts`;
+			const rest = `a goal of ${goal}${amounts} and a ${r.endDays.value}-day run`;
 			return r.basedOnHistory
 				? `Recommended from your history: ${label} with ${rest}.`
 				: `Starting points for ${label}, with too little history to tune them: ${rest}.`;
@@ -105,6 +110,7 @@ export const RECOMMEND_CAMPAIGN_PRESETS: LocalSpec = {
 		const theme = z.enum(THEME_NAMES).optional().parse(call.input.theme);
 		const structured = recommend(await readHistory(call), {
 			locale: call.locale,
+			platform: call.connection.platform,
 			...(theme === undefined ? {} : { theme }),
 		});
 		return { text: JSON.stringify(structured), structured };

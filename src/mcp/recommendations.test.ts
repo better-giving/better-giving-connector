@@ -67,7 +67,7 @@ test("two past campaigns are enough history: the goal is their median raised, ro
 		suggestedAmounts: {
 			value: ["50.00", "100.00", "250.00", "500.00", "1000.00"].map(usd),
 			evidence:
-				"These are common amounts for a year-end appeal; your gifts so far are too few to base them on.",
+				"These are common amounts for a year-end appeal; your gifts so far don't show enough different amounts to base them on.",
 		},
 		endDays: {
 			value: 45,
@@ -128,6 +128,53 @@ test("24 gifts and one past campaign are below the threshold", () => {
 
 	expect(got.basedOnHistory).toBe(false);
 	expect(got.goal.value).toEqual(usd("50000.00"));
+});
+
+test("on Platform, one past campaign beside 25 gifts is still based on history", () => {
+	const got = recommend(
+		{
+			pastCampaigns: [past("c1", "Spring meals", "9000.00")],
+			gifts: GIFTS_25,
+		},
+		{ locale: "en-US", platform: true },
+	);
+
+	expect(got.basedOnHistory).toBe(true);
+	expect(got.goal.value).toEqual(usd("9000.00"));
+});
+
+test("on Platform, ended campaigns that raised nothing and name no appeal leave only starting points", () => {
+	const got = recommend(
+		{
+			pastCampaigns: [
+				past("c1", "Spring meals", "0.00"),
+				past("c2", "Summer camp", "0.00"),
+			],
+			gifts: [],
+		},
+		{ locale: "en-US", platform: true },
+	);
+
+	expect(got.basedOnHistory).toBe(false);
+	expect(got.goal.value).toEqual(usd("50000.00"));
+});
+
+test("a goal most past campaigns raised nothing toward doesn't say none raised money", () => {
+	const got = recommend(
+		{
+			pastCampaigns: [
+				past("c1", "Spring meals", "0.00"),
+				past("c2", "Summer camp", "0.00"),
+				past("c3", "Food pantry", "5000.00"),
+			],
+			gifts: [],
+		},
+		{ locale: "en-US" },
+	);
+
+	expect(got.goal.evidence).toBe(
+		"$50,000.00 is a common starting goal for a year-end appeal; your ended campaigns raised too little to base one on.",
+	);
 });
 
 test("gifts that snap to fewer than three clean amounts leave the theme's amounts", () => {

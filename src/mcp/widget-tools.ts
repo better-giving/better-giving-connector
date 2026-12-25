@@ -348,7 +348,8 @@ const { app_create_campaign, app_publish_campaign, app_end_campaign } =
 const APP_CREATE_CAMPAIGN: LocalSpec = {
 	tool: "app_create_campaign",
 	title: "Create a campaign draft from a preset",
-	description: `The campaign presets card's Create draft button: makes a draft campaign with the preset's goal, end date, suggested amounts and starter story. ${CARD_ONLY}`,
+	description: `The campaign presets card's Create draft button: makes a draft campaign with the preset's goal, end date and starter story. ${CARD_ONLY}`,
+	standaloneDescription: `The campaign presets card's Create draft button: makes a draft campaign with the preset's goal, end date, suggested amounts and starter story. ${CARD_ONLY}`,
 	input: app_create_campaign.args,
 	output: {
 		schema: CreateResult,

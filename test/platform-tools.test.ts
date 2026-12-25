@@ -141,6 +141,22 @@ test("publish-draft still asks to send the draft", async () => {
 	]);
 });
 
+test("start-campaign asks for no suggested amounts", async () => {
+	const { result } = await rpc(
+		await send("prompts/get", { name: "start-campaign" }),
+	);
+
+	expect(result.messages).toEqual([
+		{
+			role: "user",
+			content: {
+				type: "text",
+				text: "Start a new campaign for our nonprofit. Keep any goal, end date or name I've given, and recommend the rest (its goal, run length and theme) from our past campaigns.",
+			},
+		},
+	]);
+});
+
 test("update_campaign_settings offers a goal and end date, and no time zone or share message", async () => {
 	const tools: { name: string; inputSchema: { properties: object } }[] = (
 		await rpc(await send("tools/list"))
@@ -843,6 +859,35 @@ describe("descriptions", () => {
 		const text = JSON.stringify(tools);
 		expect(text).not.toContain("Not yet available");
 		expect(text).not.toContain("→");
+	});
+
+	test("no tool that sets up a campaign speaks of suggested amounts, its inputs included", async () => {
+		const tools: {
+			name: string;
+			description: string;
+			inputSchema: { properties: Record<string, { description?: string }> };
+		}[] = (await rpc(await send("tools/list"))).result.tools;
+		const named = (name: string) => tools.find((t) => t.name === name);
+
+		for (const name of [
+			"create_campaign",
+			"app_create_campaign",
+			"recommend_campaign_presets",
+		]) {
+			const listed = named(name);
+			expect({
+				name,
+				speaks: listed
+					? /suggested amounts/i.test(
+							JSON.stringify([listed.description, listed.inputSchema]),
+						)
+					: "not listed",
+			}).toEqual({ name, speaks: false });
+		}
+		// the preset's own words are among what was read above
+		expect(
+			named("create_campaign")?.inputSchema.properties.preset?.description,
+		).toContain("its goal, its end date");
 	});
 
 	test("publish_campaign keeps its own title and never mentions unpublishing", async () => {

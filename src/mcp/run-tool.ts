@@ -140,6 +140,7 @@ async function settle(
 					locale,
 					input,
 					replayed: replayed ?? false,
+					platform: connection.platform,
 				}),
 			);
 		if (!isActionSpec(spec)) return await answered(await spec.run(call));
@@ -153,7 +154,7 @@ async function settle(
 		const answer = { ...called, body: capped?.body ?? body };
 		const replayed = isKeyedAction(spec.action) && answer.status === 200;
 		const text = await answerText(spec, connection, input, answer, ctx, locale);
-		const cx = { locale, input, replayed };
+		const cx = { locale, input, replayed, platform: connection.platform };
 		const shown = await withCard(spec, call, answer.body);
 		return ok(present(spec, text, shown, cx, capped ?? undefined));
 	} catch (error) {
