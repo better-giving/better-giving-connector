@@ -1077,8 +1077,8 @@ const claudeRpc = async (method: string, params?: Record<string, unknown>) =>
 	(await rpc(await asClient(CLAUDE, method, params))).result;
 const skillText = async (): Promise<string> =>
 	(await claudeRpc("resources/read", { uri: SKILL_URI })).contents[0].text;
-/** A text's numbered lines: the menu's, then each entry's request. */
-const numbered = (text: string) => text.match(/^\d+\. .+$/gm);
+const offers = (text: string) =>
+	[...text.matchAll(/^ {3}- (.+)$/gm)].map((offer) => offer[1]);
 
 test("Claude is served one skill, better-giving, and can verify the file it loads against the listed entry", async () => {
 	await reconnect(null);
@@ -1109,40 +1109,105 @@ test("Claude is served one skill, better-giving, and can verify the file it load
 	);
 });
 
-test("the skill lists what the menu prompt lists, less on a read-only token", async () => {
+test("the skill offers what the connection can do, and only looking on a read-only token", async () => {
 	await reconnect(null);
-	const standalone = await skillText();
+	expect(offers(await skillText())).toEqual([
+		"Start a campaign",
+		"See how a campaign is doing",
+		"Look up a donor or a gift",
+		"Manage donation forms or see the donation page",
+	]);
+
 	readOnly = true;
 	const reading = await skillText();
-
-	expect(numbered(standalone)).toEqual(numbered(BETTER_GIVING_TEXT_FULL));
-	expect(numbered(reading)).toEqual(numbered(BETTER_GIVING_TEXT_READ_ONLY));
+	expect(offers(reading)).toEqual([
+		"See how a campaign is doing",
+		"Look up a donor or a gift",
+		"Look at donation forms or the donation page",
+	]);
+	expect(reading).not.toContain("suggest starting");
+	expect(reading).not.toContain("explicit yes");
 });
 
-test("the skill says to call no tool before a pick, and that neither the pick nor the opening request is a yes", async () => {
+test("the skill has publishing, ending and a live form change wait for a yes the opening request is not", async () => {
 	await reconnect(null);
 
 	const text = await skillText();
 
 	expect(text).toContain(
-		"Until they pick or ask for something else, call no tool.",
+		"Before publishing a campaign, ending one, changing a live donation form, adding a photo to a live campaign, or making any other change donors see at once, say what will change and wait for an explicit yes",
 	);
 	expect(text).toContain(
-		"neither the pick nor the request they opened with is that yes",
+		"Neither a pick from the offers nor the request they opened with is that yes.",
 	);
 });
 
-test("on a Platform connection the skill publishes a draft, where Standalone's publishes a campaign", async () => {
+test("the skill says which nonprofit is connected with the tool each kind of site has", async () => {
+	await reconnect(null);
+	expect(await skillText()).toContain(
+		"Call get_profile. Say in one line which nonprofit is connected.",
+	);
+
 	deployment.intercept(plainPlatform);
+	await reconnect(["memberships.list", "campaigns.get"]);
+	expect(await skillText()).toContain(
+		"Call list_nonprofits. Say in one line which nonprofit is connected: the one with `current` true. If they are an admin of others too, add that this connection works on that one only.",
+	);
+});
+
+test("the skill shows the campaigns, and suggests the first one where there are none", async () => {
 	await reconnect(null);
 
 	const text = await skillText();
 
-	expect(text).toContain("Publish my draft: Send a campaign's draft");
-	expect(text).not.toContain("Publish my campaign:");
+	expect(text).toContain(
+		"Show its campaigns with show_campaigns, or with list_campaigns when you don't have that tool.",
+	);
+	expect(text).toContain(
+		"If there are no campaigns yet, suggest starting the first one before the other offers, and leave out seeing how a campaign is doing.",
+	);
+	// the names the text sends Claude to are tools this connection has
+	expect(await toolNames()).toEqual(
+		expect.arrayContaining(["show_campaigns", "list_campaigns"]),
+	);
 });
 
-test("a connection offered no prompt declares no skill", async () => {
+test("the skill lists the offers even after a card, then waits for an answer", async () => {
+	await reconnect(null);
+
+	const text = await skillText();
+
+	// the server's instructions ask for one short line after a card, which would drop the offers
+	expect(text).toContain("list these offers even after a card");
+	expect(text).toContain("Then wait for their answer.");
+});
+
+test("the skill skips the welcome for a request typed after the command", async () => {
+	await reconnect(null);
+
+	expect(await skillText()).toContain(
+		"If they already asked for something specific, as in `/better-giving how is my campaign doing`, skip the welcome and do that. Asking to open Better Giving, or what it can do, gets the welcome.",
+	);
+});
+
+test("the skill reads the same whatever a request says about its client, so Claude can verify it", async () => {
+	await reconnect(null);
+	const read = async (capabilities: Record<string, unknown>) =>
+		(
+			await rpc(
+				await asClient(
+					CLAUDE,
+					"resources/read",
+					{ uri: SKILL_URI },
+					capabilities,
+				),
+			)
+		).result.contents[0].text;
+
+	expect(await read({})).toBe(await skillText());
+});
+
+test("a connection with nothing to offer declares no skill", async () => {
 	await reconnect([]);
 
 	const { capabilities } = await claudeRpc("server/discover");
