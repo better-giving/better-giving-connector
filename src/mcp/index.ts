@@ -41,7 +41,7 @@ import { LOCAL_TOOLS } from "./local";
 import { promptsFor, registerPrompts } from "./prompts";
 import { bodyOf } from "./read-pages";
 import { type RunToolContext, runTool, type ToolConnection } from "./run-tool";
-import { menuSkill } from "./skill";
+import { welcomeSkill } from "./skill";
 import { isActionSpec, isAppOnly, loggedName, type ToolSpec } from "./spec";
 import { resultsData } from "./widget-data";
 import { registerWidgetResources } from "./widget-resources";
@@ -249,16 +249,15 @@ function connectionServer(
 	const served = servedSpecs(connection, cards);
 	const allowed = readOnly ? served.filter(isRead) : served;
 	const specs = gemini ? allowed.filter((s) => !isCardTool(s)) : allowed;
-	const prompts = promptsFor(
-		new Set(specs.map((spec) => spec.tool)),
-		connection.platform,
-	);
+	const tools = new Set(specs.map((spec) => spec.tool));
+	const prompts = promptsFor(tools, connection.platform);
+	const skill = welcomeSkill(tools);
 	const server = new McpServer(
 		{ name: "Better Giving", version: "1.0.0", icons: [ICON] },
 		{
 			capabilities: { tools: {}, resources: {}, prompts: {} },
 			instructions: instructionsFor(connection, specs, readOnly, cards),
-			extensions: prompts.length > 0 ? [menuSkill(prompts)] : [],
+			extensions: skill ? [skill] : [],
 		},
 	);
 	for (const spec of specs) {
