@@ -218,6 +218,33 @@ describe("the campaign editor and the draft revision", () => {
 		expect(firstField(root).value).toBe("Changed");
 	});
 
+	it("puts the live page back after a discard, whatever was typed meanwhile", async () => {
+		const release: (() => void)[] = [];
+		const live: CampaignEditorData = {
+			...PENDING,
+			pendingDraft: false,
+			draftRevision: null,
+			page: {
+				pageKind: "blocks",
+				blocks: [{ type: "title", text: "Live title" }],
+			},
+		};
+		const root = await show(
+			PENDING,
+			() => new Promise((done) => release.push(() => done(answer(live)))),
+		);
+		await clickButton(root, "Discard draft edits");
+		await vi.waitFor(() => expect(release).toHaveLength(1));
+
+		await editField(root, "Typed meanwhile");
+		release[0]?.();
+
+		await vi.waitFor(() => expect(status(root)).toBe("Draft edits discarded."));
+		await flush();
+		expect(firstField(root).value).toBe("Live title");
+		expect(root.querySelector(".editor-saved")?.textContent).toBe("Saved");
+	});
+
 	it("offers no Discard when the data shows no pending draft", async () => {
 		const root = await show({
 			...LIVE,

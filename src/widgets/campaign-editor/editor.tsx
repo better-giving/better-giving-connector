@@ -125,7 +125,6 @@ export function CampaignEditor(props: { data: CampaignEditorData }) {
 	};
 
 	const discard = async () => {
-		const sent = latest.current;
 		setBusy("discard");
 		setError(null);
 		const res = await callTool(host, "app_discard_campaign_draft", {
@@ -137,7 +136,8 @@ export function CampaignEditor(props: { data: CampaignEditorData }) {
 			setError(res.error);
 			return;
 		}
-		apply(res.data, "Draft edits discarded.", sent);
+		// whatever the fields hold goes, text typed during the call included
+		apply(res.data, "Draft edits discarded.", latest.current);
 	};
 
 	const viewPage = (url: string) => {
