@@ -1897,7 +1897,7 @@
 		},
 		{
 			"name": "show_campaigns",
-			"title": "Show campaigns",
+			"title": "Campaigns",
 			"description": "Shows the operator their campaigns as cards with status and progress toward each goal (up to eight). Use it to browse campaigns; the cards open each campaign's results or editor.",
 			"inputSchema": {
 				"type": "object",
@@ -2043,7 +2043,7 @@
 				"destructiveHint": false,
 				"idempotentHint": true,
 				"openWorldHint": false,
-				"title": "Show campaigns"
+				"title": "Campaigns"
 			},
 			"_meta": {
 				"openai/toolInvocation/invoking": "Loading campaigns\u2026",

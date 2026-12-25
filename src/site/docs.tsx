@@ -253,6 +253,7 @@ export function DocsPage() {
 				<li>Press Connect. better.giving opens.</li>
 				<li>Sign in to your Better Giving account and press Allow.</li>
 				<li>You return to your AI assistant, connected to that one account.</li>
+				<li>To start, ask for what you need, like "Show me my campaigns."</li>
 			</ol>
 
 			<h3>In Gemini</h3>

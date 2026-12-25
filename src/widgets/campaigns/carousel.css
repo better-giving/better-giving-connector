@@ -75,11 +75,11 @@
 	font-size: var(--text-base);
 }
 
-/* wide enough: every card at once; narrower, the row scrolls */
+/* wide enough: every card at once, or a scrolling row when that would make them
+   too narrow to read; the cap keeps a lone card's button in view at full screen */
 @container (min-width: 900px) {
 	.carousel {
-		grid-auto-columns: minmax(0, 1fr);
-		overflow-x: visible;
+		grid-auto-columns: minmax(164px, 400px);
 	}
 }
 

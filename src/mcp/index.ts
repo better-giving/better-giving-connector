@@ -22,6 +22,7 @@ import { localeOf } from "../format";
 import { log } from "../log";
 import { RENDER_TOOLS, type WidgetName } from "../widgets/model";
 import { actionsFor, LINKS_ONLY, LIVE_EDITS_DRAFT } from "./actions";
+import iconPng from "./assets/icon.png";
 import { type Caller, callerOf, claudeDomain } from "./host";
 import { LOCAL_TOOLS } from "./local";
 import { registerPrompts } from "./prompts";
@@ -162,6 +163,15 @@ function sessionDetector(client: Pick<DeploymentClient, "hello">) {
 	};
 }
 
+// The mark from src/site/icon.ts, cropped to a 96px square so it reads at 16px.
+// Claude takes an icon only inline, and drops the whole server info past about
+// 16,000 characters. MCP 2026-07-28 repeats it on every result: keep it small.
+const ICON = {
+	src: `data:image/png;base64,${Buffer.from(iconPng).toString("base64")}`,
+	mimeType: "image/png",
+	sizes: ["96x96"],
+};
+
 function connectionServer(
 	connection: ToolConnection,
 	readOnly: boolean,
@@ -175,7 +185,7 @@ function connectionServer(
 	const served = servedSpecs(connection, cards);
 	const specs = readOnly ? served.filter(isRead) : served;
 	const server = new McpServer(
-		{ name: "Better Giving", version: "1.0.0" },
+		{ name: "Better Giving", version: "1.0.0", icons: [ICON] },
 		{
 			capabilities: { tools: {}, resources: {}, prompts: {} },
 			instructions: instructionsFor(connection.orgName, specs, readOnly, cards),
