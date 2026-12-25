@@ -90,6 +90,15 @@ const seeded = async (status: "draft" | "published") => {
 };
 
 describe("a site with the publish switch", () => {
+	test("the photo card says donors see a live campaign's new photo at once", async () => {
+		await serve("switch");
+		const id = await seeded("published");
+
+		const result = await tool("show_photo", { campaign_id: id });
+
+		expect(result.structuredContent).toMatchObject({ live: true });
+	});
+
 	test("publishing sends published true alone and says the campaign is live", async () => {
 		await serve("switch");
 		const id = await seeded("draft");
@@ -173,6 +182,16 @@ describe("a site with the publish switch", () => {
 		});
 	});
 
+	test("the editor publishes without an answer to where the gifts go", async () => {
+		await serve("switch");
+		const id = await seeded("draft");
+
+		const result = await tool("app_publish_campaign", { id });
+
+		expect(result.isError).toBeFalsy();
+		expect(publishes()).toEqual([{ published: true }]);
+	});
+
 	test("a card drawn before the switch that names a program publishes nothing", async () => {
 		await serve("switch");
 		const id = await seeded("draft");
@@ -189,6 +208,15 @@ describe("a site with the publish switch", () => {
 });
 
 describe.each(["older", "older-blocks"] as const)("an %s site", (site) => {
+	test("the photo card doesn't say donors see a live campaign's new photo at once", async () => {
+		await serve(site);
+		const id = await seeded("published");
+
+		const result = await tool("show_photo", { campaign_id: id });
+
+		expect(result.structuredContent).toMatchObject({ live: false });
+	});
+
 	test.each([
 		{ args: { gifts_go_to: "prg_1" } },
 		{ args: { gifts_go_to: "prg_1", published: true } },
@@ -424,6 +452,60 @@ describe("better.giving", () => {
 		expect(card.structuredContent).not.toHaveProperty("publishSwitch");
 	});
 });
+
+describe.each(["platform", "older", "older-blocks"] as const)(
+	"a card's publish that doesn't say where the gifts go (%s)",
+	(site) => {
+		test("is refused before any write when it is the first", async () => {
+			await serve(site);
+			const id = await seeded("draft");
+
+			const result = await tool("app_publish_campaign", { id });
+
+			expect(result.isError).toBe(true);
+			expect(said(result)).toBe(
+				"Nothing was published: ask in the chat to publish this campaign, so you can choose where the gifts go.",
+			);
+			expect(writes()).toEqual([]);
+			expect(await statusOf(id)).toBe("draft");
+		});
+
+		test("is no error on a campaign that is live already", async () => {
+			await serve(site);
+			const id = await seeded("published");
+
+			const result = await tool("app_publish_campaign", { id });
+
+			expect(result.isError).toBeFalsy();
+			expect(result.structuredContent).toMatchObject({
+				campaign: { status: "published" },
+			});
+		});
+	},
+);
+
+describe.each(["platform", "older", "older-blocks"] as const)(
+	"a card's publish of a campaign that has ended (%s)",
+	(site) => {
+		test.each([{}, { giftsGoTo: null }, { giftsGoTo: "prg_1" }])(
+			"is refused before any write, whatever it says of the gifts: %j",
+			async (answer) => {
+				await serve(site);
+				const id = await seeded("published");
+				await tool("end_campaign", { id });
+				deployment.calls.length = 0;
+
+				const result = await tool("app_publish_campaign", { id, ...answer });
+
+				expect(result.isError).toBe(true);
+				expect(said(result)).toBe(
+					"Nothing was published: this campaign has ended.",
+				);
+				expect(writes()).toEqual([]);
+			},
+		);
+	},
+);
 
 test.each([
 	["platform", true],

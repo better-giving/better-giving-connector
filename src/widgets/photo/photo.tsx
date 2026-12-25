@@ -197,6 +197,7 @@ export function PhotoCard(props: { data: PhotoData }) {
 	const { host } = useSession();
 	const locale = useLocale();
 	const altId = useId();
+	const atOnceId = useId();
 	const { data } = props;
 	const [alt, setAlt] = useState(data.suggestedAlt);
 	const [busy, setBusy] = useState(false);
@@ -244,6 +245,13 @@ export function PhotoCard(props: { data: PhotoData }) {
 	};
 
 	const shown = file?.previewUrl ?? data.current?.url ?? null;
+	const atOnce = data.live === true && (
+		<p class="muted" id={atOnceId}>
+			Donors see a new photo as soon as it's{" "}
+			{file && data.canUpload ? "set" : "uploaded"}.
+		</p>
+	);
+	const describedBy = data.live ? atOnceId : undefined;
 	return (
 		<Card
 			label="Cover photo"
@@ -276,10 +284,12 @@ export function PhotoCard(props: { data: PhotoData }) {
 							}
 						/>
 					</div>
+					{atOnce}
 					<div class="row">
 						{data.canUpload ? (
 							<Button
 								variant="primary"
+								describedBy={describedBy}
 								busy={busy}
 								disabled={done !== null}
 								onClick={() => void setCover()}
@@ -287,7 +297,11 @@ export function PhotoCard(props: { data: PhotoData }) {
 								Set as cover
 							</Button>
 						) : (
-							<Button variant="primary" onClick={() => void openLink()}>
+							<Button
+								variant="primary"
+								describedBy={describedBy}
+								onClick={() => void openLink()}
+							>
 								Open upload link
 							</Button>
 						)}
@@ -300,8 +314,13 @@ export function PhotoCard(props: { data: PhotoData }) {
 							? "This is the campaign's cover now. Drop a photo into the chat to replace it."
 							: "This campaign has no cover photo yet. Drop a photo into the chat to add one."}
 					</p>
+					{atOnce}
 					<div class="row">
-						<Button variant="secondary" onClick={() => void openLink()}>
+						<Button
+							variant="secondary"
+							describedBy={describedBy}
+							onClick={() => void openLink()}
+						>
 							Open upload link
 						</Button>
 					</div>

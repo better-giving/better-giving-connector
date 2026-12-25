@@ -663,21 +663,39 @@ test("the editor's upload link is for the hero, as better.giving names that slot
 	expect(deployment.calls.at(-1)?.body).toMatchObject({ slot: "hero" });
 });
 
-test("a live campaign with draft edits takes no new photo, which would leave them unpublishable", async () => {
-	const k = await liveWithDraft();
+test.each([
+	["app_photo_upload_link", (id: string) => ({ id })],
+	[
+		"create_photo_upload_link",
+		(id: string) => ({ target: { kind: "campaign", id } }),
+	],
+] as const)(
+	"a live campaign with draft edits takes no new photo through %s, which would leave them unpublishable",
+	async (name, args) => {
+		const k = await liveWithDraft();
 
-	const result = await tool("app_photo_upload_link", { id: k.id });
+		const result = await tool(name, args(k.id));
 
-	expect(result.isError).toBe(true);
-	expect(result.content[0]?.text).toBe(
-		"This campaign has draft edits, and a new photo would go live at once and leave them unpublishable. Publish the draft edits or discard them, then change the photo.",
-	);
-	expect(writes()).toEqual([]);
+		expect(result.isError).toBe(true);
+		expect(result.content[0]?.text).toBe(
+			"This campaign has draft edits, and a new photo would go live at once and leave them unpublishable. Publish the draft edits or discard them, then change the photo.",
+		);
+		expect(writes()).toEqual([]);
 
-	await tool("publish_campaign", { id: k.id });
-	expect(
-		(await tool("app_photo_upload_link", { id: k.id })).isError,
-	).toBeUndefined();
+		await tool("publish_campaign", { id: k.id });
+		expect((await tool(name, args(k.id))).isError).toBeUndefined();
+	},
+);
+
+test("the photo card is told whether donors see a new cover at once", async () => {
+	const k = await live();
+	const draft = (await tool("create_campaign", { title: "Spring gala" }))
+		.structuredContent as Campaign;
+	const shown = async (id: string) =>
+		(await tool("show_photo", { campaign_id: id })).structuredContent;
+
+	expect(await shown(k.id)).toMatchObject({ live: true });
+	expect(await shown(draft.id)).toMatchObject({ live: false });
 });
 
 test("the editor shows a goal set in the chat after the draft page was saved", async () => {

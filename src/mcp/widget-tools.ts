@@ -25,7 +25,7 @@ import {
 import { createCampaignWithPreset } from "./campaign-presets";
 import { BLOCKS_EDIT, CONTENT_EDIT, composeLiveEdit } from "./draft-tools";
 import { setCampaignPhoto, uploadLink } from "./photo-upload";
-import { publishFromCard } from "./publish-switch";
+import { publishFromCard, publishInput } from "./publish-switch";
 import type { LocalCall, LocalSpec, ToolMeta } from "./spec";
 import { statusLines, ToolRefusal } from "./spec";
 import { OPEN_END_DATE } from "./summary";
@@ -314,7 +314,7 @@ const SET_CAMPAIGN_PHOTO: LocalSpec = {
 	tool: "set_campaign_photo",
 	title: "Set a campaign's cover photo",
 	description:
-		"Sets a campaign's cover photo from a photo the operator dropped into the chat (JPEG, PNG or WebP, at most 4 MB). Donors can see a live campaign's new cover as soon as it is uploaded, so for a live one get the operator's yes in the chat first. If it can't be set here, the answer carries a one-time link for the operator to upload it themselves. An ended campaign takes no new photo.",
+		"Sets a campaign's cover photo from a photo the operator dropped into the chat (JPEG, PNG or WebP, at most 4 MB). Donors can see a live campaign's new cover as soon as it is uploaded, so for a live one get the operator's yes in the chat first. If it can't be set here, the answer carries a one-time link for the operator to upload it themselves. An ended campaign takes no new photo, and a live one with draft edits takes none until they are published or discarded.",
 	standaloneDescription:
 		"Sets a campaign's cover photo from a photo the operator dropped into the chat (JPEG, PNG or WebP, at most 4 MB). Donors can see a live campaign's new cover as soon as it is set, so for a live one get the operator's yes in the chat first. If it can't be set here, the answer carries a one-time link for the operator to upload it themselves. An ended campaign takes no new photo.",
 	input: z.strictObject({ campaign_id: id, photo: photoFile }),
@@ -425,10 +425,11 @@ const APP_PUBLISH_CAMPAIGN: LocalSpec = {
 				throw new ToolRefusal("rejected", partlyPublished(published));
 			}
 		} else {
-			await call.client.call(call.connection, "campaigns.publish", {
-				id: campaignId,
-				gifts_go_to: giftsGoTo,
-			});
+			await call.client.call(
+				call.connection,
+				"campaigns.publish",
+				publishInput(campaignId, campaign, giftsGoTo),
+			);
 		}
 		return answer(await resultsData(call, campaignId));
 	},

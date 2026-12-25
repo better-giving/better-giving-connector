@@ -178,7 +178,7 @@ const LOCAL_DOCS: Record<LocalToolName, ToolDoc> = {
 	},
 	app_photo_upload_link: {
 		class: "Sensitive write",
-		effects: `Makes a single-use upload link for the photo card. ${CARD_BUTTON}`,
+		effects: `Makes a single-use upload link for the photo card or the campaign editor. ${CARD_BUTTON}`,
 	},
 };
 

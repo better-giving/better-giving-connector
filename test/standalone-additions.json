@@ -2941,6 +2941,9 @@
 					"canUpload": {
 						"type": "boolean"
 					},
+					"live": {
+						"type": "boolean"
+					},
 					"imageOrigins": {
 						"type": "array",
 						"items": {
@@ -3215,7 +3218,7 @@
 						"type": "boolean"
 					}
 				},
-				"required": ["id", "giftsGoTo"],
+				"required": ["id"],
 				"additionalProperties": false
 			},
 			"outputSchema": {

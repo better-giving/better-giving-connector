@@ -260,6 +260,8 @@ export const PhotoData = z.object({
 	uploadUrl: Url.nullable(),
 	/** The deployment takes a cover through the connector (app_set_campaign_photo). */
 	canUpload: z.boolean(),
+	/** Donors see a new cover at once: the campaign is live, and its site doesn't hold the photo until the next publish. */
+	live: z.boolean().optional(),
 	imageOrigins: ImageOrigins,
 });
 export type PhotoData = z.infer<typeof PhotoData>;
@@ -288,7 +290,12 @@ export const APP_TOOLS = {
 		 * `published: false` unpublishes, where `publishSwitch` is true.
 		 */
 		args: CampaignId.extend({
-			giftsGoTo: z.string().nullable(),
+			/**
+			 * Where the first publish sends the gifts, as the operator chose: a
+			 * program id, or null for the general fund. Left out where nobody
+			 * asked. With the publish switch, null means nothing.
+			 */
+			giftsGoTo: z.string().nullable().optional(),
 			published: z.boolean().optional(),
 		}),
 		result: CampaignResultsData,

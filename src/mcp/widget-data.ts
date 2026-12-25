@@ -397,6 +397,11 @@ export async function photoData(
 		suggestedAlt: title === "" ? "" : `Photo for ${title}`,
 		uploadUrl: null,
 		canUpload: serves(c, "photos.upload_link"),
+		// an older Standalone site holds a live campaign's new photo until the next publish
+		live:
+			isLive(campaign) &&
+			(c.connection.platform ||
+				typeof campaign.has_unpublished_changes !== "boolean"),
 		imageOrigins: imageOrigins(c),
 	};
 }

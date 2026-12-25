@@ -154,6 +154,47 @@ describe("better.giving's page in the editor", () => {
 	);
 });
 
+describe("better.giving's longest story", () => {
+	const story = (text: string): CampaignEditorData => ({
+		...EDITOR,
+		page: {
+			pageKind: "blocks",
+			blocks: blocks.map((b) => (b.type === "story" ? { ...b, text } : b)),
+		},
+	});
+	const problem = (root: HTMLElement) => {
+		const [id = ""] =
+			field(root, "Story").getAttribute("aria-describedby")?.split(" ") ?? [];
+		return document.getElementById(id)?.textContent;
+	};
+
+	it("is held at Save past 10,000 characters, with the reason", async () => {
+		const root = await show(EDITOR);
+
+		await type(root, "Story", "a".repeat(10_250));
+
+		expect(button(root, "Save")?.disabled).toBe(true);
+		expect(field(root, "Story").getAttribute("aria-invalid")).toBe("true");
+		expect(problem(root)).toBe(
+			"Shorten the story to 10,000 characters or fewer. It has 10,250.",
+		);
+		await type(root, "Story", "a".repeat(10_000));
+		expect(button(root, "Save")?.disabled).toBe(false);
+	});
+
+	it("holds only an edit of its own when it was that long already, as the site takes it back unchanged", async () => {
+		const root = await show(story("a".repeat(10_250)));
+
+		await type(root, "Title", "Storm relief");
+
+		expect(button(root, "Save")?.disabled).toBe(false);
+		expect(problem(root)).toBe("");
+
+		await type(root, "Story", "a".repeat(10_251));
+		expect(button(root, "Save")?.disabled).toBe(true);
+	});
+});
+
 describe("the editor's cover photo", () => {
 	it("is shown, and replaced through a one-time upload page", async () => {
 		const root = await show(EDITOR);
@@ -252,6 +293,24 @@ describe("a Standalone page in the editor", () => {
 				faq: [{ question: "Where do gifts go?", answer: doc("To food.") }],
 			},
 		});
+	});
+
+	it.each([
+		["What amount 1 buys", "Enter what this amount buys."],
+		["Question 1", "Enter a question."],
+	])("holds Save on an emptied %s, and says why", async (label, why) => {
+		const root = await show(CONTENT_EDITOR);
+
+		await type(root, "Heading", "New heading");
+		await type(root, label, "");
+
+		expect(button(root, "Save")?.disabled).toBe(true);
+		const box = field(root, label);
+		expect(box.getAttribute("aria-invalid")).toBe("true");
+		expect(
+			document.getElementById(box.getAttribute("aria-describedby") ?? "")
+				?.textContent,
+		).toBe(why);
 	});
 
 	it("saves only what was edited, so a photo uploaded meanwhile stays", async () => {
@@ -376,6 +435,44 @@ describe("an edit typed and undone again", () => {
 			pageKind: "content",
 			content: { heading: "After" },
 		});
+	});
+});
+
+describe("an ended campaign in the editor", () => {
+	it.each([
+		["a better.giving draft", EDITOR],
+		["a live Standalone campaign", CONTENT_EDITOR],
+	])("is the only one whose fields are read-only, not %s", async (_, data) => {
+		const root = await show(data);
+		const boxes = [
+			...root.querySelectorAll<HTMLInputElement>(".ds-field-input"),
+		];
+
+		expect(boxes.length).toBeGreaterThan(2);
+		expect(boxes.filter((box) => box.readOnly)).toEqual([]);
+	});
+
+	it.each([
+		["better.giving", EDITOR],
+		["Standalone", CONTENT_EDITOR],
+	])("can be read and not edited, and says why (%s)", async (_, data) => {
+		const root = await show({
+			...data,
+			campaign: { ...data.campaign, status: "ended" },
+			publishPicksFund: undefined,
+		});
+
+		expect(root.textContent).toContain(
+			"This campaign has ended, so its page can't be edited.",
+		);
+		const boxes = [
+			...root.querySelectorAll<HTMLInputElement>(".ds-field-input"),
+		];
+		expect(boxes.length).toBeGreaterThan(2);
+		expect(boxes.filter((box) => !box.readOnly)).toEqual([]);
+		expect(
+			[...root.querySelectorAll("button")].map((b) => b.textContent),
+		).toEqual(["Close"]);
 	});
 });
 

@@ -94,24 +94,36 @@ const DRAFT_PENDING =
 	"This campaign has draft edits, and a new photo would go live at once and leave them unpublishable. Publish the draft edits or discard them, then change the photo.";
 const OFF_SITE_LINK = "The site's upload page isn't on the connected site.";
 
+type SiteCall = Pick<LocalCall, "connection" | "client" | "drafts">;
+
 /**
- * A fresh single-use link for the campaign's cover, from the site; null when
- * the site's answer names no page on the connection's own origin, which is
- * never handed out. Refused while a live campaign has draft edits: its new
- * photo goes live at once and moves the version those edits wait on, so they
- * could no longer be published.
+ * Refuses a new photo while a live campaign has draft edits: it goes live at
+ * once and moves the version those edits wait on, so they could no longer be
+ * published.
  */
-export async function uploadLink(
-	call: Pick<LocalCall, "connection" | "client" | "drafts">,
+export async function refusePhotoOverDraft(
+	call: SiteCall,
 	campaignId: string,
-): Promise<UploadLink | null> {
-	const { connection, client } = call;
+): Promise<void> {
 	if (
-		connection.platform &&
+		call.connection.platform &&
 		(await pendingDraft(call, campaignId)) !== null &&
 		isLive(await readCampaign(call, campaignId))
 	)
 		throw new ToolRefusal("rejected", DRAFT_PENDING);
+}
+
+/**
+ * A fresh single-use link for the campaign's cover, from the site; null when
+ * the site's answer names no page on the connection's own origin, which is
+ * never handed out. Refused as `refusePhotoOverDraft` says.
+ */
+export async function uploadLink(
+	call: SiteCall,
+	campaignId: string,
+): Promise<UploadLink | null> {
+	const { connection, client } = call;
+	await refusePhotoOverDraft(call, campaignId);
 	const { body } = await client.call(connection, "photos.upload_link", {
 		target: { kind: "campaign", id: campaignId },
 		slot: connection.platform ? "hero" : "cover",

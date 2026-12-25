@@ -509,7 +509,7 @@ describe.each(MCP_VERSIONS)("over MCP %s", (v) => {
 				"theme",
 				"title",
 			],
-			app_publish_campaign: ["giftsGoTo", "id"],
+			app_publish_campaign: ["id"],
 			app_end_campaign: ["id"],
 			app_get_campaign_editor: ["id"],
 			app_save_campaign_edit: ["expectedVersion", "id", "page"],

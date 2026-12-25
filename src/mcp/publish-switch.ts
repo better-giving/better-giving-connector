@@ -110,11 +110,15 @@ const CARD_OUTDATED =
 export async function publishFromCard(
 	call: SiteCall,
 	id: string,
-	{ published, giftsGoTo }: { published: boolean; giftsGoTo: string | null },
+	{
+		published,
+		giftsGoTo,
+	}: { published: boolean; giftsGoTo: string | null | undefined },
 ): Promise<void> {
 	const { campaign, model } = await readSite(call, id, published);
 	if (model === "switch") {
-		if (giftsGoTo !== null) throw new ToolRefusal("rejected", CARD_OUTDATED);
+		if (typeof giftsGoTo === "string")
+			throw new ToolRefusal("rejected", CARD_OUTDATED);
 		await call.client.call(call.connection, "campaigns.publish", {
 			id,
 			published,
@@ -123,8 +127,30 @@ export async function publishFromCard(
 	}
 	// it takes gifts_go_to at the first publish alone, and this one is live
 	if (isLive(campaign)) return;
-	await call.client.call(call.connection, "campaigns.publish", {
-		id,
-		gifts_go_to: giftsGoTo,
-	});
+	await call.client.call(
+		call.connection,
+		"campaigns.publish",
+		publishInput(id, campaign, giftsGoTo),
+	);
+}
+
+const FUND_NOT_ASKED =
+	"Nothing was published: ask in the chat to publish this campaign, so you can choose where the gifts go.";
+const ENDED = "Nothing was published: this campaign has ended.";
+
+/**
+ * What a card's publish of a campaign that isn't live sends to a site that
+ * sets where the gifts go at the first publish. Refused when the campaign has
+ * ended, which an older Standalone site sent no gifts_go_to would put live
+ * again, and when the card didn't ask where the gifts go.
+ */
+export function publishInput(
+	id: string,
+	campaign: Body,
+	giftsGoTo: string | null | undefined,
+): Body {
+	if (campaign.status === "ended") throw new ToolRefusal("rejected", ENDED);
+	if (giftsGoTo === undefined)
+		throw new ToolRefusal("rejected", FUND_NOT_ASKED);
+	return { id, gifts_go_to: giftsGoTo };
 }

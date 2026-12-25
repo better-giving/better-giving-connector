@@ -5,7 +5,13 @@ import { StatusBadge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { callTool } from "../ui/tools";
 import { useSession } from "../ui/widget";
-import { hasValidGoal, hasValidTitle, PageFields } from "./fields";
+import {
+	hasValidContent,
+	hasValidGoal,
+	hasValidStory,
+	hasValidTitle,
+	PageFields,
+} from "./fields";
 import "./editor.css";
 
 /** What a save sends of `page`: only the content edited since it was `loaded`, so a photo uploaded meanwhile isn't put back. Blocks go whole, as the site takes them. */
@@ -109,19 +115,16 @@ export function CampaignEditor(props: { data: CampaignEditorData }) {
 		setError(null);
 		const res = await callTool(host, "app_publish_campaign", {
 			id: campaign.id,
-			giftsGoTo: null,
 		});
-		if (!res.ok) {
-			setBusy(null);
-			setError(res.error);
-			return;
-		}
+		// a refused publish may have sent a part, which moves the version a save must name
 		const refreshed = await callTool(host, "app_get_campaign_editor", {
 			id: campaign.id,
 		});
 		setBusy(null);
-		if (refreshed.ok) apply(refreshed.data, "Published.", sent);
-		else setStatus("Published.");
+		const message = res.ok ? "Published." : "";
+		if (!res.ok) setError(res.error);
+		if (refreshed.ok) apply(refreshed.data, message, sent);
+		else setStatus(message);
 	};
 
 	const discard = async () => {
@@ -152,7 +155,11 @@ export function CampaignEditor(props: { data: CampaignEditorData }) {
 	};
 
 	const pageUrl = live ? campaign.url : null;
-	const canSave = !ended && hasValidTitle(page) && hasValidGoal(page);
+	const canSave =
+		hasValidTitle(page) &&
+		hasValidStory(page, data.page) &&
+		hasValidGoal(page) &&
+		hasValidContent(page);
 	const savedLine = dirty ? "Unsaved changes" : "Saved";
 
 	// fullscreen is the host's own surface; in the chat the editor needs an edge
@@ -186,15 +193,17 @@ export function CampaignEditor(props: { data: CampaignEditorData }) {
 							Discard draft edits
 						</Button>
 					)}
-					<Button
-						variant="secondary"
-						busy={busy === "save"}
-						disabled={busy !== null || !dirty || !canSave}
-						onClick={() => void save()}
-					>
-						Save
-					</Button>
-					{(live ? savesAsDraft : !data.publishPicksFund) && (
+					{!ended && (
+						<Button
+							variant="secondary"
+							busy={busy === "save"}
+							disabled={busy !== null || !dirty || !canSave}
+							onClick={() => void save()}
+						>
+							Save
+						</Button>
+					)}
+					{(live ? savesAsDraft : !ended && !data.publishPicksFund) && (
 						<Button
 							variant="primary"
 							busy={busy === "publish"}
@@ -212,8 +221,13 @@ export function CampaignEditor(props: { data: CampaignEditorData }) {
 			</header>
 			{data.publishPicksFund && (
 				<p class="muted">
-					Save your edits, then ask in the chat to publish, so you can choose
-					where the gifts go.
+					Save your edits, then ask in the chat to publish. The first publish
+					sets where the gifts go.
+				</p>
+			)}
+			{ended && (
+				<p class="muted">
+					This campaign has ended, so its page can't be edited.
 				</p>
 			)}
 			{error && (
