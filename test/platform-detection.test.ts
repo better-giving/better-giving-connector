@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createApp } from "../src/app";
 import type { Db } from "../src/db";
 import { ACTIONS } from "../src/mcp/actions";
+import { LOCAL_TOOLS } from "../src/mcp/local";
 import {
 	type FakeDeployment,
 	fakeDeployment,
@@ -23,9 +24,13 @@ let call: Call;
 let bearer: string;
 let rpcId = 0;
 
-beforeEach(async () => {
+async function connect({ platform = true, ownSite = false } = {}) {
 	db = await freshDb();
-	deployment = fakeDeployment({ name: "Hope Shelter", platform: true });
+	deployment = fakeDeployment({
+		name: "Hope Shelter",
+		platform,
+		ownSite,
+	});
 	const app = createApp({
 		env,
 		db,
@@ -36,6 +41,10 @@ beforeEach(async () => {
 	await warmUp(call);
 	bearer = `Bearer ${(await connectFlow(call, deployment, BASE).connect()).access_token}`;
 	deployment.calls.length = 0;
+}
+
+beforeEach(async () => {
+	await connect();
 	return () => db.close();
 });
 
@@ -76,6 +85,19 @@ const formCreates = () =>
 const failHello = (answer: () => Response | Promise<Response>) =>
 	deployment.intercept((req) =>
 		new URL(req.url).pathname === "/connector/v1/hello" ? answer() : undefined,
+	);
+
+const answerCatalog = (answer: () => Response) =>
+	deployment.intercept((req) =>
+		new URL(req.url).pathname === "/connector/v1/content/catalog"
+			? answer()
+			: undefined,
+	);
+
+const problem = (status: number, code: string) =>
+	Response.json(
+		{ code, status },
+		{ status, headers: { "content-type": "application/problem+json" } },
 	);
 
 const standalonePhoto = ACTIONS.find(
@@ -150,6 +172,17 @@ test("concurrent first requests share one hello", async () => {
 	expect(hellos()).toHaveLength(1);
 });
 
+test("a first request that never finishes doesn't hold up the ones after it", async () => {
+	failHello(() => new Promise<Response>(() => {}));
+	void listTools();
+	await vi.waitFor(() => expect(hellos()).toHaveLength(1));
+	deployment.intercept(null);
+
+	advance(MINUTE);
+
+	expect(await listTools()).toHaveLength(PLATFORM_TOOLS.length);
+});
+
 test("a failed hello is asked again once five minutes have passed", async () => {
 	failHello(() => new Response("down", { status: 500 }));
 	await listTools();
@@ -169,7 +202,12 @@ test("a failed hello is asked again once five minutes have passed", async () => 
 	expect(hellos()).toHaveLength(2);
 });
 
-test("a hello answered as Platform is not asked again after five minutes", async () => {
+test.each([
+	["Platform", true],
+	["Standalone", false],
+])("a hello answered as %s is not asked again later", async (_, platform) => {
+	db.close();
+	await connect({ platform });
 	await listTools();
 
 	advance(30 * MINUTE);
@@ -227,6 +265,85 @@ test("a failed hello keeps the actions the row stored", async () => {
 	// and the connector's own: get_profile, recommend_campaign_presets and the
 	// eight widget tools whose actions the row holds
 	expect(names).toHaveLength(PLATFORM_READS.length + 2 + 8);
+});
+
+// A nonprofit whose own site better.giving hosts: hello and the list of
+// nonprofits are Platform's, and the site answers the rest.
+const ownSiteTools = [
+	...ACTIONS.filter(
+		(s) =>
+			s.tool !== "update_campaign_blocks" &&
+			s.tool !== "update_donation_page_blocks" &&
+			s.tool !== "get_block_catalog",
+	).map((s) => s.tool),
+	...LOCAL_TOOLS.filter((s) => s.platformOnly !== true).map((s) => s.tool),
+].sort();
+const settingsKeys = async () =>
+	Object.keys(
+		(await toolNamed("update_campaign_settings"))?.inputSchema
+			.properties as object,
+	);
+
+describe("a nonprofit's own site on better.giving", () => {
+	beforeEach(async () => {
+		db.close();
+		await connect({ ownSite: true });
+	});
+
+	test("is offered its site's tools, the time zone and page content among them, and still its list of nonprofits", async () => {
+		expect((await listTools()).map((t) => t.name).sort()).toEqual(ownSiteTools);
+		expect(await settingsKeys()).toContain("time_zone");
+		expect((await tool("list_nonprofits")).isError).toBeUndefined();
+	});
+
+	test.each([
+		[502, "site_disconnected"],
+		[503, "site_unavailable"],
+	])(
+		"is known by better.giving's %d %s while it can't answer",
+		async (status, code) => {
+			answerCatalog(() => problem(status, code));
+
+			expect((await listTools()).map((t) => t.name).sort()).toEqual(
+				ownSiteTools,
+			);
+		},
+	);
+
+	test.each([
+		[429, "rate_limited"],
+		[500, "internal_error"],
+	])(
+		"is asked again within a minute when a %d %s didn't say",
+		async (status, code) => {
+			answerCatalog(() => problem(status, code));
+			expect(await settingsKeys()).not.toContain("time_zone");
+			deployment.intercept(null);
+
+			advance(MINUTE);
+
+			expect(await settingsKeys()).toContain("time_zone");
+		},
+	);
+
+	test("keeps its tools while the site answers errors later on", async () => {
+		await listTools();
+		answerCatalog(() => problem(500, "internal"));
+
+		advance(30 * MINUTE);
+
+		expect(await settingsKeys()).toContain("time_zone");
+	});
+});
+
+test("a plain better.giving account is asked about a site once, and offered no time zone", async () => {
+	expect(await settingsKeys()).not.toContain("time_zone");
+	advance(30 * MINUTE);
+	await listTools();
+
+	expect(
+		deployment.calls.filter((c) => c.path === "/connector/v1/content/catalog"),
+	).toHaveLength(1);
 });
 
 test("a reconnect, a new row, asks hello again", async () => {

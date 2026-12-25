@@ -41,7 +41,7 @@ export type RunToolContext = {
 	dropConnection(userId: string): Promise<void>;
 };
 
-/** A stored connection as this session uses it: Platform or not, and on Platform the actions its hello lists now. */
+/** A stored connection as this session uses it: Platform or not, and through Platform the actions its hello lists now, or those of the nonprofit's own site there, which counts as not Platform. */
 export type ToolConnection = Connection & { platform: boolean };
 
 type Settled = { outcome: ToolOutcome; result: CallToolResult };

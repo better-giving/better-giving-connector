@@ -28,6 +28,7 @@ export {
 	type ChatClient,
 	isActionName,
 	knownActions,
+	OWN_SITE_ACTIONS,
 	replacementOf,
 	TOOL_ACTIONS,
 } from "./contract";

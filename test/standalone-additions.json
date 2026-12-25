@@ -323,6 +323,9 @@
 						},
 						"additionalProperties": {}
 					},
+					"openEndDate": {
+						"type": "string"
+					},
 					"layout": {
 						"type": "string"
 					},
@@ -3164,6 +3167,9 @@
 								"type": "null"
 							}
 						]
+					},
+					"openEndDate": {
+						"type": "string"
 					},
 					"replayed": {
 						"type": "boolean"

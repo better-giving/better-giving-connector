@@ -48,7 +48,7 @@ type Common = {
 	output: ToolOutput;
 	annotations: Hints;
 	_meta: ToolMeta;
-	/** Offered on Platform connections alone. */
+	/** Offered on Platform connections alone. An action tool is offered too where the connection's `actions` name its action, as for a nonprofit whose own site Platform hosts. */
 	platformOnly?: true;
 };
 

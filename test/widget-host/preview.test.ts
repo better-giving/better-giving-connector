@@ -63,12 +63,14 @@ describe("widget preview", () => {
 		expect(states.map((s) => `${s.widget}/${s.state}`).sort()).toEqual(
 			[
 				"campaign-create/created-no-gift-amounts",
+				"campaign-create/created-open-end-date",
 				"campaign-create/no-gift-amounts",
 				"campaign-create/presets",
 				"campaign-create/starting",
 				"campaign-editor/blocks",
 				"campaign-results/created",
 				"campaign-results/created-no-theme",
+				"campaign-results/created-open-end-date",
 				"campaign-results/draft",
 				"campaign-results/end-confirm",
 				"campaign-results/live",

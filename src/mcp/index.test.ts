@@ -157,6 +157,15 @@ test("the sign-in challenge names offline_access as the scope to request", async
 	);
 });
 
+/** Platform's hello, and its refusal of the content catalog to a nonprofit with no site of its own. */
+const plainPlatform = (req: Request): Response | undefined => {
+	const { pathname } = new URL(req.url);
+	if (pathname === "/connector/v1/hello") return Response.json(PLATFORM_HELLO);
+	return pathname === "/connector/v1/content/catalog"
+		? Response.json({ code: "invalid" }, { status: 422 })
+		: undefined;
+};
+
 const STANDALONE_LOCAL = LOCAL_TOOLS.filter((s) => s.platformOnly !== true);
 // list_nonprofits is Platform's alone
 const STANDALONE_ACTIONS = ACTIONS.filter((s) => s.tool !== "list_nonprofits");
@@ -193,11 +202,7 @@ test("tools/list offers only the tools whose action the deployment serves", asyn
 });
 
 test("tools/list offers a Platform deployment's tools from the tool names its hello lists", async () => {
-	deployment.intercept((req) =>
-		new URL(req.url).pathname === "/connector/v1/hello"
-			? Response.json(PLATFORM_HELLO)
-			: undefined,
-	);
+	deployment.intercept(plainPlatform);
 	const { actions } = await deploymentClient({
 		fetch: deployment.fetch,
 	}).hello(deployment.origin);
@@ -357,11 +362,7 @@ test("every Standalone tool carries its title in its annotations", async () => {
 });
 
 test("every Platform tool carries its title in its annotations", async () => {
-	deployment.intercept((req) =>
-		new URL(req.url).pathname === "/connector/v1/hello"
-			? Response.json(PLATFORM_HELLO)
-			: undefined,
-	);
+	deployment.intercept(plainPlatform);
 	const { actions } = await deploymentClient({
 		fetch: deployment.fetch,
 	}).hello(deployment.origin);
@@ -1132,11 +1133,7 @@ test("the skill says to call no tool before a pick, and that neither the pick no
 });
 
 test("on a Platform connection the skill publishes a draft, where Standalone's publishes a campaign", async () => {
-	deployment.intercept((req) =>
-		new URL(req.url).pathname === "/connector/v1/hello"
-			? Response.json(PLATFORM_HELLO)
-			: undefined,
-	);
+	deployment.intercept(plainPlatform);
 	await reconnect(null);
 
 	const text = await skillText();

@@ -83,6 +83,16 @@ export const replacementOf = (action: ActionName): ActionName | null =>
 		: null;
 
 /**
+ * What a nonprofit with its own site is served through Platform, which passes
+ * its keyed requests on to that site: every action but the block ones, which a
+ * site on Standalone's content release has replaced. Platform's hello takes no
+ * key, so it lists its own actions for every nonprofit and can't say this.
+ */
+export const OWN_SITE_ACTIONS: ActionName[] = (
+	Object.keys(ROUTES) as ActionName[]
+).filter((action) => replacementOf(action) === null);
+
+/**
  * Each action's tool name, the other spelling hello's `actions` arrives in:
  * Standalone lists contract names, Platform lists tool names. src/mcp/actions.ts
  * names the same pairs, and src/mcp/actions.test.ts holds the two equal.
@@ -144,7 +154,8 @@ export const knownActions = (value: unknown): ActionName[] | null =>
 /**
  * Whether hello's `actions` come from Platform, which lists tool names where
  * Standalone lists contract names: some tool name, and no contract name.
- * Platform-only behavior keys off this.
+ * Platform-only behavior keys off this, and off the nonprofit having no site of
+ * its own there.
  */
 function listsToolNames(value: unknown): boolean {
 	if (!Array.isArray(value)) return false;

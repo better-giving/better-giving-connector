@@ -28,6 +28,7 @@ import { setCampaignPhoto, uploadLink } from "./photo-upload";
 import { publishFromCard } from "./publish-switch";
 import type { LocalCall, LocalSpec, ToolMeta } from "./spec";
 import { statusLines, ToolRefusal } from "./spec";
+import { OPEN_END_DATE } from "./summary";
 import {
 	campaignsData,
 	createData,
@@ -357,9 +358,7 @@ const APP_CREATE_CAMPAIGN: LocalSpec = {
 			const data = body as CreateResult;
 			if (data.failedStep)
 				return `${replayed ? "Already created" : "Partly created"}: ${data.campaign.title}, ${data.failedStep} step failed`;
-			return replayed
-				? `Already created: ${data.campaign.title}`
-				: `Draft created: ${data.campaign.title}`;
+			return `${replayed ? "Already created" : "Draft created"}: ${data.campaign.title}${data.openEndDate ? OPEN_END_DATE : ""}`;
 		},
 	},
 	annotations: ADD,

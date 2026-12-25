@@ -17,7 +17,14 @@ import {
 	ConnectionKeyUnreadable,
 	type Connections,
 } from "../db";
-import type { ActionName, ChatClient, DeploymentClient } from "../deployment";
+import {
+	type ActionName,
+	type ChatClient,
+	type DeploymentClient,
+	DeploymentFailed,
+	DeploymentRejected,
+	OWN_SITE_ACTIONS,
+} from "../deployment";
 import { localeOf } from "../format";
 import { log, type ToolOutcome } from "../log";
 import { RENDER_TOOLS, type WidgetName } from "../widgets/model";
@@ -123,23 +130,55 @@ export function mcpRoute(deps: McpDeps): Hono {
 // long before hello is asked again, so a brief outage or a temporary redirect
 // doesn't pin a Platform site to Standalone.
 const UNSETTLED_HELLO_MS = 5 * 60 * 1000;
+// Shorter where Platform didn't say whether the nonprofit has its own site: until
+// it does, that site's operator is offered Platform's tools. A settled answer is
+// kept, so a site's later errors never change its tools.
+const UNSETTLED_SITE_MS = 30 * 1000;
 const MAX_DETECTED = 1000;
 
-// What a hello settled for a connection: Platform's actions as it lists them
-// now, or null for Standalone. Only this is cached, never the row and its key.
-type Detection = { platformActions: ActionName[] | null } | null;
+// What was settled for a connection: Platform or not, and the actions served
+// where they aren't the row's own; null for a Standalone site as stored. Only
+// this is cached, never the row and its key.
+type Detection = Pick<ToolConnection, "platform" | "actions"> | null;
 type Detected = { detection: Promise<Detection>; expiresAt: number };
+
+/**
+ * Whether Platform passes this nonprofit's requests on to a site of its own,
+ * or null when the answer doesn't say. Read from the content catalog, which
+ * such a site serves; Platform refuses it to any other nonprofit, and answers
+ * the two codes below itself for a site that can't answer now.
+ */
+async function hasOwnSite(
+	client: Pick<DeploymentClient, "call">,
+	connection: Connection,
+): Promise<boolean | null> {
+	try {
+		await client.call(connection, "content.catalog", {});
+		return true;
+	} catch (error) {
+		if (error instanceof DeploymentRejected)
+			return error.problem?.code === "invalid" ? false : null;
+		if (
+			error instanceof DeploymentFailed &&
+			(error.problem.code === "site_unavailable" ||
+				error.problem.code === "site_disconnected")
+		)
+			return true;
+		return null;
+	}
+}
 
 /**
  * The connection as this session uses it: Platform or not, asked of its
  * deployment's hello (keyless) once per connection row this process sees; a
  * reconnect writes a new row, with a new createdAt, and is asked afresh.
  * Platform takes the actions its hello lists now, so a row stored before
- * Platform served its writes is offered them. Never throws: a hello that fails,
- * or answers from another origin, is Standalone with the stored actions, and
- * the real tool call meets whatever went wrong.
+ * Platform served its writes is offered them. A nonprofit whose own site
+ * answers through Platform is that Standalone site here. Never throws: a hello
+ * that fails, or answers from another origin, is Standalone with the stored
+ * actions, and the real tool call meets whatever went wrong.
  */
-function sessionDetector(client: Pick<DeploymentClient, "hello">) {
+function sessionDetector(client: Pick<DeploymentClient, "hello" | "call">) {
 	const detected = new Map<string, Detected>();
 
 	function detect(connection: Connection): Promise<Detection> {
@@ -151,10 +190,21 @@ function sessionDetector(client: Pick<DeploymentClient, "hello">) {
 			return null;
 		};
 		const entry: Detected = {
-			expiresAt: Number.POSITIVE_INFINITY,
-			detection: client.hello(connection.origin).then((hello) => {
+			// this short until it settles: a request cut off while it asks never
+			// does, and must not hold up every later one
+			expiresAt: Date.now() + UNSETTLED_SITE_MS,
+			detection: client.hello(connection.origin).then(async (hello) => {
 				if (hello.origin !== connection.origin) return unsettled();
-				return hello.platform ? { platformActions: hello.actions } : null;
+				const ownSite =
+					hello.platform && (await hasOwnSite(client, connection));
+				entry.expiresAt =
+					ownSite === null
+						? Date.now() + UNSETTLED_SITE_MS
+						: Number.POSITIVE_INFINITY;
+				if (!hello.platform) return null;
+				return ownSite
+					? { platform: false, actions: OWN_SITE_ACTIONS }
+					: { platform: true, actions: hello.actions };
 			}, unsettled),
 		};
 		detected.delete(id);
@@ -168,9 +218,7 @@ function sessionDetector(client: Pick<DeploymentClient, "hello">) {
 
 	return async (connection: Connection): Promise<ToolConnection> => {
 		const detection = await detect(connection);
-		return detection === null
-			? { ...connection, platform: false }
-			: { ...connection, platform: true, actions: detection.platformActions };
+		return { ...connection, platform: false, ...detection };
 	};
 }
 
@@ -257,13 +305,18 @@ function connectionServer(
 }
 
 // null `actions` (a connection made before this was stored, or a hello that
-// didn't state them) keeps every tool; otherwise only the tools whose actions
-// the deployment serves, so the chat is never offered one that can only fail.
+// didn't state them) keeps every tool but Platform's own; otherwise only the
+// tools whose actions the deployment serves, so the chat is never offered one
+// that can only fail.
 function servedSpecs(connection: ToolConnection, cards: boolean): ToolSpec[] {
 	const serves = (action: ActionName) =>
 		connection.actions === null || connection.actions.includes(action);
 	const specs = [
-		...actionsFor(connection.platform).filter((spec) => serves(spec.action)),
+		...actionsFor(connection.platform).filter((spec) =>
+			spec.platformOnly
+				? connection.actions?.includes(spec.action)
+				: serves(spec.action),
+		),
 		...LOCAL_TOOLS.filter(
 			(spec) =>
 				spec.needs.every(serves) &&

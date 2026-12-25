@@ -69,6 +69,7 @@ const campaignCreated = z.looseObject({
 		.enum(["create", "settings", "form", "page"])
 		.nullable()
 		.optional(),
+	openEndDate: z.string().optional(),
 	// what the draft's card shows, where the chat app shows cards
 	card: z.looseObject({}).optional(),
 });
@@ -174,6 +175,9 @@ const counted = (item: z.ZodType, one: string, many: string) =>
 			: onePage(count(list.data.length, locale, one, many), list.next_cursor),
 	);
 
+/** Ends a preset create's summary when its end date is still to be set. */
+export const OPEN_END_DATE = ", end date needs a time zone";
+
 /** Every action tool's output, by tool name. */
 export const OUTPUTS = {
 	list_campaigns: output(listOf(campaignItem), campaignsListed),
@@ -186,7 +190,7 @@ export const OUTPUTS = {
 		const title = k.campaign?.title ?? k.title;
 		if (k.failedStep)
 			return `${replayed ? "Already created" : "Partly created"}: ${title}, ${k.failedStep} step failed`;
-		return replayed ? `Already created: ${title}` : `Draft created: ${title}`;
+		return `${replayed ? "Already created" : "Draft created"}: ${title}${k.openEndDate ? OPEN_END_DATE : ""}`;
 	}),
 	update_campaign_blocks: output(campaign, (k) => `Page saved: ${k.title}`),
 	update_campaign_content: output(campaign, (k) => `Page saved: ${k.title}`),

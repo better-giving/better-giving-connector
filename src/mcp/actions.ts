@@ -323,7 +323,7 @@ export const ACTIONS = toolSpecs([
 		tool: "create_campaign",
 		action: "campaigns.create",
 		title: "Create a campaign",
-		description: `Creates a new draft campaign with the given title. ${createsAtOnce(`their goal and end date, ${CLOSEST_THEME}, and the suggested amounts recommend_campaign_presets returns for that theme`)} Donors cannot see it until it is published. ${LINKS_ONLY}`,
+		description: `Creates a new draft campaign with the given title. ${createsAtOnce(`their goal and end date, ${CLOSEST_THEME}, and the suggested amounts recommend_campaign_presets returns for that theme`)} Donors cannot see it until it is published. If the result says the end date needs a time zone, ask the operator which one. ${LINKS_ONLY}`,
 		input: z.strictObject({ title: z.string().trim().min(1), preset }),
 		output: OUTPUTS.create_campaign,
 		annotations: REPLAYS,
@@ -374,7 +374,10 @@ export const ACTIONS = toolSpecs([
 				.string()
 				.refine(isIanaTimeZone, "An IANA time zone, such as America/New_York.")
 				.nullable()
-				.optional(),
+				.optional()
+				.describe(
+					"The IANA time zone the end date's day ends in, such as America/New_York. Sent together with end_date; a campaign's first end date needs it. Ask the operator which one, and never choose it for them: it sets the hour the campaign closes.",
+				),
 			sharing: z
 				.strictObject({
 					message: z.string().nullable().optional(),
@@ -666,7 +669,8 @@ export const ACTIONS = toolSpecs([
 			}),
 		annotations: READ,
 		_meta: statusLines("Listing your nonprofits…", "Nonprofits listed"),
-		// a Standalone row with null actions would otherwise be offered it
+		// a Standalone row with null actions is not offered it; a nonprofit whose
+		// own site answers through Platform is, and Platform answers it
 		platformOnly: true,
 	},
 ]);
@@ -759,10 +763,6 @@ const PLATFORM_ACTIONS: readonly ActionSpec[] = ACTIONS.map((spec) => ({
 	...PLATFORM_CHANGES[spec.tool],
 }));
 
-const STANDALONE_ACTIONS: readonly ActionSpec[] = ACTIONS.filter(
-	(spec) => spec.platformOnly !== true,
-);
-
-/** The specs for a connection: Standalone's as above but the Platform-only ones, or Platform's with its changes. */
+/** The specs for a connection: Standalone's as above, or Platform's with its changes. */
 export const actionsFor = (platform: boolean): readonly ActionSpec[] =>
-	platform ? PLATFORM_ACTIONS : STANDALONE_ACTIONS;
+	platform ? PLATFORM_ACTIONS : ACTIONS;

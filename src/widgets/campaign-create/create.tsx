@@ -113,8 +113,14 @@ function Recommendations(props: { data: CampaignCreateData }) {
 	);
 }
 
-function Created(props: { result: CreateResult; onOpen: () => void }) {
-	const { campaign, failedStep, replayed } = props.result;
+function Created(props: {
+	result: CreateResult;
+	onOpen: () => void;
+	onSetEndDate: (day: string) => void;
+	error: string | null;
+}) {
+	const { campaign, failedStep, replayed, openEndDate } = props.result;
+	const date = useDate();
 	// the form step is always skipped, so it isn't listed
 	const steps = props.result.steps.flatMap(({ step, ...s }) =>
 		step === "form" ? [] : [{ ...s, step }],
@@ -149,10 +155,17 @@ function Created(props: { result: CreateResult; onOpen: () => void }) {
 					>
 						{replayed && s.step === "create"
 							? "Draft with this title found"
-							: STEP_LABEL[s.step]}
+							: s.step === "settings" && openEndDate
+								? "Goal set"
+								: STEP_LABEL[s.step]}
 						{s.detail ? <span class="muted"> · {s.detail}</span> : null}
 					</Check>
 				))}
+				{openEndDate && (
+					<Check state="todo">
+						End date {date(openEndDate)} needs a time zone
+					</Check>
+				)}
 			</ul>
 			{replayed && (
 				<p class="muted">
@@ -169,7 +182,18 @@ function Created(props: { result: CreateResult; onOpen: () => void }) {
 				<Button variant="primary" onClick={props.onOpen}>
 					Open draft
 				</Button>
+				{openEndDate && (
+					<Button
+						variant="secondary"
+						onClick={() => props.onSetEndDate(openEndDate)}
+					>
+						Set end date
+					</Button>
+				)}
 			</div>
+			<p class="error-line" role="alert">
+				{props.error}
+			</p>
 		</Card>
 	);
 }
@@ -192,8 +216,9 @@ export function CampaignCreate(props: { data: CampaignCreateData }) {
 	const giftAmounts = data.noGiftAmounts !== true;
 	const presetCard = usePresetCard(giftAmounts);
 
-	const openEditor = (result: CreateResult) =>
-		host
+	const openEditor = (result: CreateResult) => {
+		setError(null);
+		return host
 			.sendFollowUp(
 				`Open the editor for the draft campaign "${result.campaign.title}" (id ${result.campaign.id}).`,
 			)
@@ -202,6 +227,20 @@ export function CampaignCreate(props: { data: CampaignCreateData }) {
 					"Couldn't ask the chat to open it. Ask for the draft by name instead.",
 				),
 			);
+	};
+
+	const setEndDate = ({ campaign }: CreateResult, day: string) => {
+		setError(null);
+		return host
+			.sendFollowUp(
+				`Set the end date of the draft campaign "${campaign.title}" (id ${campaign.id}) to ${day}. First ask me which time zone it ends in.`,
+			)
+			.catch(() =>
+				setError(
+					"Couldn't ask the chat to set the end date. Ask it yourself, with the draft's name, the date and the time zone.",
+				),
+			);
+	};
 
 	const create = async (then: "stay" | "edit") => {
 		if (!preset) return;
@@ -218,7 +257,14 @@ export function CampaignCreate(props: { data: CampaignCreateData }) {
 	};
 
 	if (created) {
-		return <Created result={created} onOpen={() => void openEditor(created)} />;
+		return (
+			<Created
+				result={created}
+				onOpen={() => void openEditor(created)}
+				onSetEndDate={(day) => void setEndDate(created, day)}
+				error={error}
+			/>
+		);
 	}
 	const date = useDate();
 	const summary = preset

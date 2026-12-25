@@ -2,7 +2,7 @@ import { type Context, Hono, type MiddlewareHandler } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { z } from "zod";
 import type { Origin } from "../src/deployment/origin";
-import { PLATFORM_ACTION_OF } from "./platform-hello";
+import { PLATFORM_ACTION_OF, PLATFORM_HELLO } from "./platform-hello";
 
 /** Standalone's `MAX_NOTE`: the longest note a gift keeps. */
 const MAX_NOTE = 2_000;
@@ -26,6 +26,12 @@ const MAX_NOTE = 2_000;
 // `confirm_required`, a new form that names no campaign, create_form's optional
 // Idempotency-Key, and photo links for a campaign's hero alone. A campaign
 // there takes gifts on its own page, so a new one comes with no form.
+//
+// With `platform: true` and `ownSite: true` it is Platform for a nonprofit whose
+// own site Platform hosts: hello, which takes no key, and `/memberships` are
+// still Platform's, and every other keyed request is passed on
+// (packages/core/.server/connector/forward.ts there) to that site, a Standalone
+// content release.
 
 export const ALL_ACTIONS = [
 	"campaigns.list",
@@ -61,6 +67,9 @@ const REPLACED_BY: Record<string, string> = {
 	"donation_page.update_blocks": "donation_page.update_content",
 	"blocks.catalog": "content.catalog",
 };
+
+/** What Platform refuses by name, where it answers 404 for the rest it lacks. */
+const OWN_SITE_ONLY = [...Object.values(REPLACED_BY), "donation_page.reset"];
 
 /** What Standalone's content release serves: every action but the block ones. */
 export const CONTENT_ACTIONS = ALL_ACTIONS.filter(
@@ -226,6 +235,8 @@ export function fakeDeployment(
 		host?: string;
 		name?: string;
 		platform?: boolean;
+		/** Platform: the nonprofit has its own site, which answers its keyed requests. */
+		ownSite?: boolean;
 		/** Platform: false for a nonprofit with no slug, whose live campaigns have no public_url. */
 		nonprofitSlug?: boolean;
 		publishSwitch?: boolean;
@@ -238,11 +249,16 @@ export function fakeDeployment(
 	} = {},
 ): FakeDeployment {
 	const host = opts.host ?? "give.example.org";
+	const ownSite = opts.ownSite ?? false;
 	const state = newState(
 		host,
 		opts.name ?? "Give Example",
-		opts.platform ?? false,
+		opts.platform === true && !ownSite,
 	);
+	if (ownSite) {
+		state.ownSite = true;
+		state.actions = new Set([...CONTENT_ACTIONS, "memberships.list"]);
+	}
 	state.nonprofitSlug = opts.nonprofitSlug ?? true;
 	state.publishSwitch = opts.publishSwitch ?? false;
 	const defaultForm = state.forms.get("frm_1");
@@ -410,6 +426,8 @@ function newState(host: string, name: string, platform: boolean) {
 		name,
 		exchangeName: name,
 		platform,
+		// Platform's hello and memberships, over a Standalone site's own answers.
+		ownSite: false,
 		nonprofitSlug: true,
 		// Standalone: whether a page holds one version and publish is an on/off
 		// switch, or a draft sits beside the published page.
@@ -1066,6 +1084,18 @@ function deploymentApp(state: State) {
 					`${name} is no longer served: the page now picks its layout from its content. Use ${replacement} instead.`,
 				);
 			}
+			if (
+				state.platform &&
+				!state.actions.has(name) &&
+				OWN_SITE_ONLY.includes(name)
+			) {
+				return problem(
+					c,
+					422,
+					"invalid",
+					"This action belongs to nonprofits with their own site.",
+				);
+			}
 			if (!state.actions.has(name)) {
 				return problem(
 					c,
@@ -1139,21 +1169,23 @@ function deploymentApp(state: State) {
 			contract: 1,
 			release: state.release,
 			name: state.name,
-			actions: state.platform
-				? [
-						"hello",
-						"exchange",
-						"disconnect",
-						...Object.keys(PLATFORM_ACTION_OF).filter((tool) =>
-							state.actions.has(PLATFORM_ACTION_OF[tool] as string),
-						),
-						// Platform's own hello never lists it; a test serves it to model a
-						// release that does, and then hello has to say so.
-						...(state.actions.has("donations.record")
-							? ["record_donation"]
-							: []),
-					]
-				: [...state.actions],
+			actions: state.ownSite
+				? PLATFORM_HELLO.actions
+				: state.platform
+					? [
+							"hello",
+							"exchange",
+							"disconnect",
+							...Object.keys(PLATFORM_ACTION_OF).filter((tool) =>
+								state.actions.has(PLATFORM_ACTION_OF[tool] as string),
+							),
+							// Platform's own hello never lists it; a test serves it to model a
+							// release that does, and then hello has to say so.
+							...(state.actions.has("donations.record")
+								? ["record_donation"]
+								: []),
+						]
+					: [...state.actions],
 		}),
 	);
 	v1.use("/exchange", async (c, next) => {
@@ -1304,9 +1336,21 @@ function deploymentApp(state: State) {
 			const body = await parse(c, bodies.settings);
 			if (!body.ok) return body.res;
 			const { goal, end_date, time_zone, sharing } = body.data;
+			// The zone the end day ends in: read only when a date is sent, asked for
+			// where none is kept, and cleared with the date.
+			const zone = time_zone ?? k.settings.time_zone;
+			if (typeof end_date === "string" && zone === null) {
+				return invalid(c, {
+					path: "time_zone",
+					message:
+						'time_zone is the IANA zone the end day ends in, such as "America/New_York"; ask the operator which one',
+				});
+			}
 			if (goal !== undefined) k.settings.goal = goal;
-			if (end_date !== undefined) k.settings.end_date = end_date;
-			if (time_zone !== undefined) k.settings.time_zone = time_zone;
+			if (end_date !== undefined) {
+				k.settings.end_date = end_date;
+				k.settings.time_zone = end_date === null ? null : zone;
+			}
 			if (sharing === null) {
 				k.settings.sharing = { message: null, channels: null };
 			} else if (sharing) {
