@@ -79,11 +79,11 @@ export const promptsFor = (
 	);
 
 /** The prompts as a numbered menu. */
-export const menuLines = (offered: readonly PromptSpec[]) =>
+const menuLines = (offered: readonly PromptSpec[]) =>
 	offered.map((p, i) => `${i + 1}. ${p.title}: ${p.description}`).join("\n");
 
 /** What each menu entry asks for, under its number: that prompt's own text. */
-export const requestLines = (offered: readonly PromptSpec[]) =>
+const requestLines = (offered: readonly PromptSpec[]) =>
 	offered.map((p, i) => `${i + 1}. ${p.title}: "${p.text}"`).join("\n");
 
 /**
