@@ -18,7 +18,7 @@ const OFFERS: readonly Offer[] = [
 		needs: ["list_donors", "list_donations"],
 	},
 	{
-		text: "Manage donation forms or the donation page",
+		text: "Manage donation forms or see the donation page",
 		needs: [...FORMS_AND_PAGE, "update_form"],
 	},
 ];
@@ -27,7 +27,7 @@ const VIEW_FORMS: Offer = {
 	needs: FORMS_AND_PAGE,
 };
 
-// The changes donors see that wait for a yes, by the tool that makes each.
+// The changes the skill names as waiting for a yes, by the tool that makes each.
 const WAITS: Record<string, string> = {
 	publish_campaign: "publishing a campaign",
 	end_campaign: "ending one",
@@ -48,21 +48,25 @@ function skillText(has: (tool: string) => boolean, offers: string[]): string {
 			: "Call get_profile. Say in one line which nonprofit is connected.",
 		has("list_campaigns") &&
 			"Show its campaigns with show_campaigns, or with list_campaigns when you don't have that tool.",
-		`Ask what they want to do next, and offer these:\n${offers.map((offer) => `   - ${offer}`).join("\n")}`,
+		`Ask what they want to do next, and list these offers even after a card:\n${offers.map((offer) => `   - ${offer}`).join("\n")}`,
 	].filter((step) => step !== false);
 	const first =
 		has("list_campaigns") && has("create_campaign")
 			? "\n\nIf there are no campaigns yet, suggest starting the first one before the other offers."
 			: "";
-	const waits = Object.keys(WAITS)
+	const named = Object.keys(WAITS)
 		.filter(has)
-		.map((tool) => WAITS[tool]);
+		.map((tool) => WAITS[tool] as string);
+	const waits =
+		named.length > 0
+			? [...named, "making any other change donors see at once"]
+			: [];
 	const yes =
 		waits.length > 0
 			? `
 ## Changes donors see
 
-Before ${new Intl.ListFormat("en", { type: "disjunction" }).format(waits as string[])}, say what will change and wait for an explicit yes in this chat. Neither a pick from the offers nor the request they opened with is that yes.
+Before ${new Intl.ListFormat("en", { type: "disjunction" }).format(waits)}, say what will change and wait for an explicit yes in this chat. Neither a pick from the offers nor the request they opened with is that yes.
 `
 			: "";
 	return `---

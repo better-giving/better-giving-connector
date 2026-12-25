@@ -1115,7 +1115,7 @@ test("the skill offers what the connection can do, and only looking on a read-on
 		"Start a campaign",
 		"See how a campaign is doing",
 		"Look up a donor or a gift",
-		"Manage donation forms or the donation page",
+		"Manage donation forms or see the donation page",
 	]);
 
 	readOnly = true;
@@ -1135,7 +1135,7 @@ test("the skill has publishing, ending and a live form change wait for a yes the
 	const text = await skillText();
 
 	expect(text).toContain(
-		"Before publishing a campaign, ending one, or changing a live donation form, say what will change and wait for an explicit yes",
+		"Before publishing a campaign, ending one, changing a live donation form, or making any other change donors see at once, say what will change and wait for an explicit yes",
 	);
 	expect(text).toContain(
 		"Neither a pick from the offers nor the request they opened with is that yes.",
@@ -1144,11 +1144,40 @@ test("the skill has publishing, ending and a live form change wait for a yes the
 
 test("the skill says which nonprofit is connected with the tool each kind of site has", async () => {
 	await reconnect(null);
-	expect(await skillText()).toContain("Call get_profile.");
+	expect(await skillText()).toContain(
+		"Call get_profile. Say in one line which nonprofit is connected.",
+	);
 
 	deployment.intercept(plainPlatform);
 	await reconnect(["memberships.list", "campaigns.get"]);
-	expect(await skillText()).toContain("Call list_nonprofits.");
+	expect(await skillText()).toContain(
+		"Call list_nonprofits. Say in one line which nonprofit is connected: the one with `current` true.",
+	);
+});
+
+test("the skill shows the campaigns, and suggests the first one where there are none", async () => {
+	await reconnect(null);
+
+	const text = await skillText();
+
+	expect(text).toContain(
+		"Show its campaigns with show_campaigns, or with list_campaigns when you don't have that tool.",
+	);
+	expect(text).toContain(
+		"If there are no campaigns yet, suggest starting the first one before the other offers.",
+	);
+	// the names the text sends Claude to are tools this connection has
+	expect(await toolNames()).toEqual(
+		expect.arrayContaining(["show_campaigns", "list_campaigns"]),
+	);
+});
+
+test("the skill skips the welcome for a request typed after the command", async () => {
+	await reconnect(null);
+
+	expect(await skillText()).toContain(
+		"If they already said what they want, as in `/better-giving how is my campaign doing`, skip the welcome and do that.",
+	);
 });
 
 test("the skill reads the same whatever a request says about its client, so Claude can verify it", async () => {
