@@ -2,7 +2,7 @@
 // @vitest-environment happy-dom
 import type { AppBridge } from "@modelcontextprotocol/ext-apps/app-bridge";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CREATE } from "../../../test/widget-host/fixtures";
+import { CREATE, CREATED } from "../../../test/widget-host/fixtures";
 import { THEMES } from "../../presets/themes";
 import { CampaignCreateData, type CreateResult } from "../model";
 import {
@@ -20,7 +20,7 @@ const RESULT: CreateResult = {
 	steps: [
 		{ step: "create", status: "done" },
 		{ step: "settings", status: "done" },
-		{ step: "form", status: "done" },
+		{ step: "form", status: "skipped" },
 		{ step: "page", status: "done" },
 	],
 	failedStep: null,
@@ -34,6 +34,7 @@ const answer = (result: CreateResult) => ({
 async function mountForm(
 	result: CreateResult,
 	reply: () => Promise<ReturnType<typeof answer>> = async () => answer(result),
+	data: CampaignCreateData = CREATE,
 ) {
 	const { bridge, host } = await startHost({ context: {} });
 	bridge.oncalltool = reply satisfies AppBridge["oncalltool"];
@@ -41,15 +42,15 @@ async function mountForm(
 	const root = document.createElement("div");
 	document.body.append(root);
 	renderWidget(root, host, CampaignCreateData, CampaignCreate, "Loading…");
-	await bridge.sendToolResult({ content: [], structuredContent: CREATE });
+	await bridge.sendToolResult({ content: [], structuredContent: data });
 	await vi.waitFor(() =>
 		expect(root.querySelector(".ds-radio-cards")).not.toBeNull(),
 	);
 	return root;
 }
 
-async function createWith(result: CreateResult) {
-	const root = await mountForm(result);
+async function createWith(result: CreateResult, data?: CampaignCreateData) {
+	const root = await mountForm(result, undefined, data);
 	const create = [...root.querySelectorAll("button")].find(
 		(b) => b.textContent === "Create draft",
 	);
@@ -193,6 +194,37 @@ describe("the create card's presets", () => {
 		);
 		expect(boxes).toHaveLength(CREATE.presets.length);
 		for (const [, , w = 0, h = 1] of boxes) expect(w / h).toBeCloseTo(ratio);
+	});
+});
+
+describe("where the card shows gift amounts", () => {
+	it("recommends them beside the goal, length and theme", async () => {
+		const root = await mountForm(RESULT);
+
+		expect(
+			[...root.querySelectorAll(".rec > dt")].map((t) => t.textContent),
+		).toEqual(["Goal", "Gift amounts", "Length", "Theme"]);
+	});
+});
+
+describe("where the card shows no gift amounts", () => {
+	const data = { ...CREATE, noGiftAmounts: true };
+
+	it("offers none, on the presets or among the recommendations", async () => {
+		const root = await mountForm(RESULT, undefined, data);
+
+		expect(root.querySelector(".ds-amount-chips")).toBeNull();
+		expect(root.textContent).not.toContain("Gift amounts");
+	});
+
+	it("lists only what was done on the created draft, not the skipped form step", async () => {
+		const root = await createWith(CREATED, data);
+
+		const marks = [...root.querySelectorAll(".check")].map((c) => c.className);
+		expect(marks).toEqual(Array(3).fill("check check-done"));
+		expect(root.textContent).not.toContain(
+			"Donors give on the campaign's own page",
+		);
 	});
 });
 

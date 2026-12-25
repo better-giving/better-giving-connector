@@ -90,17 +90,32 @@ const money = z
 	.describe(
 		'An object with a decimal-string amount and a currency, such as {"amount": "100.00", "currency": "USD"}. A plain number is refused.',
 	);
-const preset = z
-	.strictObject({
-		theme: z.enum(THEME_NAMES),
-		goal: money,
-		end_date: date,
-		suggested_amounts: z.array(money).min(1).max(MAX_SUGGESTED_AMOUNTS),
-	})
+const presetFields = z.strictObject({
+	theme: z.enum(THEME_NAMES),
+	goal: money,
+	end_date: date,
+	suggested_amounts: z.array(money).min(1).max(MAX_SUGGESTED_AMOUNTS),
+});
+const presetSets = (sets: string) =>
+	`Sets up the new draft in the same call: ${sets}, and the theme's starter story for the operator to replace. recommend_campaign_presets suggests the values; a goal or end date the operator gave is sent as they gave it. Left out, only the draft is created.`;
+const preset = presetFields
 	.optional()
 	.describe(
-		`Sets up the new draft in the same call: its goal and end date, its donation form's suggested amounts (at most ${MAX_SUGGESTED_AMOUNTS}), and the theme's starter story for the operator to replace. recommend_campaign_presets suggests the values; a goal or end date the operator gave is sent as they gave it. Left out, only the draft is created.`,
+		presetSets(
+			`its goal and end date, its donation form's suggested amounts (at most ${MAX_SUGGESTED_AMOUNTS})`,
+		),
 	);
+// Amounts are still taken, for a chat holding the older tool list, and never sent on.
+const platformPreset = presetFields
+	.extend({
+		suggested_amounts: z
+			.array(money)
+			.max(MAX_SUGGESTED_AMOUNTS)
+			.default([])
+			.describe("Not used here: leave it out."),
+	})
+	.optional()
+	.describe(presetSets("its goal, its end date"));
 // With a preset, the create is the first of the writes that dress the draft.
 async function composePreset({ connection, client, input, locale }: LocalCall) {
 	if (input.preset === undefined) return null;
@@ -269,8 +284,10 @@ const BLOCK_SITES = "on sites with get_block_catalog";
 
 // A message that already names the goal and the end date is the whole brief:
 // what else a campaign needs, the preset has.
-const CREATES_AT_ONCE =
-	"When the operator has given a goal and an end date, create it at once and ask nothing: send preset with their goal and end date, the theme closest to their words (or, when none is, the one recommend_campaign_presets suggests), and the suggested amounts recommend_campaign_presets returns for that theme. If they gave no name, use a plain one from their own words and the year, such as Year-end giving 2026, and don't name a kind of appeal they didn't mention. When they have given only one of the two, ask for the other, then do the same.";
+const createsAtOnce = (preset: string) =>
+	`When the operator has given a goal and an end date, create it at once and ask nothing: send preset with ${preset}. If they gave no name, use a plain one from their own words and the year, such as Year-end giving 2026, and don't name a kind of appeal they didn't mention. When they have given only one of the two, ask for the other, then do the same.`;
+const CLOSEST_THEME =
+	"the theme closest to their words (or, when none is, the one recommend_campaign_presets suggests)";
 /** What create_campaign asks for on Platform when neither a goal nor an end date is given; where the preset card is offered, that card asks instead. */
 export const ASKS_FIRST =
 	"When they have given neither, ask in one message for the campaign's name (required), a fundraising goal in USD, an end date, and a few sentences of story; skip what they don't know. Confirm once with a one-line summary and wait for their yes, then create it.";
@@ -306,7 +323,7 @@ export const ACTIONS = toolSpecs([
 		tool: "create_campaign",
 		action: "campaigns.create",
 		title: "Create a campaign",
-		description: `Creates a new draft campaign with the given title. ${CREATES_AT_ONCE} Donors cannot see it until it is published. ${LINKS_ONLY}`,
+		description: `Creates a new draft campaign with the given title. ${createsAtOnce(`their goal and end date, ${CLOSEST_THEME}, and the suggested amounts recommend_campaign_presets returns for that theme`)} Donors cannot see it until it is published. ${LINKS_ONLY}`,
 		input: z.strictObject({ title: z.string().trim().min(1), preset }),
 		output: OUTPUTS.create_campaign,
 		annotations: REPLAYS,
@@ -664,8 +681,8 @@ const specOf = (tool: ToolName) => {
 
 // What Platform's writes add to the specs above: a campaign's version guard,
 // create_form's warning against a second call, updated_at on a form, photo
-// links for a campaign's hero alone, when public_url is null, and a create
-// that takes a title alone.
+// links for a campaign's hero alone, when public_url is null, a create that
+// takes a title alone, and campaigns that take gifts with no form made for them.
 const PLATFORM_CHANGES: Partial<
 	Record<ToolName, Partial<ActionSpec<ToolName>>>
 > = {
@@ -679,10 +696,10 @@ const PLATFORM_CHANGES: Partial<
 	},
 	// Platform refuses any key but the title.
 	create_campaign: {
-		description: `Creates a new draft campaign. ${CREATES_AT_ONCE} ${ASKS_FIRST} If a goal or an end date stays unknown, leave preset out and set the other with update_campaign_settings. Then, without asking again, put in a story they gave with update_campaign_blocks. Give each call the version the call before it returned. Reply in one sentence. Donors can't see the draft, and it has no public link, until it is published. ${LINKS_ONLY}`,
+		description: `Creates a new draft campaign. ${createsAtOnce(`their goal, their end date, and ${CLOSEST_THEME}`)} Donors give on the campaign's own page, so it needs no donation form: don't make or offer one for it. ${ASKS_FIRST} If a goal or an end date stays unknown, leave preset out and set the other with update_campaign_settings. Then, without asking again, put in a story they gave with update_campaign_blocks. Give each call the version the call before it returned. Reply in one sentence. Donors can't see the draft, and it has no public link, until it is published. ${LINKS_ONLY}`,
 		input: z.strictObject({
 			title: z.string().trim().min(1).max(TITLE_MAX),
-			preset,
+			preset: platformPreset,
 		}),
 	},
 	update_campaign_blocks: {
@@ -714,8 +731,12 @@ const PLATFORM_CHANGES: Partial<
 		_meta: statusLines("Publishing the campaign…", "Campaign published"),
 		compose: composePublish,
 	},
+	list_forms: {
+		description:
+			"Lists the site's donation forms (suggested amounts, frequencies, payment methods), including each form's id. A campaign takes gifts on its own page, so it needs no form made for it. A form with a campaign_id belongs to that campaign.",
+	},
 	create_form: {
-		description: `${specOf("create_form").description} Each call makes a new form, so after an unclear answer check with list_forms before calling again.`,
+		description: `${specOf("create_form").description} The form belongs to no campaign: a campaign takes gifts on its own page. Each call makes a new form, so after an unclear answer check with list_forms before calling again.`,
 	},
 	update_form: {
 		description:

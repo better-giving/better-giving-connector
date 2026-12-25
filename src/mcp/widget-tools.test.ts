@@ -118,7 +118,7 @@ test("the campaigns summary totals each currency on its own, never adding one to
 		status,
 		raised: { amount, currency },
 	});
-	const cx = { locale: "en-US", input: {}, replayed: false };
+	const cx = { locale: "en-US", input: {}, replayed: false, platform: false };
 
 	expect(
 		summary?.(

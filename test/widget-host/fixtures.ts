@@ -8,6 +8,7 @@ import type {
 	CampaignEditorData,
 	CampaignResultsData,
 	CampaignsData,
+	CreateResult,
 	PhotoData,
 	WidgetName,
 } from "../../src/widgets/model";
@@ -199,6 +200,29 @@ export const CREATE: CampaignCreateData = {
 	},
 };
 
+/** What Create draft answers for a new campaign: the form step is always skipped. */
+export const CREATED: CreateResult = {
+	campaign: {
+		id: "c-storm",
+		title: "Storm relief — Visayas",
+		version: "3",
+		status: "draft",
+	},
+	steps: [
+		{ step: "create", status: "done" },
+		{ step: "settings", status: "done" },
+		{
+			step: "form",
+			status: "skipped",
+			detail:
+				"Donors give on the campaign's own page, so it needs no donation form, and its gift amounts can't be set from here.",
+		},
+		{ step: "page", status: "done" },
+	],
+	failedStep: null,
+	replayed: false,
+};
+
 export const RESULTS_LIVE: CampaignResultsData = {
 	campaign: {
 		id: "c-winter",
@@ -221,6 +245,7 @@ export const RESULTS_LIVE: CampaignResultsData = {
 	pendingDraft: false,
 };
 
+// A Standalone site's, whose campaigns each have a donation form to get ready.
 const readiness = (done: { photo: boolean; story: boolean }) => [
 	{ id: "photo", label: "A photo is added", done: done.photo },
 	{ id: "goal", label: "A goal is set", done: true },
@@ -259,7 +284,12 @@ const SHOT_LIVE: CampaignResultsData = {
 
 const SHOT_DRAFT: CampaignResultsData = {
 	...SHOT_LIVE,
-	campaign: { ...SHOT_LIVE.campaign, status: "draft", url: null, version: "3" },
+	campaign: {
+		...SHOT_LIVE.campaign,
+		status: "draft",
+		url: null,
+		version: null,
+	},
 	raised: usd("0.00"),
 	donors: 0,
 	giftCount: 0,
@@ -272,7 +302,7 @@ const SHOT_DRAFT: CampaignResultsData = {
 	giftsGoTo: "p-disaster",
 };
 
-/** A draft fresh from its preset: no photo yet, the starter story still in place. */
+/** A better.giving draft fresh from its preset: no photo yet, the starter story still in place, and no form to get ready. */
 export const SHOT_CREATED: CampaignResultsData = {
 	...SHOT_DRAFT,
 	campaign: {
@@ -281,9 +311,14 @@ export const SHOT_CREATED: CampaignResultsData = {
 		title: "Year-end giving 2026",
 		goal: usd("12000.00"),
 		endDate: "2026-12-31",
+		version: "3",
 	},
 	picture: { url: null, theme: "year_end", origins: IMAGE_ORIGINS },
-	readiness: readiness({ photo: false, story: false }),
+	readiness: readiness({ photo: false, story: false }).filter(
+		(r) => r.id !== "form",
+	),
+	programs: [],
+	giftsGoTo: null,
 };
 
 export const EDITOR: CampaignEditorData = {
@@ -398,6 +433,14 @@ export const FIXTURES: Partial<Record<WidgetName, Record<string, Fixture>>> = {
 				},
 			},
 		},
+		"no-gift-amounts": {
+			result: { structuredContent: { ...CREATE, noGiftAmounts: true } },
+		},
+		"created-no-gift-amounts": {
+			result: { structuredContent: { ...CREATE, noGiftAmounts: true } },
+			calls: { app_create_campaign: () => ({ structuredContent: CREATED }) },
+			click: ["Create draft"],
+		},
 	},
 	"campaign-results": {
 		created: { result: { structuredContent: { card: SHOT_CREATED } } },
@@ -444,7 +487,12 @@ export const FIXTURES: Partial<Record<WidgetName, Record<string, Fixture>>> = {
 			result: {
 				structuredContent: {
 					...SHOT_LIVE,
-					campaign: { ...SHOT_LIVE.campaign, status: "draft", url: null },
+					campaign: {
+						...SHOT_LIVE.campaign,
+						status: "draft",
+						url: null,
+						version: null,
+					},
 					readiness: SHOT_DRAFT.readiness,
 					publishSwitch: true,
 				},

@@ -132,7 +132,7 @@ export const CampaignCreateData = z
 		presets: z.array(Preset).length(THEME_NAMES.length),
 		selected: Theme,
 		recommendations: z.object({
-			/** False: too little history, so the values are starting points. */
+			/** False: the goal, run length and theme are starting points; on Platform the gift amounts may still come from gifts. */
 			basedOnHistory: z.boolean(),
 			goal: recommendation(Money),
 			suggestedAmounts: recommendation(z.array(Money)),
@@ -140,6 +140,8 @@ export const CampaignCreateData = z
 			endDays: recommendation(z.int().positive()),
 			theme: recommendation(Theme),
 		}),
+		/** True on Platform: the card leaves gift amounts out. Standalone's card still shows them, though none are saved. */
+		noGiftAmounts: z.boolean().optional(),
 	})
 	.refine(
 		(data) =>

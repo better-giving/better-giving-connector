@@ -720,7 +720,6 @@ test("docs and support describe the connector and name the support address", asy
 	expect(docs).toContain("general fund");
 	expect(docs).not.toMatch(/bank transfer/i);
 	expect(docs).toContain("For the amount raised, use fundraising results.");
-	expect(docs).toContain("including the donation");
 	expect(docs).toContain("<h2>Example prompts</h2>");
 	expect(docs).toContain("<h2>Troubleshooting</h2>");
 	expect(docs).toContain("<h3>Available now</h3>");

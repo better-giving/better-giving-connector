@@ -21,9 +21,9 @@ let call: Call;
 let bearer: string;
 let rpcId = 0;
 
-beforeEach(async () => {
+async function serve({ platform = false } = {}) {
 	db = await freshDb();
-	deployment = fakeDeployment({ name: "Hope Shelter" });
+	deployment = fakeDeployment({ name: "Hope Shelter", platform });
 	const app = createApp({
 		env,
 		db,
@@ -36,6 +36,10 @@ beforeEach(async () => {
 	// hello is asked on the connection's first request; only the tool is under test
 	await send("tools/list");
 	deployment.calls.length = 0;
+}
+
+beforeEach(async () => {
+	await serve();
 	return () => db.close();
 });
 
@@ -122,6 +126,42 @@ test("with enough history, each field comes from it with the evidence behind it"
 			text: "Recommended from your history: a year-end appeal with a goal of $300.00, 5 suggested amounts and a 45-day run.",
 		},
 	]);
+});
+
+test("on Platform the summary line names no suggested amounts", async () => {
+	db.close();
+	await serve({ platform: true });
+	seedHistory();
+
+	const result = await recommend();
+
+	expect(result.isError).toBeUndefined();
+	expect(result.content[1]?.text).toBe(
+		"Recommended from your history: a year-end appeal with a goal of $300.00 and a 45-day run.",
+	);
+});
+
+test("on Platform, gifts with no ended campaign set the suggested amounts, and the tool and the card both call the rest a starting point", async () => {
+	db.close();
+	await serve({ platform: true });
+	for (let i = 1; i <= 25; i++)
+		deployment.seedGift({ amount: `${i * 10}.00`, date: "2026-03-01" });
+
+	const result = await recommend();
+	const card = await tool("show_campaign_create");
+
+	expect(result.structuredContent).toMatchObject({
+		basedOnHistory: false,
+		suggestedAmounts: {
+			value: ["30.00", "75.00", "100.00", "200.00", "250.00"].map(usd),
+		},
+	});
+	expect(result.content[1]?.text).toBe(
+		"Starting points for a year-end appeal, with too little history to tune them: a goal of $50,000.00 and a 45-day run.",
+	);
+	expect(card.structuredContent).toMatchObject({
+		recommendations: { basedOnHistory: false },
+	});
 });
 
 test("it reads only: ended campaigns, results and gifts, each a GET", async () => {

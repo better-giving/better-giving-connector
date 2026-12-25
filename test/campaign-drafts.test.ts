@@ -182,11 +182,11 @@ test("draft settings merge key by key, the later value winning", async () => {
 	const k = await live();
 
 	await tool("update_campaign_settings", { id: k.id, goal: usd("5000.00") });
-	await tool("update_campaign_settings", { id: k.id, end_date: "2027-01-31" });
+	await tool("update_campaign_settings", { id: k.id, end_date: "2099-01-31" });
 	await tool("update_campaign_settings", { id: k.id, goal: usd("6000.00") });
 
 	expect((await get(k.id)).pendingDraft).toMatchObject({
-		settings: { goal: usd("6000.00"), end_date: "2027-01-31" },
+		settings: { goal: usd("6000.00"), end_date: "2099-01-31" },
 		base_version: k.version,
 	});
 	expect(writes()).toEqual([]);
@@ -499,7 +499,7 @@ const onSite = async (id: string, settings: Record<string, unknown>) =>
 
 test("a draft the site moved past goes live once its edit is re-made against the campaign as it is now", async () => {
 	const k = await liveWithDraft();
-	await onSite(k.id, { end_date: "2031-01-31" });
+	await onSite(k.id, { end_date: "2099-01-31" });
 	const refused = await tool("publish_campaign", { id: k.id });
 	const now = await get(k.id);
 
@@ -521,14 +521,14 @@ test("a draft the site moved past goes live once its edit is re-made against the
 	const after = await get(k.id);
 	expect(after).toMatchObject({
 		goal: usd("5000.00"),
-		end_date: "2031-01-31",
+		end_date: "2099-01-31",
 	});
 	expect(after.pendingDraft).toBeUndefined();
 });
 
 test("the card's Publish on a draft the site moved past says what to do in the card, not in the chat", async () => {
 	const k = await liveWithDraft();
-	await onSite(k.id, { end_date: "2031-01-31" });
+	await onSite(k.id, { end_date: "2099-01-31" });
 
 	const result = await tool("app_publish_campaign", {
 		id: k.id,
@@ -724,7 +724,7 @@ test("the card's Publish that sends only part of a draft says which part is stil
 
 test("the editor card's save onto a draft the site has moved past is refused, so the site's change isn't overwritten at publish", async () => {
 	const k = await liveWithDraft();
-	await onSite(k.id, { end_date: "2031-01-31" });
+	await onSite(k.id, { end_date: "2099-01-31" });
 	const opened = (await tool("app_get_campaign_editor", { id: k.id }))
 		.structuredContent as { campaign: { version: string } };
 	const before = (await get(k.id)).pendingDraft;

@@ -12,7 +12,7 @@ export type ThemeName = (typeof THEME_NAMES)[number];
 
 export type Money = { amount: string; currency: "USD" };
 
-/** The most suggested amounts a preset sets on a campaign's form. */
+/** The most suggested amounts a preset takes. */
 export const MAX_SUGGESTED_AMOUNTS = 6;
 
 export type Theme = {

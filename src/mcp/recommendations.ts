@@ -13,7 +13,10 @@ export type History = {
 export type Recommendation<T> = { value: T; evidence: string };
 
 export type Recommendations = {
-	/** False: too little history, so every value is its theme's default. */
+	/**
+	 * False: the goal, run length and theme are the theme's defaults. So are the
+	 * suggested amounts, except on Platform, where enough gifts still set them.
+	 */
 	basedOnHistory: boolean;
 	goal: Recommendation<Money>;
 	/** Ascending, at most six, in one currency. */
@@ -63,18 +66,18 @@ const NOT_ENOUGH = "there isn't enough history yet";
  */
 export function recommend(
 	history: History,
-	opts: { theme?: ThemeName; locale: string },
+	opts: { theme?: ThemeName; locale: string; platform?: boolean },
 ): Recommendations {
 	const { locale } = opts;
-	const basedOnHistory =
+	const enoughHistory =
 		history.pastCampaigns.length >= MIN_PAST_CAMPAIGNS ||
 		history.gifts.length >= MIN_GIFTS;
 	const theme = opts.theme ?? DEFAULT_THEME;
 	const asked =
 		opts.theme === undefined ? null : `You asked for ${KIND[theme].an}.`;
-	if (!basedOnHistory) {
+	if (!enoughHistory) {
 		return {
-			basedOnHistory,
+			basedOnHistory: false,
 			goal: defaultGoal(theme, locale, `${NOT_ENOUGH} to base one on yours`),
 			suggestedAmounts: defaultAmounts(
 				theme,
@@ -93,24 +96,44 @@ export function recommend(
 	const inferred =
 		opts.theme === undefined ? themeFrom(history, currency, locale) : null;
 	const chosen = inferred?.value ?? theme;
+	const goal = goalFrom(history, currency, locale);
+	const run = endDaysFrom(history, chosen, opts.theme !== undefined);
+	const noneEnded = history.pastCampaigns.length === 0;
+	const untimed = noneEnded
+		? "you have no ended campaign to time it by"
+		: opts.theme !== undefined
+			? "none of your past campaigns was one to time it by"
+			: "your past campaigns' gifts don't show how long they ran";
 	return {
-		basedOnHistory,
+		// a Platform campaign can't take suggested amounts, so there they don't count
+		basedOnHistory:
+			opts.platform !== true ||
+			goal !== null ||
+			run !== null ||
+			inferred !== null,
 		goal:
-			goalFrom(history, currency, locale) ??
+			goal ??
 			defaultGoal(
 				chosen,
 				locale,
-				"you have no ended campaign that raised money to base one on",
+				noneEnded
+					? "you have no ended campaign that raised money to base one on"
+					: "your ended campaigns raised too little to base one on",
 			),
 		suggestedAmounts:
 			amountsFrom(history, currency, locale) ??
-			defaultAmounts(chosen, "your gifts so far are too few to base them on"),
-		endDays: endDaysFrom(history, chosen, opts.theme !== undefined),
+			defaultAmounts(
+				chosen,
+				"your gifts so far don't show enough different amounts to base them on",
+			),
+		endDays: run ?? defaultEndDays(chosen, untimed),
 		theme: inferred ?? {
 			value: theme,
 			evidence:
 				asked ??
-				`None of your past campaign titles point to one kind of appeal, so ${KIND[theme].an} is a starting point.`,
+				(noneEnded
+					? `You have no ended campaign to point to one kind of appeal, so ${KIND[theme].an} is a starting point.`
+					: `None of your past campaign titles point to one kind of appeal, so ${KIND[theme].an} is a starting point.`),
 		},
 	};
 }
@@ -173,13 +196,13 @@ const DAY_MS = 86_400_000;
 /**
  * The median span, first gift to last, of the past campaigns of `theme`;
  * with none and no theme asked for, of every past campaign. Calendar days
- * in UTC, both ends counted.
+ * in UTC, both ends counted. Null when no such campaign's gifts show one.
  */
 function endDaysFrom(
 	history: History,
 	theme: ThemeName,
 	asked: boolean,
-): Recommendation<number> {
+): Recommendation<number> | null {
 	const spanOf = new Map<string, { first: number; last: number }>();
 	for (const g of history.gifts) {
 		const day = Math.floor(Date.parse(g.date) / DAY_MS);
@@ -198,17 +221,9 @@ function endDaysFrom(
 	const themed = spans(ofTheme(history, theme));
 	if (themed.length > 0) return runOf(themed, KIND[theme]);
 	// A theme asked for keeps its own run: a giving day isn't timed by a month-long appeal.
-	if (asked)
-		return defaultEndDays(
-			theme,
-			"none of your past campaigns was one to time it by",
-		);
+	if (asked) return null;
 	const all = spans(history.pastCampaigns);
-	if (all.length > 0) return runOf(all, CAMPAIGN);
-	return defaultEndDays(
-		theme,
-		"your past campaigns' gifts don't show how long they ran",
-	);
+	return all.length > 0 ? runOf(all, CAMPAIGN) : null;
 }
 
 function runOf(spans: number[], noun: Noun): Recommendation<number> {

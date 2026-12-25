@@ -201,9 +201,11 @@ export async function resultsData(
 		return { date, total: fromCents(total, currency) };
 	});
 
-	const forms = serves(c, "forms.list")
-		? await findCampaignForm(c, id)
-		: undefined;
+	// Platform's campaign takes gifts on its own page, with no form to get ready
+	const form =
+		!c.connection.platform && serves(c, "forms.list")
+			? await findCampaignForm(c, id)
+			: undefined;
 	const photo = hasPhoto(campaign);
 	const starter = starterThemeOf(campaign);
 	const readiness = [
@@ -219,13 +221,13 @@ export async function resultsData(
 					: "The starter story is replaced",
 			done: starter === null && hasStory(campaign),
 		},
-		...(forms === undefined
+		...(form === undefined
 			? []
 			: [
 					{
 						id: "form",
 						label: "A donation form is ready",
-						done: forms !== null,
+						done: form !== null,
 					},
 				]),
 	];
@@ -275,6 +277,7 @@ export async function createData(
 ): Promise<CampaignCreateData> {
 	const recommendations = recommend(await readHistory(c), {
 		locale: c.locale,
+		platform: c.connection.platform,
 		...(theme === undefined ? {} : { theme }),
 	});
 	const selected = theme ?? recommendations.theme.value;
@@ -293,7 +296,12 @@ export async function createData(
 				: t.suggestedAmounts,
 		};
 	});
-	return { presets, selected, recommendations };
+	return {
+		presets,
+		selected,
+		recommendations,
+		...(c.connection.platform && { noGiftAmounts: true }),
+	};
 }
 
 // --- open_campaign_editor ---------------------------------------------------

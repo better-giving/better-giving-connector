@@ -17,15 +17,16 @@ const isTheme = (value: unknown): value is ThemeName =>
 	typeof value === "string" &&
 	(THEME_NAMES as readonly string[]).includes(value);
 
-const STEP_LABEL: Record<CreateResult["steps"][number]["step"], string> = {
+type ShownStep = Exclude<CreateResult["steps"][number]["step"], "form">;
+
+const STEP_LABEL: Record<ShownStep, string> = {
 	create: "Campaign created",
 	settings: "Goal and end date set",
-	form: "Donation form set up",
 	page: "Campaign page filled in",
 };
 
-/** A preset's radio card: its theme's scene on the cover, its title, and its goal, end date and gift amounts below. */
-function usePresetCard() {
+/** A preset's radio card: its theme's scene on the cover, its title, and its goal, end date and gift amounts (unless `noGiftAmounts`) below. */
+function usePresetCard(giftAmounts: boolean) {
 	const money = useWholeMoney();
 	const date = useDate();
 	const amountsId = useId();
@@ -45,19 +46,23 @@ function usePresetCard() {
 				<div>
 					Ends {date(preset.endDate, { month: "short", day: "numeric" })}
 				</div>
-				<span id={`${amountsId}-${preset.theme}`} hidden>
-					Gift amounts
-				</span>
-				<ul
-					class="ds-amount-chips"
-					aria-labelledby={`${amountsId}-${preset.theme}`}
-				>
-					{preset.suggestedAmounts.map((a) => (
-						<li key={a.amount} class="ds-amount-chip">
-							{money(a)}
-						</li>
-					))}
-				</ul>
+				{giftAmounts && (
+					<>
+						<span id={`${amountsId}-${preset.theme}`} hidden>
+							Gift amounts
+						</span>
+						<ul
+							class="ds-amount-chips"
+							aria-labelledby={`${amountsId}-${preset.theme}`}
+						>
+							{preset.suggestedAmounts.map((a) => (
+								<li key={a.amount} class="ds-amount-chip">
+									{money(a)}
+								</li>
+							))}
+						</ul>
+					</>
+				)}
 			</>
 		),
 	});
@@ -65,14 +70,18 @@ function usePresetCard() {
 
 function Recommendations(props: { data: CampaignCreateData }) {
 	const money = useWholeMoney();
-	const { recommendations: r } = props.data;
+	const { recommendations: r, noGiftAmounts } = props.data;
 	const items = [
 		{ name: "Goal", value: money(r.goal.value), evidence: r.goal.evidence },
-		{
-			name: "Gift amounts",
-			value: r.suggestedAmounts.value.map(money).join(", "),
-			evidence: r.suggestedAmounts.evidence,
-		},
+		...(noGiftAmounts
+			? []
+			: [
+					{
+						name: "Gift amounts",
+						value: r.suggestedAmounts.value.map(money).join(", "),
+						evidence: r.suggestedAmounts.evidence,
+					},
+				]),
 		{
 			name: "Length",
 			value: `${r.endDays.value} days`,
@@ -105,7 +114,11 @@ function Recommendations(props: { data: CampaignCreateData }) {
 }
 
 function Created(props: { result: CreateResult; onOpen: () => void }) {
-	const { campaign, steps, failedStep, replayed } = props.result;
+	const { campaign, failedStep, replayed } = props.result;
+	// the form step is always skipped, so it isn't listed
+	const steps = props.result.steps.flatMap(({ step, ...s }) =>
+		step === "form" ? [] : [{ ...s, step }],
+	);
 	const filledIn = steps.some(
 		(s) => s.step !== "create" && s.status === "done",
 	);
@@ -176,7 +189,8 @@ export function CampaignCreate(props: { data: CampaignCreateData }) {
 
 	const preset = data.presets.find((p) => p.theme === theme) ?? data.presets[0];
 	const byTheme = new Map(data.presets.map((p) => [p.theme, p]));
-	const presetCard = usePresetCard();
+	const giftAmounts = data.noGiftAmounts !== true;
+	const presetCard = usePresetCard(giftAmounts);
 
 	const openEditor = (result: CreateResult) =>
 		host

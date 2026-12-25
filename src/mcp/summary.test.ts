@@ -39,6 +39,7 @@ const cx = (over: Partial<SummaryContext> = {}): SummaryContext => ({
 	locale: "en-US",
 	input: {},
 	replayed: false,
+	platform: false,
 	...over,
 });
 

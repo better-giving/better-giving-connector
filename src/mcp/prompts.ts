@@ -14,7 +14,7 @@ export type PromptSpec = {
 	description: string;
 	text: string;
 	needs: readonly string[];
-	/** Its words on a Standalone connection, where an edit to a live campaign is no draft. */
+	/** Its words on a Standalone connection, where an edit to a live campaign is no draft and the tools still name suggested amounts. */
 	standalone?: Pick<PromptSpec, "title" | "description" | "text">;
 };
 
@@ -23,8 +23,13 @@ export const PROMPTS: readonly PromptSpec[] = [
 		name: "start-campaign",
 		title: "Start a campaign",
 		description: "Set up a new campaign from recommended settings.",
-		text: "Start a new campaign for our nonprofit. Keep any goal, end date or name I've given, and recommend the rest (its goal, suggested amounts, run length and theme) from our past campaigns.",
+		text: "Start a new campaign for our nonprofit. Keep any goal, end date or name I've given, and recommend the rest (its goal, run length and theme) from our past campaigns.",
 		needs: ["recommend_campaign_presets", "create_campaign"],
+		standalone: {
+			title: "Start a campaign",
+			description: "Set up a new campaign from recommended settings.",
+			text: "Start a new campaign for our nonprofit. Keep any goal, end date or name I've given, and recommend the rest (its goal, suggested amounts, run length and theme) from our past campaigns.",
+		},
 	},
 	{
 		name: "campaign-results",
