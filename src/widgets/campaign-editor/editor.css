@@ -1,8 +1,10 @@
 .editor {
 	display: flex;
 	flex-direction: column;
-	gap: 12px;
-	min-height: calc(100vh - var(--safe-top) - var(--safe-bottom));
+	gap: 20px;
+	width: 100%;
+	max-width: 720px;
+	margin-inline: auto;
 	padding: 16px;
 }
 
@@ -16,6 +18,7 @@
 .editor-title {
 	margin: 0;
 	font-size: var(--text-lg);
+	overflow-wrap: anywhere;
 }
 
 .editor-saved {
@@ -30,254 +33,33 @@
 	margin-inline-start: auto;
 }
 
-.editor-body {
-	display: grid;
-	grid-template-columns: minmax(280px, 380px) minmax(0, 1fr);
-	gap: 16px;
-	flex: 1;
-}
-
-.editor-left,
-.editor-right {
-	display: flex;
-	flex-direction: column;
-	gap: 12px;
-	min-width: 0;
-}
-
 .editor-fields {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
-	padding-top: 12px;
-	border-top: 1px solid var(--gray-6);
+	gap: 20px;
 }
 
-.outline {
-	display: flex;
-	flex-direction: column;
-	gap: 6px;
+.editor-photo {
+	max-width: 360px;
+}
+
+.editor-group {
+	min-inline-size: 0;
 	margin: 0;
 	padding: 0;
-	list-style: none;
-}
-
-.outline-item {
-	display: flex;
-	align-items: center;
-	gap: 6px;
-	padding: 4px 8px;
-	background: var(--surface);
-	border: 1px solid var(--gray-7);
-	border-radius: var(--radius-card);
-}
-
-.outline-item.is-selected {
-	background: var(--band);
-	border-color: var(--primary);
-}
-
-.outline-item.is-over {
-	border-style: dashed;
-}
-
-.outline-item.is-dragging {
-	opacity: 0.5;
-}
-
-.outline-grip {
-	color: var(--gray-11);
-	cursor: grab;
-}
-
-/* min-width 0 lets the pick shrink in the row and overflow-wrap anywhere
-   lets an unbroken summary break, so .outline-actions stays inside */
-.outline-pick {
-	flex: 1;
-	min-width: 0;
-	overflow-wrap: anywhere;
-	padding: 6px 0;
-	background: none;
 	border: 0;
-	color: inherit;
-	font: inherit;
-	font-weight: 600;
-	text-align: start;
-	cursor: pointer;
 }
 
-/* the registry's hit area follows the pointer media query; here the host's
-   touch signal also grows it, to the touch height the widgets' buttons take */
-.outline-actions {
-	--outline-hit: var(--ds-hit-target);
-	display: flex;
-}
-
-:root[data-touch] .outline-actions {
-	--outline-hit: var(--control-height);
-}
-
-.outline-actions > .ds-icon-bare::after {
-	inset: calc((100% - var(--outline-hit)) / 2);
-}
-
-/* each hit square overhangs its --ds-icon glyph by half the difference; a
-   margin of that keeps the squares inside the group, so they neither meet
-   each other nor reach past the row's gap into .outline-pick */
-.outline-actions > .ds-icon-bare {
-	margin-inline: calc((var(--outline-hit) - var(--ds-icon)) / 2);
-}
-
-/* The donor page: 4px corners, light whatever the host's theme; its Red Hat faces are inherited from the widget's own. */
-.preview-scroll {
-	flex: 1;
-	overflow: auto;
-	padding: 16px;
-	background: var(--band);
-	border: 1px solid var(--gray-6);
-	border-radius: var(--radius-card);
-}
-
-.preview {
-	margin: 0 auto;
-	padding: 24px;
-	background: #fff;
-	border-radius: 4px;
-	color: #1a2029;
-}
-
-.preview-desktop {
-	max-width: 720px;
-}
-
-.preview-phone {
-	max-width: 375px;
-}
-
-.pv-org {
-	margin: 0 0 8px;
-	color: #5d656f;
-	font-size: 14px;
-	font-weight: 700;
-}
-
-.pv-title {
-	margin: 0 0 8px;
-	font-size: 28px;
-	line-height: 1.2;
-}
-
-.pv-lede {
-	margin: 0 0 12px;
-	font-size: 16px;
-}
-
-.pv-hero {
+.editor-group > legend {
 	margin-bottom: 12px;
-}
-
-.pv-section {
-	margin: 0 0 16px;
-}
-
-.pv-section p {
-	margin: 0 0 8px;
-}
-
-.pv-goal,
-.pv-donate {
-	margin: 0 0 16px;
-}
-
-.pv-bar {
-	height: 8px;
-	overflow: hidden;
-	background: #d2dbe7;
-	border-radius: 4px;
-}
-
-.pv-bar > span {
-	display: block;
-	height: 100%;
-	background: #1e6dab;
-}
-
-.pv-amounts,
-.pv-tiers {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 8px;
-	margin: 0;
 	padding: 0;
-	list-style: none;
-}
-
-.pv-amount {
-	padding: 8px 16px;
-	border: 1px solid #c7d0db;
-	border-radius: 4px;
+	font-family: var(--font-display);
+	font-size: var(--text-lg);
 	font-weight: 700;
 }
 
-.pv-tier {
-	flex: 1 1 140px;
-	padding: 8px 12px;
-	border: 1px solid #c7d0db;
-	border-radius: 4px;
-}
-
-.pv-form {
+.editor-items {
 	display: flex;
 	flex-direction: column;
-	gap: 8px;
-}
-
-.pv-empty {
-	color: #5d656f;
-}
-
-@media (max-width: 720px) {
-	.editor-body {
-		grid-template-columns: minmax(0, 1fr);
-	}
-}
-
-.outline-pick {
-	display: flex;
-	flex-direction: column;
-	align-items: flex-start;
-	gap: 1px;
-}
-
-.outline-label {
-	font-weight: 700;
-}
-
-.outline-summary {
-	color: var(--gray-11);
-	font-size: var(--text-xs);
-	font-weight: 400;
-}
-
-.outline-footer {
-	list-style: none;
-}
-
-.add-row {
-	border: 1px dashed var(--gray-7);
-	border-radius: var(--radius-card);
-}
-
-/* the button sits as far inside the dashed row as the menu under it */
-.add-row > .ds-text-btn {
-	margin: 10px;
-}
-
-.add-menu {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 6px;
-	margin: 0;
-	padding: 0 10px 10px;
-	list-style: none;
+	gap: 20px;
 }

@@ -126,6 +126,8 @@ export function mergeDraft(
  * editor card shows the draft, never the site's change it would overwrite.
  * Given `draftRevision`, the edit lands only if the stored draft is at that
  * revision (null: only if there is none); omitted, on whichever is stored.
+ * Such an edit comes from the editor, so its page's goal replaces the one in
+ * the draft's settings.
  */
 export async function saveLiveCampaignEdit(
 	deps: DraftDeps,
@@ -154,8 +156,13 @@ export async function saveLiveCampaignEdit(
 	}
 	const baseVersion =
 		stored && expectedVersion === undefined ? stored.baseVersion : current;
+	const merged = mergeDraft(stored, edit);
 	const kept = await deps.drafts.put(
-		{ ...key, baseVersion, ...mergeDraft(stored, edit) },
+		{
+			...key,
+			baseVersion,
+			...(draftRevision === undefined ? merged : withPageGoal(merged)),
+		},
 		read,
 	);
 	if (!kept) throw new ToolRefusal("rejected", DRAFT_MOVED, DRAFT_MOVED_CARD);
@@ -274,7 +281,15 @@ export async function publishLiveCampaignDraft(
 	try {
 		landed = await second.send(version);
 	} catch (error) {
-		const kept = { settings: null, page: draft.page, pageKind: draft.pageKind };
+		// the goal is live by now, so the page kept for the next publish holds it too
+		const kept = {
+			settings: null,
+			page: withDraftGoal(
+				draft.page,
+				isBody(draft.settings) ? draft.settings : null,
+			),
+			pageKind: draft.pageKind,
+		};
 		const settled = await settle(deps, draft, version, kept);
 		if (!isStepFailure(error)) throw error;
 		return {
@@ -353,8 +368,8 @@ async function write(
 
 // Platform's page repeats the goal in its goal bar, read when the page was
 // edited; the draft's settings hold the goal meant to go live with it, so the
-// page write doesn't put the old one back.
-function withDraftGoal(page: unknown, settings: Body | null): unknown {
+// page write and the editor take the goal from there.
+export function withDraftGoal(page: unknown, settings: Body | null): unknown {
 	if (!Array.isArray(page) || !settings || !Object.hasOwn(settings, "goal"))
 		return page;
 	return page.map((block) =>
@@ -362,4 +377,19 @@ function withDraftGoal(page: unknown, settings: Body | null): unknown {
 			? { ...block, goal: settings.goal }
 			: block,
 	);
+}
+
+// The editor shows the draft's goal in the goal bar, so the goal it sends back
+// is the draft's; the settings' older one would replace it at publish.
+function withPageGoal(
+	draft: Pick<CampaignDraft, "settings" | "page" | "pageKind">,
+): Pick<CampaignDraft, "settings" | "page" | "pageKind"> {
+	const { settings, page } = draft;
+	if (!isBody(settings) || !Object.hasOwn(settings, "goal")) return draft;
+	const bar = Array.isArray(page)
+		? page.find((block) => isBody(block) && block.type === "goal-bar")
+		: undefined;
+	return isBody(bar) && Object.hasOwn(bar, "goal")
+		? { ...draft, settings: { ...settings, goal: bar.goal } }
+		: draft;
 }

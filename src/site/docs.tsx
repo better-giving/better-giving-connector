@@ -434,14 +434,13 @@ export function DocsPage() {
 			<p>
 				In your AI assistant, some answers open a card: presets for a new
 				campaign, a new draft with its Publish button, your campaigns with
-				progress, a campaign's results, an editor with a live preview of the
-				donor page, and a photo card. Gemini shows no cards, so it answers in
-				text. The cards are served from{" "}
-				<code>https://app.connect.better.giving</code> and load images only from
-				there, from <code>https://cdn.better.giving</code>, and from photo
-				storage run by Vercel. They reach your account only through the tools
-				above, and unpublishing or ending a campaign from a card asks you to
-				confirm first.
+				progress, a campaign's results, an editor for what a campaign's page
+				says, and a photo card. Gemini shows no cards, so it answers in text.
+				The cards are served from <code>https://app.connect.better.giving</code>{" "}
+				and load images only from there, from{" "}
+				<code>https://cdn.better.giving</code>, and from photo storage run by
+				Vercel. They reach your account only through the tools above, and
+				unpublishing or ending a campaign from a card asks you to confirm first.
 			</p>
 			<p>
 				Where your AI assistant lets a card save files, a campaign's results

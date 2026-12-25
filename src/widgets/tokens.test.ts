@@ -78,10 +78,9 @@ describe("widget tokens are the registry's", () => {
 		expect(unknown).toEqual([]);
 	});
 
-	it("names no face of its own, outside the donor-page preview", () => {
+	it("names no face of its own", () => {
 		const own: string[] = [];
 		for (const name of widgets) {
-			if (name.startsWith("campaign-editor/")) continue;
 			for (const m of read(name).matchAll(/font-family:\s*([^;]+);/g))
 				if (!/^var\(--font-(body|display|mono)\)$/.test((m[1] ?? "").trim()))
 					own.push(`${name}: ${m[1]}`);

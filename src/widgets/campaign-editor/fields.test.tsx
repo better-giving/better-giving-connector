@@ -1,130 +1,392 @@
 /** @jsxImportSource hono/jsx/dom */
 // @vitest-environment happy-dom
-import { useState } from "hono/jsx/dom";
-import { describe, expect, it } from "vitest";
-import type { Block } from "../model";
-import { flush, mount } from "../test-dom";
-import { BlockFields, ContentFields } from "./fields";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	blobImage,
+	CONTENT_EDITOR,
+	EDITOR,
+} from "../../../test/widget-host/fixtures";
+import { CampaignEditorData } from "../model";
+import { flush, startHost } from "../test-dom";
+import { renderWidget } from "../ui/widget";
+import { CampaignEditor } from "./editor";
 
-function titleSection(): HTMLElement {
-	return mount(
-		<ContentFields
-			campaignId="c-1"
-			section="title"
-			content={{ heading: "Clean water" }}
-			currency="USD"
-			onChange={() => {}}
-		/>,
-	);
+type Args = Record<string, unknown>;
+const UPLOAD = "https://give.bayanihan.org/upload/x";
+const saved: Args[] = [];
+const opened: string[] = [];
+const asked: Args[] = [];
+beforeEach(() => {
+	asked.length = 0;
+	saved.length = 0;
+	opened.length = 0;
+});
+
+async function show(data: CampaignEditorData, linkRefusal?: string) {
+	const { bridge, host } = await startHost({ context: {} });
+	bridge.oncalltool = async ({ name, arguments: args = {} }) => {
+		if (name === "app_save_campaign_edit") saved.push(args);
+		if (name === "app_photo_upload_link") {
+			asked.push(args);
+			if (linkRefusal !== undefined)
+				return {
+					isError: true,
+					content: [{ type: "text", text: linkRefusal }],
+				};
+			return {
+				content: [{ type: "text", text: "ok" }],
+				structuredContent: { url: UPLOAD, expiresAt: "2030-01-01T00:00:00Z" },
+			};
+		}
+		return {
+			content: [{ type: "text", text: "ok" }],
+			structuredContent: data,
+		};
+	};
+	bridge.onopenlink = async ({ url }) => {
+		opened.push(url);
+		return {};
+	};
+	const root = document.createElement("div");
+	document.body.replaceChildren(root);
+	renderWidget(root, host, CampaignEditorData, CampaignEditor, "Loading…");
+	await bridge.sendToolResult({ content: [], structuredContent: data });
+	await vi.waitFor(() => expect(root.querySelector(".editor")).not.toBeNull());
+	return root;
 }
 
-function control(root: HTMLElement, label: string): HTMLElement {
+const button = (root: HTMLElement, label: string) =>
+	[...root.querySelectorAll("button")].find((b) => b.textContent === label);
+const field = (root: HTMLElement, label: string) => {
 	const found = [...root.querySelectorAll("label")].find(
 		(l) => l.textContent === label,
 	);
-	const el = found && root.ownerDocument.getElementById(found.htmlFor);
-	if (!el) throw new Error(`no control labelled ${label}`);
-	return el;
-}
+	const el = found && document.getElementById(found.htmlFor);
+	if (!el) throw new Error(`no field labelled ${label}`);
+	return el as HTMLInputElement | HTMLTextAreaElement;
+};
+const type = async (root: HTMLElement, label: string, value: string) => {
+	const el = field(root, label);
+	el.value = value;
+	el.dispatchEvent(new Event("input", { bubbles: true }));
+	await flush();
+};
+const savedPage = async (root: HTMLElement) => {
+	await vi.waitFor(() => expect(button(root, "Save")?.disabled).toBe(false));
+	button(root, "Save")?.click();
+	await vi.waitFor(() => expect(saved).toHaveLength(1));
+	return saved[0]?.page;
+};
 
-describe("ContentFields' Story hint", () => {
-	it("is the Story textarea's description, inside the same field", () => {
-		const root = titleSection();
-		const story = control(root, "Story");
-		const describedBy = story.getAttribute("aria-describedby");
-		if (!describedBy) throw new Error("Story has no aria-describedby");
-		const help = root.ownerDocument.getElementById(describedBy);
-		expect(help?.textContent).toBe("Leave a blank line between paragraphs.");
-		expect(help?.closest(".ds-field")).toBe(story.closest(".ds-field"));
+const blocks = EDITOR.page.pageKind === "blocks" ? EDITOR.page.blocks : [];
+const content =
+	CONTENT_EDITOR.page.pageKind === "content" ? CONTENT_EDITOR.page.content : {};
+
+describe("better.giving's page in the editor", () => {
+	it("is saved in the order it was read, a part the editor doesn't know untouched", async () => {
+		const unknown = { type: "impact", rows: [1, 2] };
+		const root = await show({
+			...EDITOR,
+			page: { pageKind: "blocks", blocks: [...blocks, unknown] },
+		});
+
+		await type(root, "Title", "Storm relief");
+		await type(root, "Story", "One.\n\nTwo.");
+		await type(root, "Goal (USD)", "$15,000");
+
+		expect(await savedPage(root)).toEqual({
+			pageKind: "blocks",
+			blocks: [
+				{ type: "title", text: "Storm relief" },
+				{ type: "story", text: "One.\n\nTwo." },
+				blocks[2],
+				{ type: "goal-bar", goal: { amount: "15000", currency: "USD" } },
+				unknown,
+			],
+		});
 	});
 
-	it("leaves a field without a hint undescribed", () => {
-		const root = titleSection();
-		const heading = control(root, "Heading");
-		expect(heading.hasAttribute("aria-describedby")).toBe(false);
-		expect(heading.closest(".ds-field")?.querySelector(".ds-field-help")).toBe(
-			null,
+	it("holds Save and Publish while the goal is no amount, and takes an empty one as no goal", async () => {
+		const root = await show(EDITOR);
+
+		await type(root, "Goal (USD)", "lots");
+		await vi.waitFor(() => expect(button(root, "Save")?.disabled).toBe(true));
+		expect(button(root, "Publish")?.disabled).toBe(true);
+		expect(field(root, "Goal (USD)").getAttribute("aria-invalid")).toBe("true");
+
+		await type(root, "Goal (USD)", "");
+		const page = (await savedPage(root)) as { blocks: unknown[] };
+		expect(page.blocks[3]).toEqual({ type: "goal-bar", goal: null });
+	});
+
+	it("groups thousands by comma, and never reads a decimal comma as one", async () => {
+		const root = await show(EDITOR);
+
+		await type(root, "Goal (USD)", "5000,50");
+
+		expect(button(root, "Save")?.disabled).toBe(true);
+		await type(root, "Goal (USD)", "1,234,567.50");
+		const page = (await savedPage(root)) as { blocks: unknown[] };
+		expect(page.blocks[3]).toEqual({
+			type: "goal-bar",
+			goal: { amount: "1234567.50", currency: "USD" },
+		});
+	});
+
+	it.each(["  ", "a".repeat(201)])(
+		"holds Save on a title the site refuses, and says why",
+		async (title) => {
+			const root = await show(EDITOR);
+
+			await type(root, "Title", title);
+
+			expect(button(root, "Save")?.disabled).toBe(true);
+			const box = field(root, "Title");
+			expect(
+				document.getElementById(box.getAttribute("aria-describedby") ?? "")
+					?.textContent,
+			).toBe("Enter a title between 1 and 200 characters.");
+		},
+	);
+});
+
+describe("the editor's cover photo", () => {
+	it("is shown, and replaced through a one-time upload page", async () => {
+		const root = await show(EDITOR);
+		expect(root.querySelector('img[alt="The cover now"]')).not.toBeNull();
+
+		button(root, "Replace photo")?.click();
+
+		await vi.waitFor(() => expect(opened).toEqual([UPLOAD]));
+		expect(asked).toEqual([{ id: EDITOR.campaign.id }]);
+	});
+
+	it("says why when the site gives no upload page", async () => {
+		const root = await show(EDITOR, "Publish the draft edits first.");
+
+		button(root, "Replace photo")?.click();
+
+		await vi.waitFor(() =>
+			expect(root.querySelector('[role="alert"]')?.textContent).toBe(
+				"Publish the draft edits first.",
+			),
 		);
+		expect(opened).toEqual([]);
+	});
+
+	it("tells what to do with unsaved edits first, and when donors see the photo", async () => {
+		const hint = (root: HTMLElement) =>
+			document.getElementById(
+				button(root, "Replace photo")?.getAttribute("aria-describedby") ?? "",
+			)?.textContent;
+		const live = { ...EDITOR.campaign, status: "published" as const };
+
+		const draft = hint(await show(EDITOR));
+		expect(draft).toMatch(/^Save your edits first, then upload/);
+		expect(
+			hint(await show({ ...EDITOR, campaign: live, draftsLiveEdits: true })),
+		).toMatch(
+			/^Donors see a new photo as soon as it's uploaded\. Publish your edits first, then upload/,
+		);
+		expect(hint(await show(CONTENT_EDITOR))).toMatch(
+			/^Donors see a new photo as soon as it's uploaded\. Save your edits first, then upload/,
+		);
+	});
+
+	it("is shown on a Standalone page whose site gives its address", async () => {
+		const root = await show({
+			...CONTENT_EDITOR,
+			images: { storm: blobImage("storm") },
+		});
+
+		expect(
+			root
+				.querySelector('img[alt="Volunteers unloading food packs"]')
+				?.getAttribute("src"),
+		).toBe(blobImage("storm"));
+	});
+
+	it("draws no empty frame where the site gives no address for it", async () => {
+		const root = await show({ ...CONTENT_EDITOR, images: {} });
+
+		expect(button(root, "Replace photo")).toBeDefined();
+		expect(root.querySelector(".ds-image-placeholder")).toBeNull();
 	});
 });
 
-describe("BlockFields' more-settings line", () => {
-	const moreLine = (block: Block): string | undefined => {
-		const root = mount(
-			<BlockFields campaignId="c-1" block={block} onChange={() => {}} />,
+describe("a Standalone page in the editor", () => {
+	const doc = (...texts: string[]) => ({
+		type: "doc",
+		content: texts.map((text) => ({
+			type: "paragraph",
+			content: [{ type: "text", text }],
+		})),
+	});
+
+	it("saves the words of every field", async () => {
+		const root = await show(CONTENT_EDITOR);
+
+		await type(root, "Heading", "New heading");
+		await type(root, "Intro", "New intro");
+		await type(root, "Story", "One.\n\nTwo.");
+		await type(root, "Photo description (alt text)", "A truck");
+		await type(root, "What amount 2 buys", "Water for a week");
+		await type(root, "Question 1", "Where do gifts go?");
+		await type(root, "Answer 1", "To food.");
+
+		expect(await savedPage(root)).toEqual({
+			pageKind: "content",
+			content: {
+				heading: "New heading",
+				lede: "New intro",
+				story: doc("One.", "Two."),
+				hero: { ...content.hero, alt: "A truck" },
+				tiers: [
+					content.tiers?.[0],
+					{ amountMinor: 5000, buys: "Water for a week" },
+				],
+				faq: [{ question: "Where do gifts go?", answer: doc("To food.") }],
+			},
+		});
+	});
+
+	it("saves only what was edited, so a photo uploaded meanwhile stays", async () => {
+		const root = await show(CONTENT_EDITOR);
+
+		await type(root, "Heading", "New heading");
+
+		expect(await savedPage(root)).toEqual({
+			pageKind: "content",
+			content: { heading: "New heading" },
+		});
+	});
+
+	it("never rewrites the story box under someone typing in the middle of it", async () => {
+		const root = await show({
+			...CONTENT_EDITOR,
+			page: { pageKind: "content", content: { story: doc("One.", "Two.") } },
+		});
+		const box = field(root, "Story");
+		const written = vi.spyOn(box, "value", "set");
+
+		await type(root, "Story", "One. \n\nTwo.");
+		await type(root, "Story", "One. M\n\nTwo.");
+
+		// writing any other text, even for a moment, moves the caret to the end
+		expect(new Set(written.mock.calls.flat())).toEqual(
+			new Set(["One. \n\nTwo.", "One. M\n\nTwo."]),
 		);
-		return [...root.querySelectorAll("p")]
-			.map((p) => p.textContent?.replace(/\s+/g, " ").trim())
-			.find((t) => t?.includes("can be changed by asking in the chat"));
+	});
+
+	it("keeps the same amount box while a number is typed into it", async () => {
+		const root = await show(CONTENT_EDITOR);
+		const box = field(root, "Amount 1 (USD)");
+
+		await type(root, "Amount 1 (USD)", "3");
+		await type(root, "Amount 1 (USD)", "30");
+
+		expect(field(root, "Amount 1 (USD)")).toBe(box);
+	});
+
+	it("keeps the blank line someone types to start a paragraph", async () => {
+		const root = await show(CONTENT_EDITOR);
+
+		await type(root, "Story", "One.\n\n");
+
+		expect(field(root, "Story").value).toBe("One.\n\n");
+	});
+
+	it("warns that an edit loses a story's formatting, only while it has some", async () => {
+		const bold = { type: "text", text: "Bold", marks: [{ type: "bold" }] };
+		const story = {
+			type: "doc",
+			content: [{ type: "paragraph", content: [bold] }],
+		};
+		const root = await show({
+			...CONTENT_EDITOR,
+			page: { pageKind: "content", content: { story } },
+		});
+		const help = () =>
+			document.getElementById(
+				field(root, "Story").getAttribute("aria-describedby") ?? "",
+			)?.textContent;
+
+		expect(help()).toContain("An edit here removes");
+		await type(root, "Story", "Plain");
+		await vi.waitFor(() => expect(help()).not.toContain("removes"));
+	});
+});
+
+describe("an edit typed and undone again", () => {
+	const bold = {
+		type: "doc",
+		content: [
+			{
+				type: "paragraph",
+				content: [{ type: "text", text: "Bold", marks: [{ type: "bold" }] }],
+			},
+		],
 	};
 
-	it("says one more setting when one is not editable here", () => {
-		expect(moreLine({ type: "story", title: "Hi", items: [1] })).toBe(
-			"One more setting can be changed by asking in the chat.",
-		);
+	it.each([
+		["Title", EDITOR],
+		["Goal (USD)", EDITOR],
+		["Heading", CONTENT_EDITOR],
+		["Story", CONTENT_EDITOR],
+		["Photo description (alt text)", CONTENT_EDITOR],
+		["Amount 1 (USD)", CONTENT_EDITOR],
+		["What amount 1 buys", CONTENT_EDITOR],
+		["Question 1", CONTENT_EDITOR],
+		["Answer 1", CONTENT_EDITOR],
+	])("leaves nothing to save in %s", async (label, data) => {
+		const root = await show(data);
+		const before = field(root, label).value;
+
+		await type(root, label, "77");
+		expect(button(root, "Save")?.disabled).toBe(false);
+		await type(root, label, before);
+
+		expect(button(root, "Save")?.disabled).toBe(true);
+		expect(root.querySelector(".editor-saved")?.textContent).toBe("Saved");
 	});
 
-	it("sets the line in the registry's block note", () => {
-		const root = mount(
-			<BlockFields
-				campaignId="c-1"
-				block={{ type: "story", title: "Hi", items: [1] }}
-				onChange={() => {}}
-			/>,
-		);
-		expect(root.querySelector("p.ds-block-note")).not.toBeNull();
-	});
+	it("keeps a story's formatting when another field is saved", async () => {
+		const root = await show({
+			...CONTENT_EDITOR,
+			page: {
+				pageKind: "content",
+				content: { heading: "Before", story: bold },
+			},
+		});
 
-	it("counts the settings when several are not editable here", () => {
+		await type(root, "Story", "Bolder");
+		await type(root, "Story", "Bold");
 		expect(
-			moreLine({ type: "story", title: "Hi", items: [1], style: { a: 1 } }),
-		).toBe("2 more settings can be changed by asking in the chat.");
-	});
+			document.getElementById(
+				field(root, "Story").getAttribute("aria-describedby") ?? "",
+			)?.textContent,
+		).toContain("An edit here removes");
+		await type(root, "Heading", "After");
 
-	it("is absent when every setting is editable here", () => {
-		expect(moreLine({ type: "story", title: "Hi", showDate: true })).toBe(
-			undefined,
-		);
+		expect(await savedPage(root)).toEqual({
+			pageKind: "content",
+			content: { heading: "After" },
+		});
 	});
 });
 
-describe("BlockFields' boolean setting", () => {
-	it("is a switch named by its label, and toggling it reports the new value", async () => {
-		const changes: Block[] = [];
-		function Harness() {
-			const [block, setBlock] = useState<Block>({
-				type: "story",
-				showDate: false,
-			});
-			return (
-				<BlockFields
-					campaignId="c-1"
-					block={block}
-					onChange={(next) => {
-						changes.push(next);
-						setBlock(next);
-					}}
-				/>
-			);
-		}
-		const root = mount(<Harness />);
-		const toggle = root.querySelector<HTMLInputElement>('[role="switch"]');
-		expect(toggle?.type).toBe("checkbox");
-		expect(toggle?.checked).toBe(false);
-		expect(toggle?.closest("label")?.textContent).toBe("Show date");
+describe("the editor's View page", () => {
+	it("opens a live campaign's own page, and isn't there for a draft or an ended one", async () => {
+		const live = await show(CONTENT_EDITOR);
+		button(live, "View page")?.click();
+		await vi.waitFor(() =>
+			expect(opened).toEqual([CONTENT_EDITOR.campaign.url]),
+		);
 
-		if (!toggle) throw new Error("no switch");
-		toggle.click();
-		await flush();
-		expect(changes).toEqual([{ type: "story", showDate: true }]);
+		expect(button(await show(EDITOR), "View page")).toBeUndefined();
+		const ended = { ...CONTENT_EDITOR.campaign, status: "ended" as const };
 		expect(
-			root.querySelector<HTMLInputElement>('[role="switch"]')?.checked,
-		).toBe(true);
-
-		const again = root.querySelector<HTMLInputElement>('[role="switch"]');
-		if (!again) throw new Error("no switch");
-		again.click();
-		await flush();
-		expect(changes.at(-1)).toEqual({ type: "story", showDate: false });
+			button(await show({ ...CONTENT_EDITOR, campaign: ended }), "View page"),
+		).toBeUndefined();
 	});
 });

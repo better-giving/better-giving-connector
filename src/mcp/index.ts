@@ -545,7 +545,7 @@ function instructionsFor(
 	}
 	if (specs.some((spec) => spec.description.includes(LIVE_EDITS_DRAFT))) {
 		lines.push(
-			"An edit to a live campaign is saved as a draft donors don't see until publish_campaign sends it; get_campaign shows it under pendingDraft.",
+			"An edit to a live campaign, except a new cover photo, is saved as a draft donors don't see until publish_campaign sends it; get_campaign shows it under pendingDraft.",
 		);
 	}
 	if (specs.some((spec) => spec.description.includes(LIVE_EDITS_SHOW))) {

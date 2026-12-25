@@ -172,15 +172,11 @@ export function CampaignResults(props: { data: CampaignResultsData }) {
 			);
 	};
 
-	const preview = () => {
-		if (campaign.url) {
-			openPage(campaign.url);
-			return;
-		}
+	const edit = () => {
 		setError(null);
 		host
 			.sendFollowUp(
-				`Open the editor for the draft campaign "${campaign.title}" (id ${campaign.id}) so I can preview it.`,
+				`Open the editor for the draft campaign "${campaign.title}" (id ${campaign.id}).`,
 			)
 			.catch(() =>
 				setError(
@@ -278,8 +274,8 @@ export function CampaignResults(props: { data: CampaignResultsData }) {
 							</div>
 						)}
 						<div class="foot-actions">
-							<Button variant="secondary" onClick={preview}>
-								Preview
+							<Button variant="secondary" onClick={edit}>
+								Edit
 							</Button>
 							<Button
 								variant="primary"

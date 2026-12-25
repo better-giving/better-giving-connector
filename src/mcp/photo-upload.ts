@@ -1,7 +1,7 @@
-import { readCampaign } from "./campaign-drafts";
+import { isLive, pendingDraft, readCampaign } from "./campaign-drafts";
 import { isStepFailure } from "./campaign-presets";
 import { type Body, isBody } from "./read-pages";
-import type { LocalCall } from "./spec";
+import { type LocalCall, ToolRefusal } from "./spec";
 
 // Setting a campaign's cover from a photo the operator dropped into the chat.
 // The one place the connector talks to a deployment outside /connector/v1:
@@ -90,20 +90,31 @@ async function download(
 	return { bytes, type };
 }
 
+const DRAFT_PENDING =
+	"This campaign has draft edits, and a new photo would go live at once and leave them unpublishable. Publish the draft edits or discard them, then change the photo.";
 const OFF_SITE_LINK = "The site's upload page isn't on the connected site.";
 
 /**
  * A fresh single-use link for the campaign's cover, from the site; null when
  * the site's answer names no page on the connection's own origin, which is
- * never handed out.
+ * never handed out. Refused while a live campaign has draft edits: its new
+ * photo goes live at once and moves the version those edits wait on, so they
+ * could no longer be published.
  */
 export async function uploadLink(
-	{ connection, client }: Pick<LocalCall, "connection" | "client">,
+	call: Pick<LocalCall, "connection" | "client" | "drafts">,
 	campaignId: string,
 ): Promise<UploadLink | null> {
+	const { connection, client } = call;
+	if (
+		connection.platform &&
+		(await pendingDraft(call, campaignId)) !== null &&
+		isLive(await readCampaign(call, campaignId))
+	)
+		throw new ToolRefusal("rejected", DRAFT_PENDING);
 	const { body } = await client.call(connection, "photos.upload_link", {
 		target: { kind: "campaign", id: campaignId },
-		slot: "hero",
+		slot: connection.platform ? "hero" : "cover",
 	});
 	const link: Body = isBody(body) ? body : {};
 	if (typeof link.url !== "string" || typeof link.expires_at !== "string")

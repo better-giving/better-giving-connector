@@ -359,7 +359,10 @@ test("a page write that fails leaves the settings live and the page kept, on the
 	expect(read.goal).toEqual(usd("5000.00"));
 	expect(read.pendingDraft).toMatchObject({
 		settings: null,
-		page: withStory(k, "Every coat counts."),
+		// with the goal that just went live, not the one the page was read with
+		page: withStory(k, "Every coat counts.").map((block) =>
+			block.type === "goal-bar" ? { ...block, goal: usd("5000.00") } : block,
+		),
 		page_kind: "blocks",
 		base_version: read.version,
 	});
@@ -384,7 +387,9 @@ test("the kept page goes live on the next publish, at the version it was kept on
 			body: { expected_version: String(Number(k.version) + 1) },
 		},
 	]);
-	expect((await get(k.id)).pendingDraft).toBeUndefined();
+	const read = await get(k.id);
+	expect(read.pendingDraft).toBeUndefined();
+	expect(read.goal).toEqual(usd("5000.00"));
 });
 
 test("publishing a live campaign with no draft sends nothing and never publishes it again", async () => {
@@ -637,12 +642,96 @@ test("on Standalone, the editor's save to a live campaign is written through and
 	expect(await countRows(db, "campaign_draft")).toBe(0);
 });
 
+test("on Standalone, the editor's upload link is for the cover, as the site names that slot", async () => {
+	const standalone = await standaloneSession();
+	const k = await standalone.live();
+
+	const result = await standalone.tool("app_photo_upload_link", { id: k.id });
+
+	expect(result.isError).toBeUndefined();
+	expect(standalone.deployment.calls.at(-1)?.body).toMatchObject({
+		slot: "cover",
+	});
+});
+
+test("the editor's upload link is for the hero, as better.giving names that slot", async () => {
+	const k = await live();
+
+	const result = await tool("app_photo_upload_link", { id: k.id });
+
+	expect(result.isError).toBeUndefined();
+	expect(deployment.calls.at(-1)?.body).toMatchObject({ slot: "hero" });
+});
+
+test("a live campaign with draft edits takes no new photo, which would leave them unpublishable", async () => {
+	const k = await liveWithDraft();
+
+	const result = await tool("app_photo_upload_link", { id: k.id });
+
+	expect(result.isError).toBe(true);
+	expect(result.content[0]?.text).toBe(
+		"This campaign has draft edits, and a new photo would go live at once and leave them unpublishable. Publish the draft edits or discard them, then change the photo.",
+	);
+	expect(writes()).toEqual([]);
+
+	await tool("publish_campaign", { id: k.id });
+	expect(
+		(await tool("app_photo_upload_link", { id: k.id })).isError,
+	).toBeUndefined();
+});
+
+test("the editor shows a goal set in the chat after the draft page was saved", async () => {
+	const k = await liveWithDraft();
+	await tool("update_campaign_settings", { id: k.id, goal: usd("9000.00") });
+
+	const opened = (await tool("app_get_campaign_editor", { id: k.id }))
+		.structuredContent as { page: { blocks: unknown[] } };
+
+	expect(opened.page.blocks).toContainEqual({
+		type: "goal-bar",
+		goal: usd("9000.00"),
+	});
+});
+
+test("the editor opens on the goal a draft holds, and the goal it saves is the one that goes live", async () => {
+	const k = await live();
+	await tool("update_campaign_settings", { id: k.id, goal: usd("7000.00") });
+	const opened = (await tool("app_get_campaign_editor", { id: k.id }))
+		.structuredContent as {
+		page: { blocks: Record<string, unknown>[] };
+		draftRevision: number;
+	};
+	const { blocks } = opened.page;
+	expect(blocks).toContainEqual({ type: "goal-bar", goal: usd("7000.00") });
+
+	const saved = await tool("app_save_campaign_edit", {
+		id: k.id,
+		expectedVersion: k.version,
+		draftRevision: opened.draftRevision,
+		page: {
+			pageKind: "blocks",
+			blocks: blocks.map((b) =>
+				b.type === "goal-bar" ? { ...b, goal: usd("8000.00") } : b,
+			),
+		},
+	});
+	expect(saved.isError).toBeUndefined();
+	await tool("app_publish_campaign", { id: k.id, giftsGoTo: null });
+
+	const now = await get(k.id);
+	expect(now.goal).toEqual(usd("8000.00"));
+	expect(now.blocks).toContainEqual({
+		type: "goal-bar",
+		goal: usd("8000.00"),
+	});
+});
+
 test("the instructions say a live campaign's edits wait as a draft, and publishing still waits for a yes", async () => {
 	const opened = await rpc(await call(mcpOpen(MCP_VERSIONS[0], bearer)));
 
 	const { instructions } = opened.result;
 	expect(instructions).toContain(
-		"An edit to a live campaign is saved as a draft donors don't see until publish_campaign sends it; get_campaign shows it under pendingDraft.",
+		"An edit to a live campaign, except a new cover photo, is saved as a draft donors don't see until publish_campaign sends it; get_campaign shows it under pendingDraft.",
 	);
 	expect(instructions).toMatch(
 		/Before publish_campaign or end_campaign, say what will change and wait for the operator's explicit yes in this chat\. Once the operator says they pressed a card's Publish, Publish changes or End campaign button, that press already made the change: don't call the tool for it again, and don't ask\.$/,

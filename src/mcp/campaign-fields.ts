@@ -35,7 +35,7 @@ export const hasStory = (campaign: Body): boolean =>
 		(b) =>
 			b.type === "text" ||
 			(b.type === "story" && typeof b.text === "string" && b.text !== ""),
-	) || bodyOf(campaign.content).story != null;
+	) || documentText(bodyOf(campaign.content).story) !== "";
 
 // Every text node of a rich-text document, in order.
 function documentText(node: unknown): string {
