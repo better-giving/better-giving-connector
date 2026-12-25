@@ -10,6 +10,14 @@
 	box-sizing: border-box;
 }
 
+/* the edges the host covers; host.ts sets them, and none are until it does */
+:root {
+	--safe-top: 0px;
+	--safe-right: 0px;
+	--safe-bottom: 0px;
+	--safe-left: 0px;
+}
+
 /* the registry's components size in rem, so the root stays at the browser's 16px; the 14px is the body's */
 html {
 	font-size: 100%;
@@ -26,9 +34,7 @@ body {
 }
 
 body {
-	/* set by host.ts from the host's safe area */
-	padding: var(--safe-top, 0) var(--safe-right, 0) var(--safe-bottom, 0)
-		var(--safe-left, 0);
+	padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
 	font-size: var(--text-sm);
 }
 
