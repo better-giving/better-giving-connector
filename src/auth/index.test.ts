@@ -1926,7 +1926,9 @@ test("sweep tells the deployment of each connection it drops", async () => {
 	await expect(keyAccepted(key)).rejects.toBeInstanceOf(KeyRefused);
 });
 
-test("a full sweep batch whose deployments all hang finishes inside the cron's budget, every connection dropped", async () => {
+test("a full sweep batch whose deployments all hang finishes inside the cron's budget, every connection dropped", async ({
+	signal,
+}) => {
 	await seedDeadUsers(db, 500);
 	for (let i = 1; i <= 500; i++) {
 		await store.insert({
@@ -1945,20 +1947,25 @@ test("a full sweep batch whose deployments all hang finishes inside the cron's b
 		swept = s;
 	});
 
-	let waited = 0;
-	while (!swept && waited < 60_000) {
-		await new Promise((resolve) => setImmediate(resolve));
-		await vi.advanceTimersByTimeAsync(1_000);
-		waited += 1_000;
-	}
+	// The row read before each disconnect takes real time, so the clock holds
+	// still until a wave is out. vi.waitFor and expect.poll would move it on
+	// while they wait.
+	const sentOrSwept = async (count: number) => {
+		while (disconnectsSent().length < count && !swept && !signal.aborted)
+			await new Promise((resolve) => setImmediate(resolve));
+	};
 
-	expect(waited).toBeLessThanOrEqual(15_000);
-	await sweeping;
-	// what the batch left in flight runs out on its own timeout
+	// five at once, each sending to two hung deployments inside the 10 s budget
+	await sentOrSwept(5);
 	await vi.advanceTimersByTimeAsync(5_000);
+	await sentOrSwept(10);
+	await vi.advanceTimersByTimeAsync(5_000);
+	// the sweep ends here with the clock at 10 s, unless a third wave goes out
+	await sentOrSwept(11);
+
+	expect(disconnectsSent()).toHaveLength(10);
+	await sweeping;
 	expect(swept).toEqual({ connections: 500, more: true });
-	// five at once, each sending to two hung deployments inside the budget
-	expect(disconnectsSent().length).toBeGreaterThanOrEqual(10);
 	expect(await countRows(db, "connection")).toBe(0);
 });
 
