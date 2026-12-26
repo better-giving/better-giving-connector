@@ -179,10 +179,18 @@ export type FakeDeployment = {
 
 export type LostAnswer = "dropped" | "timeout" | "502";
 
+// Node ties a Request to its caller's signal weakly, so a hung request nothing
+// else holds can be garbage-collected and never see its abort.
+const hung = new Set<Request>();
+
 /** An interceptor that never answers, rejecting only when the request is aborted. */
 export const hang: Interceptor = (req) =>
 	new Promise((_, reject) => {
-		req.signal.addEventListener("abort", () => reject(req.signal.reason));
+		hung.add(req);
+		req.signal.addEventListener("abort", () => {
+			hung.delete(req);
+			reject(req.signal.reason);
+		});
 	});
 
 /**
