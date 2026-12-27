@@ -690,7 +690,9 @@ test("docs and support describe the connector and name the support address", asy
 
 	const pages = docs + support + privacy + terms;
 	expect(pages).not.toMatch(/self-hosted/i);
-	expect(pages).not.toMatch(/Claude|ChatGPT|OpenAI/);
+	expect(pages).not.toMatch(/ChatGPT|OpenAI/);
+	// Of these pages, only the docs name Claude, for its /better-giving command.
+	expect(support + privacy + terms).not.toMatch(/Claude/);
 	// Counsel requires naming Anthropic in one approved terms sentence (Section
 	// 4); it must not appear on any other page.
 	expect(docs + support + privacy).not.toMatch(/Anthropic/);
