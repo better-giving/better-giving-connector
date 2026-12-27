@@ -1163,10 +1163,7 @@ test("the skill opens nothing before the operator picks an offer", async () => {
 		"Ask what they want to do next, and list these offers:",
 	);
 	expect(text).toContain(
-		"don't look up, show or comment on the nonprofit's campaigns, donors, gifts or forms.",
-	);
-	expect(text).toContain(
-		"Then wait for their answer, and open only what they pick or ask for.",
+		"Those two steps are the whole welcome. Wait for their answer, then open only what they pick or ask for.",
 	);
 	// get_profile, for the nonprofit's name, is the only tool the text sends Claude to
 	expect((await toolNames()).filter((name) => text.includes(name))).toEqual([
