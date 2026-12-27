@@ -22,6 +22,7 @@ import "./binary-register.mjs";
 
 const OUT = "docs/widget-screenshots";
 const ORDER = [
+	"welcome",
 	"campaign-create",
 	"campaigns",
 	"campaign-results",

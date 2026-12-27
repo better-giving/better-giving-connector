@@ -784,6 +784,7 @@ test("without MCP Apps support the data tools stop pointing at the cards", async
 });
 
 const RENDER_TOOLS = [
+	"show_welcome",
 	"show_campaigns",
 	"show_campaign_results",
 	"open_campaign_editor",
@@ -1113,17 +1114,17 @@ test("the skill offers what the connection can do, and only looking on a read-on
 	await reconnect(null);
 	expect(offers(await skillText())).toEqual([
 		"Start a campaign",
-		"See how a campaign is doing",
-		"Look up a donor or a gift",
-		"Manage donation forms or see the donation page",
+		"Check campaign results",
+		"Find a donor or gift",
+		"Manage donation forms and page",
 	]);
 
 	readOnly = true;
 	const reading = await skillText();
 	expect(offers(reading)).toEqual([
-		"See how a campaign is doing",
-		"Look up a donor or a gift",
-		"Look at donation forms or the donation page",
+		"Check campaign results",
+		"Find a donor or gift",
+		"Look at donation forms and page",
 	]);
 	expect(reading).not.toContain("explicit yes");
 });
@@ -1165,10 +1166,95 @@ test("the skill opens nothing before the operator picks an offer", async () => {
 	expect(text).toContain(
 		"Those two steps are the whole welcome. Wait for their answer, then open only what they pick or ask for.",
 	);
-	// get_profile, for the nonprofit's name, is the only tool the text sends Claude to
+	// the welcome card, or get_profile for the nonprofit's name where no card shows
 	expect((await toolNames()).filter((name) => text.includes(name))).toEqual([
 		"get_profile",
+		"show_welcome",
 	]);
+});
+
+test("the skill welcomes with the card where there is one, and in text alone where there never is", async () => {
+	await reconnect(null);
+	expect(await skillText()).toContain(
+		"If show_welcome is among your tools, call it. Its card is the whole welcome: add nothing after it, and wait for their pick. Show it once in a chat, and again only if they ask for it.",
+	);
+
+	signedInFrom = "gemini";
+	expect(await skillText()).not.toContain("show_welcome");
+});
+
+const welcome = async () =>
+	(await rpc(await send("tools/call", { name: "show_welcome" }))).result
+		.structuredContent;
+
+test("the welcome card names the nonprofit and offers what the connection can do, and only looking on a read-only token", async () => {
+	await reconnect(null);
+	expect(await welcome()).toEqual({
+		nonprofit: "Give Example",
+		others: false,
+		choices: ["start", "results", "find", "manage-forms"],
+	});
+
+	readOnly = true;
+	expect(await welcome()).toMatchObject({
+		choices: ["results", "find", "view-forms"],
+	});
+
+	readOnly = false;
+	// finding a donor or a gift takes both lists
+	await reconnect(["campaigns.get", "donors.list"]);
+	expect(await welcome()).toMatchObject({ choices: ["results"] });
+});
+
+test("the welcome card reads no campaign, gift or donor", async () => {
+	await reconnect(null);
+	await toolNames();
+	const before = deployment.calls.length;
+
+	await welcome();
+
+	expect(deployment.calls.slice(before)).toEqual([]);
+});
+
+test.each([
+	{ current: [true], nonprofit: "Nonprofit 0", others: false },
+	{ current: [false, true], nonprofit: "Nonprofit 1", others: true },
+])(
+	"the welcome card has the nonprofit's current name and whether the person administers others: $others",
+	async ({ current, nonprofit, others }) => {
+		deployment.intercept(
+			(req) =>
+				plainPlatform(req) ??
+				(new URL(req.url).pathname === "/connector/v1/memberships"
+					? Response.json({
+							data: current.map((is, id) => ({
+								id,
+								name: `Nonprofit ${id}`,
+								current: is,
+							})),
+						})
+					: undefined),
+		);
+		await reconnect(["memberships.list", "campaigns.get"]);
+
+		expect(await welcome()).toMatchObject({ nonprofit, others });
+	},
+);
+
+test("a connection with nothing to offer has no welcome card", async () => {
+	await reconnect([]);
+
+	expect(await toolNames()).not.toContain("show_welcome");
+	expect(await instructions()).not.toContain("show_welcome");
+});
+
+test("the instructions open the welcome card only where cards show", async () => {
+	await reconnect(null);
+
+	expect(await discoverInstructions(MCP_APPS_CLIENT)).toContain(
+		"names no task, call show_welcome",
+	);
+	expect(await discoverInstructions({})).not.toContain("show_welcome");
 });
 
 test("the skill skips the welcome for a request typed after the command", async () => {

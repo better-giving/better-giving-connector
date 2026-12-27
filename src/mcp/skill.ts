@@ -2,30 +2,11 @@ import {
 	SkillsExtension,
 	skillEntry,
 } from "@modelcontextprotocol/server/ext/skills";
+import { WELCOME_CHOICES } from "../widgets/model";
+import { welcomeChoices } from "./welcome";
 
 const NAME = "better-giving";
 const URI = `skill://${NAME}/SKILL.md`;
-
-type Offer = { text: string; needs: readonly string[] };
-
-const FORMS_AND_PAGE = ["list_forms", "get_donation_page"];
-// What the welcome offers next, each where the connection has its tools.
-const OFFERS: readonly Offer[] = [
-	{ text: "Start a campaign", needs: ["create_campaign"] },
-	{ text: "See how a campaign is doing", needs: ["get_campaign"] },
-	{
-		text: "Look up a donor or a gift",
-		needs: ["list_donors", "list_donations"],
-	},
-	{
-		text: "Manage donation forms or see the donation page",
-		needs: [...FORMS_AND_PAGE, "update_form"],
-	},
-];
-const VIEW_FORMS: Offer = {
-	text: "Look at donation forms or the donation page",
-	needs: FORMS_AND_PAGE,
-};
 
 // The changes the skill names as waiting for a yes, by the tool that makes each.
 const WAITS: Record<string, string> = {
@@ -35,13 +16,6 @@ const WAITS: Record<string, string> = {
 	create_photo_upload_link: "adding a photo to a live campaign",
 };
 
-function offersFor(has: (tool: string) => boolean): string[] {
-	const offers = has("update_form") ? OFFERS : [...OFFERS, VIEW_FORMS];
-	return offers
-		.filter((offer) => offer.needs.every(has))
-		.map((offer) => offer.text);
-}
-
 function skillText(has: (tool: string) => boolean, offers: string[]): string {
 	const steps = [
 		has("list_nonprofits")
@@ -49,6 +23,15 @@ function skillText(has: (tool: string) => boolean, offers: string[]): string {
 			: "Call get_profile. Say in one line which nonprofit is connected.",
 		`Ask what they want to do next, and list these offers:\n${offers.map((offer) => `   - ${offer}`).join("\n")}`,
 	];
+	// Said as a condition, not left out: a client that shows no cards isn't
+	// listed the tool, and the text can't differ by request (see welcomeSkill).
+	const card = has("show_welcome")
+		? `.
+
+If show_welcome is among your tools, call it. Its card is the whole welcome: add nothing after it, and wait for their pick. Show it once in a chat, and again only if they ask for it.
+
+If it isn't:`
+		: "";
 	const named = Object.keys(WAITS)
 		.filter(has)
 		.map((tool) => WAITS[tool] as string);
@@ -73,7 +56,7 @@ description: Opens Better Giving for a nonprofit and offers what to do next. Use
 
 If they already asked for something specific, as in \`/better-giving how is my campaign doing\`, skip the welcome and do that. Asking to open Better Giving, or what it can do, gets the welcome.
 
-Otherwise, welcome them:
+Otherwise, welcome them${card || ":"}
 
 ${steps.map((step, i) => `${i + 1}. ${step}`).join("\n")}
 
@@ -92,7 +75,9 @@ export function welcomeSkill(
 	tools: ReadonlySet<string>,
 ): SkillsExtension | null {
 	const has = (tool: string) => tools.has(tool);
-	const offers = offersFor(has);
+	const offers = welcomeChoices(tools).map(
+		(choice) => WELCOME_CHOICES[choice].label,
+	);
 	if (offers.length === 0) return null;
 	const text = skillText(has, offers);
 	const entry = () => skillEntry(NAME, { "SKILL.md": text });

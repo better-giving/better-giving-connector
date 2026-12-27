@@ -10,6 +10,7 @@ import type {
 	CampaignsData,
 	CreateResult,
 	PhotoData,
+	WelcomeData,
 	WidgetName,
 } from "../../src/widgets/model";
 
@@ -30,6 +31,8 @@ export type Fixture = {
 	>;
 	/** How the host answers a file the widget hands it: saved unless refused (the person cancelled) or failed (the request errors). */
 	save?: "refused" | "failed";
+	/** The host refuses every message the widget asks it to post. */
+	refusesMessages?: boolean;
 	/** Buttons the screenshot presses, by accessible name, once the widget has rendered. */
 	click?: string[];
 	/** The chat column's width in px, where it isn't the default. */
@@ -438,7 +441,40 @@ const accountWith = (rows: ReturnType<typeof nonprofit>[]): Fixture => ({
 	},
 });
 
+export const WELCOME: WelcomeData = {
+	nonprofit: "Tindle Creek Food Pantry",
+	others: false,
+	choices: ["start", "results", "find", "manage-forms"],
+};
+
 export const FIXTURES: Partial<Record<WidgetName, Record<string, Fixture>>> = {
+	welcome: {
+		all: { result: { structuredContent: WELCOME } },
+		"read-only": {
+			result: {
+				structuredContent: {
+					...WELCOME,
+					choices: ["results", "find", "view-forms"],
+				},
+			},
+		},
+		several: { result: { structuredContent: { ...WELCOME, others: true } } },
+		refused: {
+			result: { structuredContent: WELCOME },
+			refusesMessages: true,
+			click: ["Start a campaign"],
+		},
+		"long-name": {
+			result: {
+				structuredContent: {
+					...WELCOME,
+					nonprofit:
+						"Quillan Valley Interfaith Coalition for Emergency Food, Housing and Winter Shelter of the Three Rivers Region",
+					others: true,
+				},
+			},
+		},
+	},
 	campaigns: {
 		five: { result: { structuredContent: CAMPAIGNS }, column: 1040 },
 		one: {

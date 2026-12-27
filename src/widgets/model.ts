@@ -27,6 +27,48 @@ const Theme = z.enum(THEME_NAMES);
  */
 const ImageOrigins = z.array(z.string());
 
+// show_welcome
+
+/** What the welcome offers next, in the order it lists them: each choice's label, and the message a tap puts in the chat as the person's own. */
+export const WELCOME_CHOICES = {
+	start: {
+		label: "Start a campaign",
+		message: "Help me start a new campaign on Better Giving.",
+	},
+	results: {
+		label: "Check campaign results",
+		message:
+			"Show me how our campaign is doing on Better Giving. If we have more than one, ask me which.",
+	},
+	find: {
+		label: "Find a donor or gift",
+		message:
+			"Help me find a donor or a gift on Better Giving. Ask me which one.",
+	},
+	"manage-forms": {
+		label: "Manage donation forms and page",
+		message:
+			"Show me our donation forms and our donation page on Better Giving.",
+	},
+	/** In place of `manage-forms` on a connection that can't change a form. */
+	"view-forms": {
+		label: "Look at donation forms and page",
+		message:
+			"Show me our donation forms and our donation page on Better Giving.",
+	},
+} as const;
+export type WelcomeChoice = keyof typeof WELCOME_CHOICES;
+
+export const WelcomeData = z.object({
+	nonprofit: z.string(),
+	/** The person administers other nonprofits, which this connection doesn't reach. */
+	others: z.boolean(),
+	choices: z
+		.array(z.enum(Object.keys(WELCOME_CHOICES) as [WelcomeChoice]))
+		.min(1),
+});
+export type WelcomeData = z.infer<typeof WelcomeData>;
+
 // show_campaigns
 
 export const CampaignCard = z.object({
@@ -392,6 +434,7 @@ export type AppToolResult<N extends AppToolName> = z.output<
 
 /** Each widget's resource name and the render tool that shows it. */
 export const RENDER_TOOLS = {
+	welcome: { tool: "show_welcome", data: WelcomeData },
 	"campaign-create": { tool: "show_campaign_create", data: CampaignCreateData },
 	campaigns: { tool: "show_campaigns", data: CampaignsData },
 	"campaign-results": {

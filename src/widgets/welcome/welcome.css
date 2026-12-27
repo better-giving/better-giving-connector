@@ -1,0 +1,41 @@
+.welcome {
+	max-inline-size: 26rem;
+}
+
+/* the line under the name and the choices each set their own distance */
+.welcome .card-body {
+	gap: 0;
+}
+
+.welcome-name {
+	text-wrap: balance;
+}
+
+.welcome-others {
+	margin-block-start: 4px;
+	text-wrap: pretty;
+}
+
+.welcome-choices {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	margin: 32px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.welcome-refused {
+	margin-block-start: 8px;
+}
+
+/* a label too long for its button wraps, its icon centred on the first line */
+.welcome-choices .ds-btn {
+	align-items: flex-start;
+	block-size: auto;
+	white-space: normal;
+}
+
+.welcome-choices svg {
+	block-size: 1lh;
+}
