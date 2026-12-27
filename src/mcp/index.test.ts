@@ -1125,7 +1125,6 @@ test("the skill offers what the connection can do, and only looking on a read-on
 		"Look up a donor or a gift",
 		"Look at donation forms or the donation page",
 	]);
-	expect(reading).not.toContain("suggest starting");
 	expect(reading).not.toContain("explicit yes");
 });
 
@@ -1155,31 +1154,21 @@ test("the skill says which nonprofit is connected with the tool each kind of sit
 	);
 });
 
-test("the skill shows the campaigns, and suggests the first one where there are none", async () => {
+test("the skill opens nothing before the operator picks an offer", async () => {
 	await reconnect(null);
 
 	const text = await skillText();
 
 	expect(text).toContain(
-		"Show its campaigns with show_campaigns, or with list_campaigns when you don't have that tool.",
+		"Ask what they want to do next, and list these offers:",
 	);
 	expect(text).toContain(
-		"If there are no campaigns yet, suggest starting the first one before the other offers, and leave out seeing how a campaign is doing.",
+		"Those two steps are the whole welcome. Wait for their answer, then open only what they pick or ask for.",
 	);
-	// the names the text sends Claude to are tools this connection has
-	expect(await toolNames()).toEqual(
-		expect.arrayContaining(["show_campaigns", "list_campaigns"]),
-	);
-});
-
-test("the skill lists the offers even after a card, then waits for an answer", async () => {
-	await reconnect(null);
-
-	const text = await skillText();
-
-	// the server's instructions ask for one short line after a card, which would drop the offers
-	expect(text).toContain("list these offers even after a card");
-	expect(text).toContain("Then wait for their answer.");
+	// get_profile, for the nonprofit's name, is the only tool the text sends Claude to
+	expect((await toolNames()).filter((name) => text.includes(name))).toEqual([
+		"get_profile",
+	]);
 });
 
 test("the skill skips the welcome for a request typed after the command", async () => {
