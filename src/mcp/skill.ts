@@ -79,7 +79,7 @@ ${steps.map((step, i) => `${i + 1}. ${step}`).join("\n")}
 
 The welcome is only that: don't look up, show or comment on the nonprofit's campaigns, donors, gifts or forms.
 
-Then wait for their answer, and open only what they pick.
+Then wait for their answer, and open only what they pick or ask for.
 ${yes}`;
 }
 

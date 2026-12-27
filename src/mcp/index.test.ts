@@ -1160,13 +1160,18 @@ test("the skill opens nothing before the operator picks an offer", async () => {
 	const text = await skillText();
 
 	expect(text).toContain(
+		"Ask what they want to do next, and list these offers:",
+	);
+	expect(text).toContain(
 		"don't look up, show or comment on the nonprofit's campaigns, donors, gifts or forms.",
 	);
 	expect(text).toContain(
-		"Then wait for their answer, and open only what they pick.",
+		"Then wait for their answer, and open only what they pick or ask for.",
 	);
-	// the welcome names no tool that would put a card or a list in the chat
-	expect(text).not.toMatch(/\b(show|list)_campaigns\b/);
+	// get_profile, for the nonprofit's name, is the only tool the text sends Claude to
+	expect((await toolNames()).filter((name) => text.includes(name))).toEqual([
+		"get_profile",
+	]);
 });
 
 test("the skill skips the welcome for a request typed after the command", async () => {
