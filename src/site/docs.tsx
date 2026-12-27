@@ -295,6 +295,49 @@ export function DocsPage() {
 				</li>
 			</ol>
 
+			<h2>Start in Claude</h2>
+			<p>
+				Once connected, start a new chat, type <code>/better-giving</code> and
+				choose it from the menu. Claude may turn it into "Use the skill
+				better-giving". Send that, and a card opens with your nonprofit's name
+				and buttons for what you can do next.
+			</p>
+			<p>
+				To skip the card, add a request after the command, like "How is my
+				campaign doing?" Send them as one message.
+			</p>
+
+			<h3>If the command isn't in the menu</h3>
+			<p>Send "Open Better Giving" instead. The same card opens.</p>
+			<p>To use the command, you need:</p>
+			<ul>
+				<li>A Pro, Max, Ultra, Team or Enterprise plan.</li>
+				<li>
+					An account where chat and Cowork are one. If the message box offers a
+					choice of Chat or Cowork, yours isn't.
+				</li>
+				<li>
+					A recent model that you chose yourself. The command doesn't work in
+					most chats set to Auto.
+				</li>
+				<li>
+					On Team and Enterprise, the Skills over MCP setting turned on. If it's
+					off, an owner can turn it on in Organization settings, under
+					Connectors. The Plugins and skills setting must be on too.
+				</li>
+			</ul>
+			<p>
+				Sources: Claude's pages on{" "}
+				<a href="https://claude.com/docs/connectors/building/skills#where-your-skills-load">
+					where skills load
+				</a>{" "}
+				and{" "}
+				<a href="https://code.claude.com/docs/en/mcp#turn-on-skills-for-an-organization">
+					turning skills on for an organization
+				</a>
+				.
+			</p>
+
 			<h2>What it can do</h2>
 			<p>
 				Your AI assistant sees only the tools your Better Giving account
