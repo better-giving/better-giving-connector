@@ -92,6 +92,11 @@ describe("widget preview", () => {
 				"photo/account-three",
 				"photo/dropped",
 				"photo/none",
+				"welcome/all",
+				"welcome/long-name",
+				"welcome/read-only",
+				"welcome/refused",
+				"welcome/several",
 			].sort(),
 		);
 	});

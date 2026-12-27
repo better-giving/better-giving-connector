@@ -10,6 +10,7 @@ export const LOCAL_TOOL_NAMES = [
 	"get_profile",
 	"discard_campaign_draft",
 	"recommend_campaign_presets",
+	"show_welcome",
 	"show_campaign_create",
 	"show_campaigns",
 	"show_campaign_results",

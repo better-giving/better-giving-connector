@@ -107,7 +107,7 @@ export async function startFakeHost(
 		for (const block of content) {
 			if (block.type === "text") log.messages.push(block.text);
 		}
-		return {};
+		return fixture.refusesMessages ? { isError: true } : {};
 	};
 	bridge.onopenlink = async ({ url }) => {
 		log.links.push(url);

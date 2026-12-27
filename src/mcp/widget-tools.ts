@@ -37,12 +37,12 @@ import {
 	resultsData,
 } from "./widget-data";
 
-// The render tools that show each widget, and the app-only tools its buttons
-// call. A widget is an MCP Apps resource the render tool links to; a button
-// press is a tool call the model never sees (`visibility: ["app"]`), so no
-// elicitation is involved. Of the buttons that change what donors see, End
-// and Unpublish ask the operator to confirm in the card; Publish runs on its
-// press.
+// The render tools that show the widgets (the welcome's is in welcome.ts), and
+// the app-only tools the widgets' buttons call. A widget is an MCP Apps
+// resource the render tool links to; a button press is a tool call the model
+// never sees (`visibility: ["app"]`), so no elicitation is involved. Of the
+// buttons that change what donors see, End and Unpublish ask the operator to
+// confirm in the card; Publish runs on its press.
 
 const widgetUri = (name: WidgetName) => WIDGETS[name].uri;
 
@@ -52,7 +52,7 @@ export const cardLink = (name: WidgetName) => ({
 	"openai/outputTemplate": widgetUri(name),
 });
 
-const renderMeta = (
+export const renderMeta = (
 	name: WidgetName,
 	invoking: string,
 	invoked: string,

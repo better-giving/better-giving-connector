@@ -315,6 +315,7 @@ type ToolResult = {
 	structuredContent?: Record<string, unknown>;
 };
 const WIDGET_TOOL_NAMES = [
+	"show_welcome",
 	"show_campaign_create",
 	"show_campaigns",
 	"show_campaign_results",
@@ -1025,6 +1026,7 @@ describe.each(MCP_VERSIONS)("over MCP %s", (v) => {
 			file_id: arg("photo-file"),
 		};
 		const calls: [string, Record<string, unknown>][] = [
+			["show_welcome", {}],
 			["show_campaign_create", {}],
 			["show_campaigns", {}],
 			["show_campaign_results", { id: live }],

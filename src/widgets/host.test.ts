@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { OpenAiGlobals } from "./host";
 import { applyStyles, startHost as start } from "./test-dom";
 
@@ -381,13 +381,44 @@ describe("display mode, links and follow-ups", () => {
 		]);
 	});
 
-	it("rejects a follow-up the host refuses, or that no one can send", async () => {
+	it("rejects a follow-up the host refuses or fails on, or that no one can send", async () => {
 		const refusing = await start();
 		refusing.bridge.onmessage = async () => ({ isError: true });
 		await expect(refusing.host.sendFollowUp("Hi")).rejects.toThrow();
 
+		const failing = await start();
+		failing.bridge.onmessage = async () => {
+			throw new Error("no message box");
+		};
+		await expect(failing.host.sendFollowUp("Hi")).rejects.toThrow();
+
 		const mute = await start({ caps: {} });
 		await expect(mute.host.sendFollowUp("Hi")).rejects.toThrow();
+	});
+
+	it("takes a host that never answers a follow-up as no refusal", async () => {
+		vi.useFakeTimers();
+		onTestFinished(() => {
+			vi.useRealTimers();
+		});
+		const starting = start();
+		await vi.runAllTimersAsync();
+		const { bridge, host } = await starting;
+		bridge.onmessage = () => new Promise(() => {});
+		let outcome = "waiting";
+		host.sendFollowUp("Hi").then(
+			() => {
+				outcome = "resolved";
+			},
+			() => {
+				outcome = "rejected";
+			},
+		);
+
+		await vi.advanceTimersByTimeAsync(59_000);
+		expect(outcome).toBe("waiting");
+		await vi.advanceTimersByTimeAsync(2_000);
+		expect(outcome).toBe("resolved");
 	});
 
 	it("rejects a link the host refuses to open", async () => {

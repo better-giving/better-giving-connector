@@ -58,7 +58,11 @@ export interface Host {
 	/** Called on every new tool input or result and every context change; returns the unsubscribe. */
 	subscribe(listener: () => void): () => void;
 	callTool(name: string, args?: Record<string, unknown>): Promise<ToolOutcome>;
-	/** Posts `prompt` as the user's next chat message; rejects when the host refuses or can't. */
+	/**
+	 * Posts `prompt` as the user's next chat message; rejects when the host
+	 * refuses or can't. A host that hasn't answered in time is no refusal, as the
+	 * person may still be reading its prompt, so that resolves.
+	 */
 	sendFollowUp(prompt: string): Promise<void>;
 	/** Asks for fullscreen; resolves with the mode the host actually set. */
 	requestFullscreen(): Promise<DisplayMode>;
@@ -99,6 +103,10 @@ function outcomeOf(result: CallToolResult): ToolOutcome {
 // The host answers a save once its dialog closes. The SDK's 60 s default would
 // report "not saved" to a person who took longer, while the host still saves.
 const SAVE_DIALOG_TIMEOUT_MS = 10 * 60_000;
+
+/** The SDK's own "Request timed out", raised after 60 s; its error class isn't exported to a widget. */
+const isTimeout = (error: unknown) =>
+	error instanceof Error && "code" in error && error.code === "REQUEST_TIMEOUT";
 
 function canonicalLocale(tag: unknown): string | undefined {
 	if (typeof tag !== "string") return undefined;
@@ -243,10 +251,15 @@ export async function connectHost(
 		},
 		async sendFollowUp(prompt) {
 			if (app.getHostCapabilities()?.message) {
-				const sent = await app.sendMessage({
-					role: "user",
-					content: [{ type: "text", text: prompt }],
-				});
+				const sent = await app
+					.sendMessage({
+						role: "user",
+						content: [{ type: "text", text: prompt }],
+					})
+					.catch((error: unknown) => {
+						if (isTimeout(error)) return { isError: false };
+						throw error;
+					});
 				if (sent.isError) throw new Error("the host refused the message");
 			} else if (openai?.sendFollowUpMessage) {
 				await openai.sendFollowUpMessage({ prompt });

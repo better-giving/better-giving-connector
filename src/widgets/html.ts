@@ -7,6 +7,7 @@ import campaignResults from "./campaign-results/index.tsx?widget";
 import campaigns from "./campaigns/index.tsx?widget";
 import type { WidgetName } from "./model";
 import photo from "./photo/index.tsx?widget";
+import welcome from "./welcome/index.tsx?widget";
 
 export type WidgetResource = {
 	uri: `ui://better-giving/${string}.html`;
@@ -19,6 +20,7 @@ const resource = (name: WidgetName, html: string): WidgetResource => ({
 });
 
 export const WIDGETS: Record<WidgetName, WidgetResource> = {
+	welcome: resource("welcome", welcome),
 	"campaign-create": resource("campaign-create", campaignCreate),
 	campaigns: resource("campaigns", campaigns),
 	"campaign-results": resource("campaign-results", campaignResults),

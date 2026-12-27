@@ -58,6 +58,7 @@ export const PLATFORM_TOOLS = [
 	// the connector's own, offered whatever the hello lists
 	"get_profile",
 	"discard_campaign_draft",
+	"show_welcome",
 	"show_campaign_create",
 	"show_campaigns",
 	"show_campaign_results",

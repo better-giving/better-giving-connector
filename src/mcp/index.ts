@@ -43,6 +43,7 @@ import { bodyOf } from "./read-pages";
 import { type RunToolContext, runTool, type ToolConnection } from "./run-tool";
 import { welcomeSkill } from "./skill";
 import { isActionSpec, isAppOnly, loggedName, type ToolSpec } from "./spec";
+import { showWelcome, welcomeChoices } from "./welcome";
 import { resultsData } from "./widget-data";
 import { registerWidgetResources } from "./widget-resources";
 import { cardLink } from "./widget-tools";
@@ -248,8 +249,9 @@ function connectionServer(
 	const cards = !gemini && caller.rendersApps !== false;
 	const served = servedSpecs(connection, cards);
 	const allowed = readOnly ? served.filter(isRead) : served;
-	const specs = gemini ? allowed.filter((s) => !isCardTool(s)) : allowed;
-	const tools = new Set(specs.map((spec) => spec.tool));
+	const usable = gemini ? allowed.filter((s) => !isCardTool(s)) : allowed;
+	const specs = withWelcome(usable);
+	const tools = namesOf(specs);
 	const prompts = promptsFor(tools, connection.platform);
 	const skill = welcomeSkill(tools);
 	const server = new McpServer(
@@ -303,6 +305,19 @@ function connectionServer(
 	return server;
 }
 
+const namesOf = (specs: readonly ToolSpec[]): ReadonlySet<string> =>
+	new Set(specs.map((spec) => spec.tool));
+
+// The welcome card offers what this connection's own tools can do; with
+// nothing to offer there is no card.
+function withWelcome(specs: ToolSpec[]): ToolSpec[] {
+	const tools = namesOf(specs);
+	const card = welcomeChoices(tools).length > 0 ? [showWelcome(tools)] : [];
+	return specs.flatMap((spec) =>
+		spec.tool === RENDER_TOOLS.welcome.tool ? card : [spec],
+	);
+}
+
 // null `actions` (a connection made before this was stored, or a hello that
 // didn't state them) keeps every tool but Platform's own; otherwise only the
 // tools whose actions the deployment serves, so the chat is never offered one
@@ -336,35 +351,39 @@ function servedSpecs(connection: ToolConnection, cards: boolean): ToolSpec[] {
 // What each card is for, in the words the instructions use for when to call
 // it; `readOnly` is those words on a read-only connection, null for a card
 // whose work goes through app-only writes a read-only token refuses. Key order
-// is how the instructions list them.
-const CARD_FOR: Record<WidgetName, { when: string; readOnly: string | null }> =
-	{
-		campaigns: {
-			when: "browsing campaigns",
-			readOnly: "browsing campaigns",
-		},
-		"campaign-results": {
-			when: "one campaign's status, goal, progress, results, publishing and ending",
-			readOnly: "one campaign's status, goal, progress and results",
-		},
-		"campaign-editor": { when: "editing a campaign page", readOnly: null },
-		"campaign-create": {
-			when: "starting a campaign when the operator has named neither a goal nor an end date",
-			readOnly: null,
-		},
-		photo: { when: "a cover photo", readOnly: null },
-	};
+// is how the instructions list them. The welcome has its own line.
+const CARD_FOR: Record<
+	Exclude<WidgetName, "welcome">,
+	{ when: string; readOnly: string | null }
+> = {
+	campaigns: {
+		when: "browsing campaigns",
+		readOnly: "browsing campaigns",
+	},
+	"campaign-results": {
+		when: "one campaign's status, goal, progress, results, publishing and ending",
+		readOnly: "one campaign's status, goal, progress and results",
+	},
+	"campaign-editor": { when: "editing a campaign page", readOnly: null },
+	"campaign-create": {
+		when: "starting a campaign when the operator has named neither a goal nor an end date",
+		readOnly: null,
+	},
+	photo: { when: "a cover photo", readOnly: null },
+};
 
 const isRegistered = (specs: readonly ToolSpec[], card: WidgetName) =>
 	specs.some((spec) => spec.tool === RENDER_TOOLS[card].tool);
 
 function cardsIn(specs: readonly ToolSpec[], readOnly: boolean): string[] {
-	return (Object.keys(CARD_FOR) as WidgetName[]).flatMap((card) => {
-		const when = readOnly ? CARD_FOR[card].readOnly : CARD_FOR[card].when;
-		return when !== null && isRegistered(specs, card)
-			? [`${RENDER_TOOLS[card].tool} for ${when}`]
-			: [];
-	});
+	return (Object.keys(CARD_FOR) as (keyof typeof CARD_FOR)[]).flatMap(
+		(card) => {
+			const when = readOnly ? CARD_FOR[card].readOnly : CARD_FOR[card].when;
+			return when !== null && isRegistered(specs, card)
+				? [`${RENDER_TOOLS[card].tool} for ${when}`]
+				: [];
+		},
+	);
 }
 
 // list_campaigns and get_campaign return the data their cards show, so a model
@@ -541,6 +560,11 @@ function instructionsFor(
 	} else if (!cards) {
 		lines.push(
 			"This client shows no cards: write what the tools return out as text for the operator.",
+		);
+	}
+	if (cards && isRegistered(specs, "welcome")) {
+		lines.push(
+			`When the operator opens Better Giving, asks what they can do here or asks to use the better-giving skill, and names no task, call ${RENDER_TOOLS.welcome.tool}: its card is the whole welcome, so add nothing after it, and open nothing else until they pick. The better-giving skill's welcome is this same card: show it once, not twice.`,
 		);
 	}
 	if (specs.some((spec) => spec.description.includes(LIVE_EDITS_DRAFT))) {

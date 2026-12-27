@@ -27,6 +27,7 @@
 		"create_photo_upload_link",
 		"get_profile",
 		"recommend_campaign_presets",
+		"show_welcome",
 		"show_campaign_create",
 		"show_campaigns",
 		"show_campaign_results",
@@ -1856,6 +1857,55 @@
 			"_meta": {
 				"openai/toolInvocation/invoking": "Reading past campaigns and gifts\u2026",
 				"openai/toolInvocation/invoked": "Recommendations ready"
+			}
+		},
+		{
+			"name": "show_welcome",
+			"title": "Welcome",
+			"description": "Shows the operator the welcome card: which nonprofit is connected and buttons for what they can do next. Use it when they open Better Giving, ask what they can do here, or ask to use the better-giving skill, and name no task; a specific request goes straight to its own tool. The card is the whole welcome: add nothing after it, and open nothing else until they pick. Show it once in a chat, and again only if they ask for it.",
+			"inputSchema": {
+				"type": "object",
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"properties": {},
+				"additionalProperties": false
+			},
+			"outputSchema": {
+				"$schema": "https://json-schema.org/draft/2020-12/schema",
+				"type": "object",
+				"properties": {
+					"nonprofit": {
+						"type": "string"
+					},
+					"others": {
+						"type": "boolean"
+					},
+					"choices": {
+						"minItems": 1,
+						"type": "array",
+						"items": {
+							"type": "string",
+							"enum": ["start", "results", "find", "manage-forms", "view-forms"]
+						}
+					}
+				},
+				"required": ["nonprofit", "others", "choices"],
+				"additionalProperties": false
+			},
+			"annotations": {
+				"readOnlyHint": true,
+				"destructiveHint": false,
+				"idempotentHint": true,
+				"openWorldHint": false,
+				"title": "Welcome"
+			},
+			"_meta": {
+				"openai/toolInvocation/invoking": "Opening Better Giving…",
+				"openai/toolInvocation/invoked": "Welcome ready",
+				"ui": {
+					"resourceUri": "ui://better-giving/welcome.html",
+					"visibility": ["model", "app"]
+				},
+				"openai/outputTemplate": "ui://better-giving/welcome.html"
 			}
 		},
 		{

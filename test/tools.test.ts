@@ -164,6 +164,7 @@ describe.each(MCP_VERSIONS)("over MCP %s", (v) => {
 			create_photo_upload_link: ADD,
 			get_profile: READ,
 			recommend_campaign_presets: READ,
+			show_welcome: READ,
 			show_campaign_create: READ,
 			show_campaigns: READ,
 			show_campaign_results: READ,
@@ -207,8 +208,8 @@ describe.each(MCP_VERSIONS)("over MCP %s", (v) => {
 		const names = await connectWith(ALL_ACTIONS);
 
 		// and the connector's own: get_profile, recommend_campaign_presets and the
-		// thirteen widget tools, which need no action of their own
-		expect(new Set(names).size).toBe(ALL_ACTIONS.length + 2 + 13);
+		// fourteen widget tools, which need no action of their own
+		expect(new Set(names).size).toBe(ALL_ACTIONS.length + 2 + 14);
 	});
 
 	test("the instructions name only the confirm tools the deployment serves", async () => {
@@ -496,6 +497,7 @@ describe.each(MCP_VERSIONS)("over MCP %s", (v) => {
 			create_photo_upload_link: ["target"],
 			get_profile: [],
 			recommend_campaign_presets: [],
+			show_welcome: [],
 			show_campaign_create: [],
 			show_campaigns: [],
 			show_campaign_results: ["id"],
@@ -527,6 +529,7 @@ describe.each(MCP_VERSIONS)("over MCP %s", (v) => {
 				"campaign-results",
 				"campaigns",
 				"photo",
+				"welcome",
 			].map((name) => `ui://better-giving/${name}.html`),
 		);
 		for (const { uri } of listed) {
