@@ -47,14 +47,8 @@ function skillText(has: (tool: string) => boolean, offers: string[]): string {
 		has("list_nonprofits")
 			? "Call list_nonprofits. Say in one line which nonprofit is connected: the one with `current` true. If they are an admin of others too, add that this connection works on that one only."
 			: "Call get_profile. Say in one line which nonprofit is connected.",
-		has("list_campaigns") &&
-			"Show its campaigns with show_campaigns, or with list_campaigns when you don't have that tool.",
-		`Ask what they want to do next, and list these offers even after a card:\n${offers.map((offer) => `   - ${offer}`).join("\n")}`,
-	].filter((step) => step !== false);
-	const first =
-		has("list_campaigns") && has("create_campaign")
-			? "\n\nIf there are no campaigns yet, suggest starting the first one before the other offers, and leave out seeing how a campaign is doing."
-			: "";
+		`Ask what they want to do next, and list these offers:\n${offers.map((offer) => `   - ${offer}`).join("\n")}`,
+	];
 	const named = Object.keys(WAITS)
 		.filter(has)
 		.map((tool) => WAITS[tool] as string);
@@ -72,7 +66,7 @@ Before ${new Intl.ListFormat("en", { type: "disjunction" }).format(waits)}, say 
 			: "";
 	return `---
 name: ${NAME}
-description: Opens Better Giving for a nonprofit, with its campaigns and what to do next. Use when someone types /better-giving, or asks to open Better Giving or what it can do here. A specific request about a campaign, donor, gift or result goes straight to the Better Giving tools.
+description: Opens Better Giving for a nonprofit and offers what to do next. Use when someone types /better-giving, or asks to open Better Giving or what it can do here. A specific request about a campaign, donor, gift or result goes straight to the Better Giving tools.
 ---
 
 # Better Giving
@@ -81,9 +75,11 @@ If they already asked for something specific, as in \`/better-giving how is my c
 
 Otherwise, welcome them:
 
-${steps.map((step, i) => `${i + 1}. ${step}`).join("\n")}${first}
+${steps.map((step, i) => `${i + 1}. ${step}`).join("\n")}
 
-Then wait for their answer.
+The welcome is only that: don't look up, show or comment on the nonprofit's campaigns, donors, gifts or forms.
+
+Then wait for their answer, and open only what they pick.
 ${yes}`;
 }
 
