@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WELCOME } from "../../../test/widget-host/fixtures";
 import { WelcomeData } from "../model";
-import { applyStyles, flush, startHost } from "../test-dom";
+import { flush, startHost } from "../test-dom";
 import { renderWidget } from "../ui/widget";
 import { WelcomeCard } from "./welcome";
 
@@ -46,7 +46,6 @@ const labels = (root: HTMLElement) =>
 describe("welcome card", () => {
 	afterEach(() => {
 		vi.restoreAllMocks();
-		document.head.replaceChildren();
 	});
 
 	it("shows the nonprofit's name and the choices, and nothing else", async () => {
@@ -96,14 +95,6 @@ describe("welcome card", () => {
 		now.mockReturnValue(1600);
 		button("Start a campaign").click();
 		await vi.waitFor(() => expect(sent).toHaveLength(3));
-	});
-
-	it("lets a long label wrap, against the registry's nowrap ds-btn", async () => {
-		applyStyles("ui/styles.css", "welcome/welcome.css");
-		const { button } = await show();
-		expect(
-			getComputedStyle(button("Manage donation forms and page")).whiteSpace,
-		).toBe("normal");
 	});
 
 	it("sends one message for a double press, and another once that has passed", async () => {

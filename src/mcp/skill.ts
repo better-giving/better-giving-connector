@@ -24,7 +24,7 @@ function skillText(has: (tool: string) => boolean, offers: string[]): string {
 		`Ask what they want to do next, and list these offers:\n${offers.map((offer) => `   - ${offer}`).join("\n")}`,
 	];
 	// Said as a condition, not left out: a client that shows no cards isn't
-	// listed the tool, and the text can't differ by client (see welcomeSkill).
+	// listed the tool, and the text can't differ by request (see welcomeSkill).
 	const card = has("show_welcome")
 		? `.
 

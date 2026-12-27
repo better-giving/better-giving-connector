@@ -60,8 +60,8 @@ export interface Host {
 	callTool(name: string, args?: Record<string, unknown>): Promise<ToolOutcome>;
 	/**
 	 * Posts `prompt` as the user's next chat message; rejects when the host
-	 * refuses or can't. A host that hasn't answered in time is no refusal, as the
-	 * person may still be reading its prompt, so that resolves.
+	 * refuses or can't. A host that hasn't answered in time may still deliver the
+	 * message, so a timeout resolves.
 	 */
 	sendFollowUp(prompt: string): Promise<void>;
 	/** Asks for fullscreen; resolves with the mode the host actually set. */
